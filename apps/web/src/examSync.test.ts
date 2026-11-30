@@ -3,6 +3,7 @@ import {
   compareQuestionLabel,
   deriveReviewCoverage,
   resolveReviewSubjectAfterRefresh,
+  resolveReviewRankTabAfterRefresh,
   formatPaperExamIdentity,
   formatPaperSubject,
   formatQuestionLabelHeading,
@@ -113,6 +114,13 @@ describe('examSync 四步状态与核对覆盖', () => {
     expect(resolveReviewSubjectAfterRefresh(tabs, 'ethics')).toBe('ethics')
     expect(resolveReviewSubjectAfterRefresh(tabs, 'missing')).toBe('chinese')
     expect(resolveReviewSubjectAfterRefresh([], 'physics')).toBe('physics')
+  })
+
+  it('同一场考试刷新后保留排名维度；切换考试或全科排名不可用时回退', () => {
+    expect(resolveReviewRankTabAfterRefresh('total', true, true)).toBe('total')
+    expect(resolveReviewRankTabAfterRefresh('subject', true, true)).toBe('subject')
+    expect(resolveReviewRankTabAfterRefresh('total', true, false)).toBe('subject')
+    expect(resolveReviewRankTabAfterRefresh('total', false, true)).toBe('subject')
   })
 
   it('只按真实流程状态决定下一步，不把冲突当作成功', () => {
