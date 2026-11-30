@@ -24,6 +24,7 @@ import {
   getMatchMeta,
   getReportActionMeta,
   resolveReviewSubjectAfterRefresh,
+  resolveReviewRankTabAfterRefresh,
   RANK_SCOPE_LABELS,
   summarizeReportJob,
   type SyncStep,
@@ -478,6 +479,8 @@ async function loadReview(examId: string | null, preferredSubject?: string) {
     return
   }
   const subjectToRestore = preferredSubject ?? activeReviewSubject.value
+  const sameExam = reviewDetail.value?.id === examId
+  const rankTabToRestore = sameExam ? rankTab.value : 'subject'
   reviewLoading.value = true
   reviewError.value = ''
   try {
@@ -487,7 +490,11 @@ async function loadReview(examId: string | null, preferredSubject?: string) {
     ])
     reviewDetail.value = detail
     reviewRanks.value = ranks
-    rankTab.value = 'subject'
+    rankTab.value = resolveReviewRankTabAfterRefresh(
+      rankTabToRestore,
+      sameExam,
+      (ranks.total_ranks?.length ?? 0) > 0 || Boolean(ranks.report_total),
+    )
     const tabs = reviewSubjectTabs.value
     if (tabs.length > 0) {
       activeReviewSubject.value = resolveReviewSubjectAfterRefresh(tabs, subjectToRestore)
