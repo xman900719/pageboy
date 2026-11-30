@@ -53,7 +53,7 @@ export function buildChecklist(root, meta, exit, report) {
     exit.exit_code !== 0 && errors.length === 1 &&
     stripVTControlCharacters(errors[0].message ?? '') ===
       'Testing stopped early after 1 maximum allowed failures.' &&
-    specs.some(s => s.tests?.some(t => t.results?.some(r => r.status === 'failed')))
+    specs.some(s => s.tests?.some(t => t.results?.some(r => ['failed', 'timedOut'].includes(r.status))))
   )
   const valid = !unknown && expected.length > 0 && report &&
     report.config?.metadata?.source_git_sha === meta.source_git_sha &&
@@ -75,18 +75,21 @@ export function buildChecklist(root, meta, exit, report) {
     const coherent = result && (
       (result.status === 'passed' && exit.exit_code === 0 &&
         failed === -1 && steps.length === plan.steps.length) ||
-      (result.status === 'failed' && exit.exit_code !== 0 &&
+      (['failed', 'timedOut'].includes(result.status) && exit.exit_code !== 0 &&
         failed >= 0 && failed === steps.length - 1)
     )
     let stopped = false
     for (const [i, [title, screenshot]] of plan.steps.entries()) {
-      const image = result && artifact(root, result, screenshot)
+      const image = result && (artifact(root, result, screenshot) ||
+        (i === failed ? artifact(root, result, 'screenshot') : null))
       let suggested = 'blocked'
       let reason = '未取得可归属的执行证据或前置条件未通过'
       if (valid && trace && orderOK && coherent && !stopped) {
         if (i === failed) {
           suggested = 'halt'
-          reason = '此步骤执行失败（可能是脚本、环境或业务问题）；查看报告与轨迹，后续步骤阻塞'
+          reason = result.status === 'timedOut'
+            ? '此步骤已启动但超时；查看失败截图与轨迹，后续步骤阻塞'
+            : '此步骤执行失败（可能是脚本、环境或业务问题）；查看报告与轨迹，后续步骤阻塞'
           stopped = true
         } else if (i < steps.length && !steps[i].error) {
           suggested = image ? 'pass' : 'review'

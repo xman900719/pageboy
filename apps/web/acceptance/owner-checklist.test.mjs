@@ -77,3 +77,22 @@ test('maxFailures stop notification is not an independent infrastructure failure
   f.report.errors.push({ message: 'unrelated webServer failure' })
   assert.deepEqual(states(f), ['blocked', 'blocked', 'blocked', 'blocked', 'blocked', 'review'])
 })
+
+test('actual V4 shape: timedOut step halts, later steps block, failure screenshot linked', t => {
+  const f = fixture(t)
+  f.result.status = 'timedOut'
+  f.exit.exit_code = 1
+  f.result.steps = f.result.steps.slice(0, 1)
+  f.result.steps[0].error = { message: 'locator.click: Test timeout of 90000ms exceeded.' }
+  f.report.errors = [{ message: 'Testing stopped early after 1 maximum allowed failures.' }]
+  const screenshot = path.join(f.root, 'test-failed-1.png')
+  fs.writeFileSync(screenshot, 'synthetic failure screenshot')
+  f.result.attachments = f.result.attachments.filter(a => a.name === 'trace')
+  f.result.attachments.push({ name: 'screenshot', path: screenshot })
+  const checklist = buildChecklist(f.root, f.meta, f.exit, f.report)
+  assert.deepEqual(checklist.items.map(i => i.suggested), ['halt', 'blocked', 'blocked', 'blocked', 'blocked', 'review'])
+  assert.equal(checklist.items[0].screenshot, 'test-failed-1.png')
+  assert.equal(checklist.owner_confirmed, false)
+  f.report.errors.push({ message: 'unrelated infrastructure failure' })
+  assert.deepEqual(states(f), ['blocked', 'blocked', 'blocked', 'blocked', 'blocked', 'review'])
+})
