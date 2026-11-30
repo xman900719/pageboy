@@ -483,8 +483,9 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
       }),
     }),
   )
-  await page.route(`**/api/school-exams/${state.examId}/ranks`, route =>
-    route.fulfill({
+  await page.route(`**/api/school-exams/${state.examId}/ranks`, route => {
+    if (state.mockExamData) return route.fallback()
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
@@ -524,8 +525,8 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
         missing_scopes: ['grade', 'region'],
         disclaimer: '本人排名仅为平台来源快照，不进入知识点能力画像，也不预测中考成绩。',
       }),
-    }),
-  )
+    })
+  })
 
   await page.goto('/admin.html')
   await page.getByLabel('访问令牌').fill(ADMIN_TOKEN)
@@ -741,13 +742,11 @@ test('排名维度刷新后保持：单科与全科排名确认', async ({ brows
   await sync.getByRole('button', { name: /^核对入档/ }).click()
   const rankResponse = await rankResponsePromise
   const rankPayload = await rankResponse.json() as { total_ranks?: unknown[]; report_total?: unknown }
-  console.log('[rank-tab-retention] ranks response', rankResponse.status(), JSON.stringify(rankPayload))
   expect(rankResponse.status()).toBe(200)
   expect(rankPayload.total_ranks).toHaveLength(1)
   expect(rankPayload.report_total).toBeTruthy()
   await sync.getByRole('tab', { name: /数学/ }).click()
 
-  console.log('[rank-tab-retention] review panel', await sync.innerText())
   const totalTab = sync.getByRole('tab', { name: '同场全科总分排名与最高分' })
   await expect(totalTab).toBeVisible()
   await totalTab.click()
