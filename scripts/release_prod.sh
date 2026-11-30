@@ -121,7 +121,7 @@ git -C "$repo_root" push "$release_git" HEAD:refs/heads/release
 log "阶段 B · 切入 shutong-prod 执行 R2 备份、部署与知识体系核对"
 # 通过命令行参数传入脚本，保持 stdin 连接 TTY 以便 sudo 正常提示输入口令
 # Avoid sudo -i: it re-parses the multiline command through the login shell.
-sudo -u shutong-prod -H -- /bin/bash -lc '
+sudo -u shutong-prod -H -- /bin/bash -l -ceu '
   prod_home="$1"
   expected_sha="$2"
   expected_rev="$3"
