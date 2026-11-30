@@ -1,0 +1,50 @@
+import { defineConfig } from '@playwright/test'
+import path from 'node:path'
+import base from './playwright.config'
+
+const root = process.env.ACCEPTANCE_ROOT
+const sha = process.env.ACCEPTANCE_SHA
+if (!root || !/^\/tmp\/pageboy-acceptance-[A-Za-z0-9]+$/.test(root) ||
+    !sha || !/^[a-f0-9]{40}$/.test(sha) ||
+    process.env.E2E_TMP_DIR !== root || process.env.SHUTONG_ENV !== 'test' ||
+    process.env.PAGEBOY_HOME !== path.join(root, 'home')) {
+  throw new Error('请通过 npm run test:acceptance 启动隔离验收')
+}
+const servers = Array.isArray(base.webServer) ? base.webServer : []
+if (servers.length !== 3) throw new Error('E2E 服务拓扑已改变，需重新核验隔离配置')
+
+export default defineConfig({
+  ...base,
+  testDir: './acceptance',
+  testMatch: '**/cases/**/*.spec.ts',
+  // 不加载现有旅程种子；用例从全新临时库开始，业务操作走 UI。
+  globalSetup: undefined,
+  workers: 1,
+  retries: 0,
+  maxFailures: 1,
+  outputDir: path.join(root, 'results'),
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: path.join(root, 'html'), open: 'never' }],
+    ['json', { outputFile: path.join(root, 'report.json') }],
+  ],
+  metadata: { source_git_sha: sha, environment: 'test', device: process.env.E2E_DEVICE },
+  use: {
+    ...base.use,
+    trace: 'on',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+  webServer: servers.map(server => ({
+    ...server,
+    reuseExistingServer: false,
+    env: {
+      ...server.env,
+      HOME: path.join(root, 'home'),
+      XDG_CONFIG_HOME: path.join(root, 'home'),
+      SHUTONG_ENV: 'test',
+      SHUTONG_APP_REVISION: sha,
+      PAGEBOY_HOME: path.join(root, 'home'),
+    },
+  })),
+})
