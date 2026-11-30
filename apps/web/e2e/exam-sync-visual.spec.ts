@@ -305,7 +305,10 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
         }),
       }),
     )
-    await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}/ranks/*/confirm`, async route => {
+    await page.route(url => {
+      const pathname = new URL(url).pathname
+      return pathname.startsWith(`/api/school-exams/${state.examId}/ranks/`) && pathname.endsWith('/confirm')
+    }, async route => {
       const rankId = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
       const payload = route.request().postDataJSON() as { confirmed_by_human?: boolean } | null
       const rank = [...subjectRanks, ...totalRanks].find(row => row.id === rankId)
