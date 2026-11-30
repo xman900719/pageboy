@@ -735,9 +735,19 @@ test('排名维度刷新后保持：单科与全科排名确认', async ({ brows
     mockExamData: true,
   })
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
+  const rankResponsePromise = page.waitForResponse(response =>
+    new URL(response.url()).pathname === `/api/school-exams/${examId}/ranks`,
+  )
   await sync.getByRole('button', { name: /^核对入档/ }).click()
+  const rankResponse = await rankResponsePromise
+  const rankPayload = await rankResponse.json() as { total_ranks?: unknown[]; report_total?: unknown }
+  console.log('[rank-tab-retention] ranks response', rankResponse.status(), JSON.stringify(rankPayload))
+  expect(rankResponse.status()).toBe(200)
+  expect(rankPayload.total_ranks).toHaveLength(1)
+  expect(rankPayload.report_total).toBeTruthy()
   await sync.getByRole('tab', { name: /数学/ }).click()
 
+  console.log('[rank-tab-retention] review panel', await sync.innerText())
   const totalTab = sync.getByRole('tab', { name: '同场全科总分排名与最高分' })
   await expect(totalTab).toBeVisible()
   await totalTab.click()
