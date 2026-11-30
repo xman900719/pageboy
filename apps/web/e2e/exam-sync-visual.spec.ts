@@ -15,13 +15,13 @@ const ipadMode = process.env.E2E_DEVICE === 'ipad'
 const outputDir = process.env.EXAM_SYNC_VISUAL_DIR ?? '/tmp/exam-sync-visuals'
 const AUTH = { Authorization: `Bearer ${ADMIN_TOKEN}` }
 
-test.skip(!enabled, '仅在 EXAM_SYNC_VISUALS=1 时生成界面证据')
 
 interface VisualState {
   status: 'needs_review' | 'imported'
   jobState: 'completed' | 'failed' | null
   totalConfirmed: boolean
   examId: string
+  withTotalRanks?: boolean
 }
 
 const source = {
@@ -116,6 +116,57 @@ async function stabilize(page: Page): Promise<void> {
 async function setupVisualPage(browser: Browser, contextOptions: BrowserContextOptions, state: VisualState): Promise<Page> {
   const context = await browser.newContext(contextOptions)
   const page = await context.newPage()
+  const confirmedRankIds = new Set<string>()
+  const subjectRanks = [
+    {
+      id: 'visual-rank-class',
+      subject_scope: 'math',
+      scope: 'class',
+      rank_value: 5,
+      participant_count: 320,
+      percentile: 0.96,
+      source_name: 'k12100',
+      source_field: 'classrank',
+      ownership_status: 'verified',
+      ownership_basis: 'single_student_ref_authenticated_subject_response',
+      captured_at: '2026-11-15T00:00:04Z',
+      history_count: 1,
+    },
+    {
+      id: 'visual-rank-school',
+      subject_scope: 'math',
+      scope: 'school',
+      rank_value: 18,
+      participant_count: 320,
+      percentile: null,
+      source_name: 'k12100',
+      source_field: 'schoolrank',
+      ownership_status: 'verified',
+      ownership_basis: 'single_student_ref_authenticated_subject_response',
+      captured_at: '2026-11-15T00:00:04Z',
+      history_count: 1,
+    },
+  ]
+  const totalRanks = [
+    {
+      id: 'visual-rank-total-class',
+      subject_scope: 'total',
+      scope: 'class',
+      rank_value: 2,
+      participant_count: 30,
+      percentile: 0.93,
+      highest_score: 470,
+      source_name: 'k12100',
+      source_field: 'report.total.class_rank',
+      ownership_status: 'verified',
+      ownership_basis: 'k12100_total_report_pdf',
+      captured_at: '2026-11-15T00:00:04Z',
+      history_count: 1,
+    },
+  ]
+  const rankPayload = (rows: typeof subjectRanks) =>
+    rows.map(row => ({ ...row, review_status: confirmedRankIds.has(row.id) ? 'confirmed' : 'pending' }))
+
   await page.route('**/api/school-exams/sync-center*', route =>
     route.fulfill({
       status: 200,
@@ -236,43 +287,38 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
       contentType: 'application/json',
       body: JSON.stringify({
         exam_id: state.examId,
-        ranks: [
-          {
-            id: 'visual-rank-class',
-            subject_scope: 'math',
-            scope: 'class',
-            rank_value: 5,
-            participant_count: 320,
-            percentile: 0.96,
-            source_name: 'k12100',
-            source_field: 'classrank',
-            ownership_status: 'verified',
-            ownership_basis: 'single_student_ref_authenticated_subject_response',
-            review_status: 'pending',
-            captured_at: '2026-11-15T00:00:04Z',
-            history_count: 1,
-          },
-          {
-            id: 'visual-rank-school',
-            subject_scope: 'math',
-            scope: 'school',
-            rank_value: 18,
-            participant_count: 320,
-            percentile: null,
-            source_name: 'k12100',
-            source_field: 'schoolrank',
-            ownership_status: 'verified',
-            ownership_basis: 'single_student_ref_authenticated_subject_response',
-            review_status: 'pending',
-            captured_at: '2026-11-15T00:00:04Z',
-            history_count: 1,
-          },
-        ],
+        ranks: rankPayload(subjectRanks),
+        total_ranks: state.withTotalRanks ? rankPayload(totalRanks) : [],
+        report_total: state.withTotalRanks
+          ? {
+              report_total_score: 430,
+              report_total_max: 500,
+              total_class_rank: 2,
+              total_grade_rank: 5,
+              total_participants: 30,
+              total_class_highest: 470,
+              total_grade_highest: 485,
+            }
+          : null,
         missing_scopes: ['grade', 'region'],
         disclaimer: '本人排名仅为平台来源快照，不进入知识点能力画像，也不预测中考成绩。',
       }),
     }),
   )
+  await page.route(`**/api/school-exams/${state.examId}/ranks/*/confirm`, async route => {
+    const rankId = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
+    const rank = [...subjectRanks, ...totalRanks].find(row => row.id === rankId)
+    if (!rank || rank.ownership_status !== 'verified') {
+      await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ detail: 'rank not found' }) })
+      return
+    }
+    confirmedRankIds.add(rankId)
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...rank, review_status: 'confirmed' }),
+    })
+  })
 
   await page.goto('/admin.html')
   await page.getByLabel('访问令牌').fill(ADMIN_TOKEN)
@@ -318,6 +364,7 @@ async function createVisualExam(request: APIRequestContext): Promise<string> {
 }
 
 test('V1 桌面：冲突、429 停止与核对入档界面证据', async ({ browser, request }) => {
+  test.skip(!enabled, '仅在 EXAM_SYNC_VISUALS=1 时生成界面证据')
   test.skip(ipadMode, '桌面证据只在 Chromium 通道生成')
   fs.mkdirSync(outputDir, { recursive: true })
   const examId = await createVisualExam(request)
@@ -376,6 +423,7 @@ test('V1 桌面：冲突、429 停止与核对入档界面证据', async ({ brow
 })
 
 test('V2 iPad：竖屏与横屏界面证据', async ({ browser, request }) => {
+  test.skip(!enabled, '仅在 EXAM_SYNC_VISUALS=1 时生成界面证据')
   test.skip(!ipadMode, 'iPad 证据只在 WebKit iPad 通道生成')
   fs.mkdirSync(outputDir, { recursive: true })
   const examId = await createVisualExam(request)
@@ -394,4 +442,38 @@ test('V2 iPad：竖屏与横屏界面证据', async ({ browser, request }) => {
     await visual.screenshot({ path: path.join(outputDir, `sync-center-ipad-${name}.png`), fullPage: true })
     await visual.context().close()
   }
+})
+
+
+test('排名维度刷新后保持：单科与全科排名确认', async ({ browser, request }) => {
+  const examId = await createVisualExam(request)
+  const page = await setupVisualPage(browser, { viewport: { width: 1280, height: 1000 } }, {
+    status: 'imported',
+    jobState: null,
+    totalConfirmed: false,
+    examId,
+    withTotalRanks: true,
+  })
+  const sync = page.getByRole('region', { name: '全科校考同步中心' })
+  await sync.getByRole('button', { name: /^核对入档/ }).click()
+
+  const totalTab = sync.getByRole('tab', { name: '同场全科总分排名与最高分' })
+  await expect(totalTab).toBeVisible()
+  await totalTab.click()
+  const totalRanks = sync.getByLabel('全科总分排名列表')
+  await expect(totalRanks).toBeVisible()
+  const firstTotalRank = totalRanks.locator('li').first()
+  await firstTotalRank.getByRole('button', { name: '确认排名来源', exact: true }).click()
+  await expect(totalRanks).toBeVisible()
+  await expect(firstTotalRank).toContainText('已人工确认')
+
+  await sync.getByRole('tab', { name: '本学科排名' }).click()
+  const subjectRanks = sync.getByLabel('本人排名列表')
+  await expect(subjectRanks).toBeVisible()
+  const firstSubjectRank = subjectRanks.locator('li').first()
+  await firstSubjectRank.getByRole('button', { name: '确认排名来源', exact: true }).click()
+  await expect(subjectRanks).toBeVisible()
+  await expect(firstSubjectRank).toContainText('已人工确认')
+
+  await page.context().close()
 })
