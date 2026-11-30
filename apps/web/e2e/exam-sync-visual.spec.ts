@@ -22,6 +22,7 @@ interface VisualState {
   totalConfirmed: boolean
   examId: string
   withTotalRanks?: boolean
+  mockExamData?: boolean
 }
 
 const source = {
@@ -116,6 +117,78 @@ async function stabilize(page: Page): Promise<void> {
 async function setupVisualPage(browser: Browser, contextOptions: BrowserContextOptions, state: VisualState): Promise<Page> {
   const context = await browser.newContext(contextOptions)
   const page = await context.newPage()
+  if (state.mockExamData) {
+    const exam = {
+      id: state.examId,
+      subject: 'math',
+      title: '虚构测试数据 · 排名维度刷新回归',
+      exam_date: '2025-10-12',
+      earned_points: 88,
+      max_points: 100,
+      confirmed_by_user: false,
+      school_name: '虚构测试数据实验学校',
+      grade: '九年级',
+      exam_type: 'monthly',
+      exam_type_label: '月考',
+      academic_year: '2025-2026',
+      term: 'first',
+      series_title: '2025—2026学年第一学期 九年级10月月考',
+    }
+    await page.route(url => {
+      const parsed = new URL(url)
+      return parsed.pathname === '/api/school-exams' && parsed.searchParams.has('subject')
+    }, route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([exam]),
+    }))
+    await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}`, route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...exam, items: [], attachments: [] }),
+      }),
+    )
+    await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}/error-analysis`, route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          exam_id: state.examId,
+          subject: 'math',
+          title: exam.title,
+          exam_date: exam.exam_date,
+          confirmed_by_user: false,
+          has_taxonomy: false,
+          status: 'insufficient_items',
+          overview: {
+            confirmed_item_count: 0,
+            lost_item_count: 0,
+            unconfirmed_draft_count: 0,
+            earned_points: 88,
+            max_points: 100,
+            paper_lost_points: null,
+            itemized_earned_points: 0,
+            itemized_max_points: 0,
+            itemized_lost_points: 0,
+            unaccounted_lost_points: null,
+            categorized_item_count: 0,
+            uncategorized_item_count: 0,
+            primary_error_category: null,
+            primary_knowledge_id: null,
+            primary_knowledge_name: null,
+          },
+          diagnosis_summary: '待补充逐题明细',
+          by_category: [],
+          by_knowledge: [],
+          lost_items: [],
+          history_summary: { same_subject_exam_count: 1, same_subject_exams_with_items: 0, recurring_count: 0 },
+          recurring_knowledge: [],
+          disclaimer: '虚构测试数据，不产生能力画像。',
+        }),
+      }),
+    )
+  }
   const confirmedRankIds = new Set<string>()
   const subjectRanks = [
     {
@@ -445,14 +518,15 @@ test('V2 iPad：竖屏与横屏界面证据', async ({ browser, request }) => {
 })
 
 
-test('排名维度刷新后保持：单科与全科排名确认', async ({ browser, request }) => {
-  const examId = await createVisualExam(request)
+test('排名维度刷新后保持：单科与全科排名确认', async ({ browser }) => {
+  const examId = 'visual-rank-retention-isolated'
   const page = await setupVisualPage(browser, { viewport: { width: 1280, height: 1000 } }, {
     status: 'imported',
     jobState: null,
     totalConfirmed: false,
-    examId,
+    examId: 'visual-rank-retention-isolated',
     withTotalRanks: true,
+    mockExamData: true,
   })
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await sync.getByRole('button', { name: /^核对入档/ }).click()
