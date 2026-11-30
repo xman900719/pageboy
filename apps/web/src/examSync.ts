@@ -596,3 +596,15 @@ export function resolveReviewSubjectAfterRefresh<T extends { subject: string }>(
 ): string {
   return tabs.find(tab => tab.subject === preferredSubject)?.subject ?? tabs[0]?.subject ?? preferredSubject
 }
+
+
+/** 同一场考试刷新后保留排名维度；切换考试或全科排名摘要消失时安全回退到学科排名。 */
+export type ReviewRankTab = 'subject' | 'total'
+
+export function resolveReviewRankTabAfterRefresh(
+  currentTab: ReviewRankTab,
+  sameExam: boolean,
+  hasTotalRankSummary: boolean,
+): ReviewRankTab {
+  return sameExam && currentTab === 'total' && hasTotalRankSummary ? 'total' : 'subject'
+}
