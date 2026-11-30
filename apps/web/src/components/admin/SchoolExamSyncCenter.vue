@@ -23,6 +23,7 @@ import {
   formatRankValue,
   getMatchMeta,
   getReportActionMeta,
+  resolveReviewSubjectAfterRefresh,
   RANK_SCOPE_LABELS,
   summarizeReportJob,
   type SyncStep,
@@ -470,12 +471,13 @@ function selectReviewSubject(tab: ReviewSubjectTab) {
   confirmTotalInput.value = tab.earned_points ?? ''
 }
 
-async function loadReview(examId: string | null) {
+async function loadReview(examId: string | null, preferredSubject?: string) {
   if (!examId) {
     reviewDetail.value = null
     reviewRanks.value = null
     return
   }
+  const subjectToRestore = preferredSubject ?? activeReviewSubject.value
   reviewLoading.value = true
   reviewError.value = ''
   try {
@@ -487,8 +489,8 @@ async function loadReview(examId: string | null) {
     reviewRanks.value = ranks
     rankTab.value = 'subject'
     const tabs = reviewSubjectTabs.value
-    if (tabs.length > 0 && !tabs.some(t => t.subject === activeReviewSubject.value)) {
-      activeReviewSubject.value = tabs[0].subject
+    if (tabs.length > 0) {
+      activeReviewSubject.value = resolveReviewSubjectAfterRefresh(tabs, subjectToRestore)
     }
     const activeTab = tabs.find(t => t.subject === activeReviewSubject.value) ?? tabs[0]
     if (activeTab && detail.subject === 'all' && activeTab.subject !== 'all') {
@@ -516,17 +518,14 @@ async function confirmTotal() {
   confirmingTotal.value = true
   reviewError.value = ''
   try {
-    const subjParam =
-      detail.subject === 'all' && activeReviewTab.value && activeReviewTab.value.subject !== 'all'
-        ? activeReviewTab.value.subject
-        : undefined
+    const selectedSubject = activeReviewTab.value?.subject ?? activeReviewSubject.value
+    const subjParam = detail.subject === 'all' && selectedSubject !== 'all' ? selectedSubject : undefined
     await props.client.confirmSchoolExam(detail.id, Number(confirmTotalInput.value), subjParam)
     props.notify('该科总分已人工核对并锁定；其余学科保持各自独立核对状态。', 'success')
     focusedExamId.value = detail.id
-    await Promise.all([
-      loadReview(detail.id),
-      loadCenter(),
-    ])
+    // 先刷新报告摘要，再刷新明细/排名；否则 loadReview 可能读到旧科目集合并把当前选择回退到首科。
+    await loadCenter()
+    await loadReview(detail.id, selectedSubject)
     emit('papers-imported', detail.id)
   } catch (error) {
     reviewError.value = describeError(error)
