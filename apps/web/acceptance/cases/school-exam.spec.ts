@@ -23,10 +23,9 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
       await evidence(page, '01-admin')
     })
     await test.step('02 空档案不得跳过建档；录入虚构校考', async () => {
-      const create = exam.getByRole('button', { name: '＋ 新建 / 暂存档案' })
+      // 新建的隔离空库默认已进入建档模式；按钮和输入框可以同时可见。
       const title = exam.getByLabel('考试名称')
-      await expect(create.or(title)).toBeVisible()
-      if (await create.isVisible()) await create.click()
+      await expect(title).toBeVisible()
       await expect(exam.getByRole('button', { name: /2\. 上传原卷/ })).toHaveAttribute('aria-disabled', 'true')
       await title.fill('虚构测试数据：仿人工验收数学月考')
       await exam.getByLabel('考试日期').fill('2026-10')

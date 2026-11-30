@@ -1,6 +1,7 @@
 // Convert the built-in JSON report into a proposal, never an Owner sign-off.
 import fs from 'node:fs'
 import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 
 export const plans = [{
   file: 'cases/school-exam.spec.ts',
@@ -45,11 +46,20 @@ export function buildChecklist(root, meta, exit, report) {
   const specs = flatten(report?.suites)
   const unknown = selected.some(file => !plans.some(p => p.file === file)) ||
     specs.some(s => !expected.some(p => p.title === s.title))
+  // Playwright 1.64 dispatcher reports the maxFailures stop as an onError notification.
+  // Only allow this exact notification for a failed run; other global errors still block.
+  const errors = report?.errors ?? []
+  const globalErrorsOK = errors.length === 0 || (
+    exit.exit_code !== 0 && errors.length === 1 &&
+    stripVTControlCharacters(errors[0].message ?? '') ===
+      'Testing stopped early after 1 maximum allowed failures.' &&
+    specs.some(s => s.tests?.some(t => t.results?.some(r => r.status === 'failed')))
+  )
   const valid = !unknown && expected.length > 0 && report &&
     report.config?.metadata?.source_git_sha === meta.source_git_sha &&
     report.config?.metadata?.environment === 'test' &&
     report.config?.metadata?.device === meta.device &&
-    meta.environment === 'test' && !report.errors?.length &&
+    meta.environment === 'test' && globalErrorsOK &&
     !meta.negative_probe && !meta.args.includes('--ui') && !exit.signal
   const items = []
   for (const plan of expected) {
@@ -76,7 +86,7 @@ export function buildChecklist(root, meta, exit, report) {
       if (valid && trace && orderOK && coherent && !stopped) {
         if (i === failed) {
           suggested = 'halt'
-          reason = '此步骤执行失败；查看报告与轨迹，后续步骤阻塞'
+          reason = '此步骤执行失败（可能是脚本、环境或业务问题）；查看报告与轨迹，后续步骤阻塞'
           stopped = true
         } else if (i < steps.length && !steps[i].error) {
           suggested = image ? 'pass' : 'review'

@@ -65,3 +65,15 @@ test('invalid report, guard failure, skipped or missing report fail closed', t =
   f.report = undefined
   assert.deepEqual(states(f), blocked)
 })
+
+test('maxFailures stop notification is not an independent infrastructure failure', t => {
+  const f = fixture(t)
+  f.result.status = 'failed'
+  f.exit.exit_code = 1
+  f.result.steps = f.result.steps.slice(0, 2)
+  f.result.steps[1].error = { message: 'strict mode violation' }
+  f.report.errors = [{ message: '\x1b[31mTesting stopped early after 1 maximum allowed failures.\x1b[39m' }]
+  assert.deepEqual(states(f), ['pass', 'halt', 'blocked', 'blocked', 'blocked', 'review'])
+  f.report.errors.push({ message: 'unrelated webServer failure' })
+  assert.deepEqual(states(f), ['blocked', 'blocked', 'blocked', 'blocked', 'blocked', 'review'])
+})

@@ -62,7 +62,12 @@ for name in ("desktop", "ipad", "negative"):
     assert meta["negative_probe"] == (name == "negative")
     exit_code = json.loads((root / "exit.json").read_text())["exit_code"]
     report = json.loads((root / "report.json").read_text())
-    assert not report.get("errors"), (name, report.get("errors"))
+    errors = report.get("errors", [])
+    if name == "negative" and errors:
+        # Playwright maxFailures=1 emits this exact stop notification via onError.
+        assert len(errors) == 1 and re.sub(r"\x1b\[[0-9;]*m", "", errors[0].get("message", "")) == "Testing stopped early after 1 maximum allowed failures.", errors
+    else:
+        assert not errors, (name, errors)
     specs = list(walk(report["suites"]))
     assert len(specs) == 1, (name, len(specs))
     tests = specs[0]["tests"]
