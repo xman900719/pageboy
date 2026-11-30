@@ -15,14 +15,13 @@ const ipadMode = process.env.E2E_DEVICE === 'ipad'
 const outputDir = process.env.EXAM_SYNC_VISUAL_DIR ?? '/tmp/exam-sync-visuals'
 const AUTH = { Authorization: `Bearer ${ADMIN_TOKEN}` }
 
-
 interface VisualState {
   status: 'needs_review' | 'imported'
   jobState: 'completed' | 'failed' | null
   totalConfirmed: boolean
   examId: string
-  withTotalRanks?: boolean
   mockExamData?: boolean
+  withTotalRanks?: boolean
 }
 
 const source = {
@@ -117,14 +116,15 @@ async function stabilize(page: Page): Promise<void> {
 async function setupVisualPage(browser: Browser, contextOptions: BrowserContextOptions, state: VisualState): Promise<Page> {
   const context = await browser.newContext(contextOptions)
   const page = await context.newPage()
+  let buildSyncedReports: () => unknown[] = () => []
   if (state.mockExamData) {
     const exam = {
       id: state.examId,
-      subject: 'math',
-      title: '虚构测试数据 · 排名维度刷新回归',
+      subject: 'all',
+      title: '虚构测试数据 · 全科月考科目确认回归',
       exam_date: '2025-10-12',
-      earned_points: 88,
-      max_points: 100,
+      earned_points: 430,
+      max_points: 500,
       confirmed_by_user: false,
       school_name: '虚构测试数据实验学校',
       grade: '九年级',
@@ -133,7 +133,104 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
       academic_year: '2025-2026',
       term: 'first',
       series_title: '2025—2026学年第一学期 九年级10月月考',
+      items: [],
+      attachments: [],
     }
+    const subjects = [
+      { subject: 'chinese', subject_label: '语文', earned_points: 86, max_points: 100 },
+      { subject: 'math', subject_label: '数学', earned_points: 94, max_points: 100 },
+      { subject: 'english', subject_label: '英语', earned_points: 91, max_points: 100 },
+      { subject: 'physics', subject_label: '物理', earned_points: 74, max_points: 100 },
+      { subject: 'ethics', subject_label: '道德与法治', earned_points: 85, max_points: 100 },
+    ]
+    const confirmedSubjects = new Set<string>()
+    const confirmedRankIds = new Set<string>()
+    const subjectRanks = [
+      {
+        id: 'visual-rank-class',
+        subject_scope: 'math',
+        scope: 'class',
+        rank_value: 5,
+        participant_count: 320,
+        percentile: 0.96,
+        source_name: 'k12100',
+        source_field: 'classrank',
+        ownership_status: 'verified',
+        ownership_basis: 'single_student_ref_authenticated_subject_response',
+        captured_at: '2026-11-15T00:00:04Z',
+        history_count: 1,
+      },
+      {
+        id: 'visual-rank-school',
+        subject_scope: 'math',
+        scope: 'school',
+        rank_value: 18,
+        participant_count: 320,
+        percentile: null,
+        source_name: 'k12100',
+        source_field: 'schoolrank',
+        ownership_status: 'verified',
+        ownership_basis: 'single_student_ref_authenticated_subject_response',
+        captured_at: '2026-11-15T00:00:04Z',
+        history_count: 1,
+      },
+    ]
+    const totalRanks = [
+      {
+        id: 'visual-rank-total-class',
+        subject_scope: 'total',
+        scope: 'class',
+        rank_value: 2,
+        participant_count: 30,
+        percentile: 0.93,
+        highest_score: 470,
+        source_name: 'k12100',
+        source_field: 'report.total.class_rank',
+        ownership_status: 'verified',
+        ownership_basis: 'k12100_total_report_pdf',
+        captured_at: '2026-11-15T00:00:04Z',
+        history_count: 1,
+      },
+    ]
+    const rankPayload = (rows: typeof subjectRanks) =>
+      rows.map(row => ({ ...row, review_status: confirmedRankIds.has(row.id) ? 'confirmed' : 'pending' }))
+    buildSyncedReports = () => [{
+      id: 'visual-report-subject-retention',
+      title: '虚构测试数据 · 全科月考成绩分析',
+      external_exam_id: 'visual-exam-subject-retention',
+      exam_date: exam.exam_date,
+      academic_year: exam.academic_year,
+      grade: exam.grade,
+      exam_type: exam.exam_type,
+      status: 'synced',
+      match_state: 'EXACT_MATCH',
+      report_total_score: 430,
+      report_total_max: 500,
+      total_class_rank: 2,
+      total_grade_rank: 5,
+      total_participants: 30,
+      total_class_highest: 470,
+      total_grade_highest: 485,
+      pages: 13,
+      updated_at: '2026-11-15T00:00:00Z',
+      exams: subjects.map(item => ({
+        ...item,
+        exam_id: state.examId,
+        exam_title: exam.title,
+        exam_date: exam.exam_date,
+        confirmed_by_user: confirmedSubjects.has(item.subject),
+        draft_count: 0,
+        confirmed_item_count: 0,
+        attachment_count: 0,
+        class_rank: null,
+        grade_rank: null,
+        participants: null,
+        class_highest: null,
+        grade_highest: null,
+        rank_synced_count: 0,
+      })),
+      unlinked_subjects: [],
+    }]
     await page.route(url => {
       const parsed = new URL(url)
       return parsed.pathname === '/api/school-exams' && parsed.searchParams.has('subject')
@@ -143,11 +240,7 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
       body: JSON.stringify([exam]),
     }))
     await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}`, route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...exam, items: [], attachments: [] }),
-      }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(exam) }),
     )
     await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}/error-analysis`, route =>
       route.fulfill({
@@ -155,7 +248,7 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
         contentType: 'application/json',
         body: JSON.stringify({
           exam_id: state.examId,
-          subject: 'math',
+          subject: 'all',
           title: exam.title,
           exam_date: exam.exam_date,
           confirmed_by_user: false,
@@ -165,8 +258,8 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
             confirmed_item_count: 0,
             lost_item_count: 0,
             unconfirmed_draft_count: 0,
-            earned_points: 88,
-            max_points: 100,
+            earned_points: 430,
+            max_points: 500,
             paper_lost_points: null,
             itemized_earned_points: 0,
             itemized_max_points: 0,
@@ -188,58 +281,90 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
         }),
       }),
     )
+    await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}/ranks`, route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          exam_id: state.examId,
+          ranks: rankPayload(subjectRanks),
+          total_ranks: state.withTotalRanks ? rankPayload(totalRanks) : [],
+          report_total: state.withTotalRanks
+            ? {
+                report_total_score: 430,
+                report_total_max: 500,
+                total_class_rank: 2,
+                total_grade_rank: 5,
+                total_participants: 30,
+                total_class_highest: 470,
+                total_grade_highest: 485,
+              }
+            : null,
+          missing_scopes: ['grade', 'region'],
+          disclaimer: '虚构测试数据。',
+        }),
+      }),
+    )
+    await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}/ranks/*/confirm`, async route => {
+      const rankId = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
+      const payload = route.request().postDataJSON() as { confirmed_by_human?: boolean } | null
+      const rank = [...subjectRanks, ...totalRanks].find(row => row.id === rankId)
+      if (payload?.confirmed_by_human !== true) {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'confirmed_by_human must be true' }),
+        })
+        return
+      }
+      if (!rank || rank.ownership_status !== 'verified') {
+        await route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'rank not found' }),
+        })
+        return
+      }
+      confirmedRankIds.add(rankId)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...rank, review_status: 'confirmed' }),
+      })
+    })
+    await page.route(url => new URL(url).pathname === `/api/school-exams/${state.examId}/confirm`, async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      const payload = route.request().postDataJSON() as {
+        subject?: string
+        earned_points?: number
+        confirmed_by_user?: boolean
+      } | null
+      const target = subjects.find(item => item.subject === payload?.subject)
+      if (!target || payload?.confirmed_by_user !== true || typeof payload.earned_points !== 'number') {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'INVALID_SUBJECT_CONFIRMATION_FIXTURE' }),
+        })
+        return
+      }
+      confirmedSubjects.add(target.subject)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: state.examId,
+          subject: target.subject,
+          title: exam.title,
+          exam_date: exam.exam_date,
+          earned_points: payload.earned_points,
+          max_points: target.max_points,
+          confirmed_by_user: true,
+          knowledge_evidence_created: false,
+        }),
+      })
+    })
   }
-  const confirmedRankIds = new Set<string>()
-  const subjectRanks = [
-    {
-      id: 'visual-rank-class',
-      subject_scope: 'math',
-      scope: 'class',
-      rank_value: 5,
-      participant_count: 320,
-      percentile: 0.96,
-      source_name: 'k12100',
-      source_field: 'classrank',
-      ownership_status: 'verified',
-      ownership_basis: 'single_student_ref_authenticated_subject_response',
-      captured_at: '2026-11-15T00:00:04Z',
-      history_count: 1,
-    },
-    {
-      id: 'visual-rank-school',
-      subject_scope: 'math',
-      scope: 'school',
-      rank_value: 18,
-      participant_count: 320,
-      percentile: null,
-      source_name: 'k12100',
-      source_field: 'schoolrank',
-      ownership_status: 'verified',
-      ownership_basis: 'single_student_ref_authenticated_subject_response',
-      captured_at: '2026-11-15T00:00:04Z',
-      history_count: 1,
-    },
-  ]
-  const totalRanks = [
-    {
-      id: 'visual-rank-total-class',
-      subject_scope: 'total',
-      scope: 'class',
-      rank_value: 2,
-      participant_count: 30,
-      percentile: 0.93,
-      highest_score: 470,
-      source_name: 'k12100',
-      source_field: 'report.total.class_rank',
-      ownership_status: 'verified',
-      ownership_basis: 'k12100_total_report_pdf',
-      captured_at: '2026-11-15T00:00:04Z',
-      history_count: 1,
-    },
-  ]
-  const rankPayload = (rows: typeof subjectRanks) =>
-    rows.map(row => ({ ...row, review_status: confirmedRankIds.has(row.id) ? 'confirmed' : 'pending' }))
-
   await page.route('**/api/school-exams/sync-center*', route =>
     route.fulfill({
       status: 200,
@@ -267,6 +392,7 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
           rejected: 0,
         },
         papers: [paperPayload(state)],
+        synced_reports: buildSyncedReports(),
       }),
     }),
   )
@@ -360,43 +486,43 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
       contentType: 'application/json',
       body: JSON.stringify({
         exam_id: state.examId,
-        ranks: rankPayload(subjectRanks),
-        total_ranks: state.withTotalRanks ? rankPayload(totalRanks) : [],
-        report_total: state.withTotalRanks
-          ? {
-              report_total_score: 430,
-              report_total_max: 500,
-              total_class_rank: 2,
-              total_grade_rank: 5,
-              total_participants: 30,
-              total_class_highest: 470,
-              total_grade_highest: 485,
-            }
-          : null,
+        ranks: [
+          {
+            id: 'visual-rank-class',
+            subject_scope: 'math',
+            scope: 'class',
+            rank_value: 5,
+            participant_count: 320,
+            percentile: 0.96,
+            source_name: 'k12100',
+            source_field: 'classrank',
+            ownership_status: 'verified',
+            ownership_basis: 'single_student_ref_authenticated_subject_response',
+            review_status: 'pending',
+            captured_at: '2026-11-15T00:00:04Z',
+            history_count: 1,
+          },
+          {
+            id: 'visual-rank-school',
+            subject_scope: 'math',
+            scope: 'school',
+            rank_value: 18,
+            participant_count: 320,
+            percentile: null,
+            source_name: 'k12100',
+            source_field: 'schoolrank',
+            ownership_status: 'verified',
+            ownership_basis: 'single_student_ref_authenticated_subject_response',
+            review_status: 'pending',
+            captured_at: '2026-11-15T00:00:04Z',
+            history_count: 1,
+          },
+        ],
         missing_scopes: ['grade', 'region'],
         disclaimer: '本人排名仅为平台来源快照，不进入知识点能力画像，也不预测中考成绩。',
       }),
     }),
   )
-  await page.route(`**/api/school-exams/${state.examId}/ranks/*/confirm`, async route => {
-    const rankId = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
-    const payload = route.request().postDataJSON() as { confirmed_by_human?: boolean } | null
-    const rank = [...subjectRanks, ...totalRanks].find(row => row.id === rankId)
-    if (payload?.confirmed_by_human !== true) {
-      await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ detail: 'confirmed_by_human must be true' }) })
-      return
-    }
-    if (!rank || rank.ownership_status !== 'verified') {
-      await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ detail: 'rank not found' }) })
-      return
-    }
-    confirmedRankIds.add(rankId)
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ ...rank, review_status: 'confirmed' }),
-    })
-  })
 
   await page.goto('/admin.html')
   await page.getByLabel('访问令牌').fill(ADMIN_TOKEN)
@@ -523,18 +649,91 @@ test('V2 iPad：竖屏与横屏界面证据', async ({ browser, request }) => {
 })
 
 
+test('确认物理科目总分后保留当前科目，且先刷新报告摘要再刷新详情', async ({ browser }) => {
+  const examId = 'visual-subject-retention-isolated'
+  const page = await setupVisualPage(browser, { viewport: { width: 1280, height: 1000 } }, {
+    status: 'imported',
+    jobState: null,
+    totalConfirmed: false,
+    examId,
+    mockExamData: true,
+  })
+  const sync = page.getByRole('region', { name: '全科校考同步中心' })
+  await sync.getByRole('button', { name: /^核对入档/ }).click()
+
+  const physicsTab = sync.getByRole('tab', { name: /物理/ })
+  await expect(physicsTab).toBeVisible()
+  await physicsTab.click()
+  await expect(physicsTab).toHaveAttribute('aria-selected', 'true')
+  await expect(physicsTab).toContainText('待核')
+
+  const observed: Array<{ method: string; path: string; body?: unknown }> = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    const requestPath = url.pathname
+    if (
+      requestPath === `/api/school-exams/${examId}/confirm`
+      || requestPath === '/api/school-exams/sync-center'
+      || requestPath === `/api/school-exams/${examId}`
+      || requestPath === `/api/school-exams/${examId}/ranks`
+    ) {
+      observed.push({
+        method: request.method(),
+        path: requestPath,
+        ...(request.method() === 'POST' ? { body: request.postDataJSON() } : {}),
+      })
+    }
+  })
+
+  await sync.getByLabel('实得总分').fill('74')
+  await sync.getByLabel('我已对照成绩单人工核对').check()
+  await sync.getByRole('button', { name: '确认并锁定总分' }).click()
+
+  await expect(physicsTab).toHaveAttribute('aria-selected', 'true')
+  await expect(physicsTab).toContainText('已核')
+  await expect(sync.getByRole('tab', { name: /语文/ })).toContainText('待核')
+  await expect(sync).toContainText('总分已人工锁定')
+
+  const confirmIndex = observed.findIndex(item =>
+    item.method === 'POST' && item.path === `/api/school-exams/${examId}/confirm`,
+  )
+  expect(confirmIndex).toBeGreaterThanOrEqual(0)
+  expect(observed[confirmIndex].body).toMatchObject({
+    confirmed_by_user: true,
+    earned_points: 74,
+    subject: 'physics',
+  })
+  const refreshRequests = observed.slice(confirmIndex + 1)
+  const centerIndex = refreshRequests.findIndex(item =>
+    item.method === 'GET' && item.path === '/api/school-exams/sync-center',
+  )
+  const detailIndex = refreshRequests.findIndex(item =>
+    item.method === 'GET' && item.path === `/api/school-exams/${examId}`,
+  )
+  const ranksIndex = refreshRequests.findIndex(item =>
+    item.method === 'GET' && item.path === `/api/school-exams/${examId}/ranks`,
+  )
+  expect(centerIndex).toBeGreaterThanOrEqual(0)
+  expect(detailIndex).toBeGreaterThan(centerIndex)
+  expect(ranksIndex).toBeGreaterThan(centerIndex)
+
+  await page.context().close()
+})
+
+
 test('排名维度刷新后保持：单科与全科排名确认', async ({ browser }) => {
   const examId = 'visual-rank-retention-isolated'
   const page = await setupVisualPage(browser, { viewport: { width: 1280, height: 1000 } }, {
     status: 'imported',
     jobState: null,
     totalConfirmed: false,
-    examId: 'visual-rank-retention-isolated',
+    examId,
     withTotalRanks: true,
     mockExamData: true,
   })
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await sync.getByRole('button', { name: /^核对入档/ }).click()
+  await sync.getByRole('tab', { name: /数学/ }).click()
 
   const totalTab = sync.getByRole('tab', { name: '同场全科总分排名与最高分' })
   await expect(totalTab).toBeVisible()
