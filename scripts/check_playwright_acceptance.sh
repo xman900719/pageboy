@@ -14,14 +14,16 @@ export DATABASE_URL="sqlite+pysqlite:////$logs/forbidden.sqlite3"
 export SHUTONG_STANDARDS_DIR="$logs/forbidden-standards"
 export ST008_API_BASE=http://127.0.0.1:1
 
+mode_args=()
+if [[ ${ACCEPTANCE_HEADED:-0} == 1 ]]; then mode_args+=(--headed); fi
 run_positive() {
   local name=$1; shift
-  npm run test:acceptance -- "$@" 2>&1 | tee "$logs/$name.log"
+  npm run test:acceptance -- "${mode_args[@]}" "$@" 2>&1 | tee "$logs/$name.log"
 }
 run_positive desktop cases/school-exam.spec.ts
 run_positive ipad --ipad cases/school-exam.spec.ts
 set +e
-npm run test:acceptance -- --negative-probe 2>&1 | tee "$logs/negative.log"
+npm run test:acceptance -- "${mode_args[@]}" --negative-probe 2>&1 | tee "$logs/negative.log"
 negative_rc=${PIPESTATUS[0]}
 set -e
 test "$negative_rc" -ne 0
