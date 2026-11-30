@@ -42,10 +42,11 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
       })
       await scores.getByRole('button', { name: '上传原卷', exact: true }).click()
       await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
-      await evidence(page, '03-uploaded')
       await scores.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
       await scores.getByRole('button', { name: /^核对入档/ }).click()
       await scores.getByRole('button', { name: /下一步：进入第二阶段 · 明细提取与核对/ }).click()
+      await expect(papers.getByLabel('待核对明细提取方式')).toBeVisible()
+      await evidence(page, '03-uploaded')
     })
     await test.step('04 生成待核明细并核对两道题', async () => {
       await papers.getByLabel('待核对明细提取方式').selectOption('skeleton_only')

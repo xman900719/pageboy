@@ -8,6 +8,7 @@ export PY_CMD="${PY_CMD:-$repo/.venv/bin/python}"
 test -x "$PY_CMD"
 logs=$(mktemp -d /tmp/pageboy-acceptance-check.XXXXXX)
 echo "ACCEPTANCE_CHECK_DIR=$logs"
+node --test acceptance/owner-checklist.test.mjs
 export SHUTONG_ENV=prod
 export PAGEBOY_HOME="$logs/forbidden-home"
 export DATABASE_URL="sqlite+pysqlite:////$logs/forbidden.sqlite3"
@@ -85,6 +86,13 @@ for name in ("desktop", "ipad", "negative"):
         assert exit_code == 0 and result["status"] == "passed"
         for key in ("01-admin", "02-created", "03-uploaded", "04-pending", "05-unconfirmed"):
             evidence(key)
+        owner = json.loads((root / "owner-checklist.json").read_text())
+        assert owner["source_git_sha"] == sha and owner["owner_confirmed"] is False
+        assert [i["suggested"] for i in owner["items"]] == ["pass"] * 5 + ["review"], owner
+        md = (root / "owner-checklist.md").read_text()
+        assert md.count("- [x] 建议通过") == 5 and md.count("- [ ] Owner 已复核本项") == 6
+        assert "- [x] 通过" not in md
+        print(f"OWNER_CHECKLIST_VERIFIED {root / 'owner-checklist.md'}")
     print(f"ACCEPTANCE_{name.upper()}_VERIFIED {root}")
 for name in ("forbidden-home", "forbidden.sqlite3", "forbidden-standards"):
     assert not (logs / name).exists(), name

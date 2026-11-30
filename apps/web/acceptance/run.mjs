@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, realpathSync, writeFileSync } from 
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { writeChecklist } from './owner-checklist.mjs'
 
 const web = fileURLToPath(new URL('../', import.meta.url))
 const repo = path.resolve(web, '../..')
@@ -51,11 +52,12 @@ async function main() {
     ACCEPTANCE_NEGATIVE: args.includes('--negative-probe') ? '1' : '0',
     PYTHONDONTWRITEBYTECODE: '1', CI: process.env.CI ? '1' : '',
   })
-  writeFileSync(path.join(root, 'run.json'), JSON.stringify({
+  const meta = {
     source_git_sha: sha, device: env.E2E_DEVICE, environment: 'test',
     mode: 'source-dev-server', negative_probe: env.ACCEPTANCE_NEGATIVE === '1', args,
     started_at: new Date().toISOString(),
-  }, null, 2) + '\n')
+  }
+  writeFileSync(path.join(root, 'run.json'), JSON.stringify(meta, null, 2) + '\n')
   console.log('ACCEPTANCE_RUN_DIR=' + root)
   const pw = path.join(web, 'node_modules/.bin/playwright')
   const cli = ['test', '--config=playwright.acceptance.config.ts',
@@ -63,7 +65,12 @@ async function main() {
     ...args.filter(arg => arg.startsWith('cases/'))]
   const result = spawnSync(pw, cli, { cwd: web, env, stdio: 'inherit' })
   const exit = result.status ?? 1
-  writeFileSync(path.join(root, 'exit.json'), JSON.stringify({ exit_code: exit, signal: result.signal, finished_at: new Date().toISOString() }) + '\n')
+  const outcome = { exit_code: exit, signal: result.signal, finished_at: new Date().toISOString() }
+  writeFileSync(path.join(root, 'exit.json'), JSON.stringify(outcome) + '\n')
+  if (!meta.negative_probe && !args.includes('--ui')) {
+    writeChecklist(root, meta, outcome)
+    console.log('OWNER_CHECKLIST=' + path.join(root, 'owner-checklist.md'))
+  }
   if (result.error) console.error(result.error.message)
   console.log('ACCEPTANCE_EXIT=' + exit + ' EVIDENCE=' + root)
   process.exitCode = exit
