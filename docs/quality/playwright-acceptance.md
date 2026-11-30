@@ -24,9 +24,10 @@ Owner 监督下的人工验收应使用 `--ipad --headed` 在规定的开发侧 
 
 - 用例位于 apps/web/acceptance/cases；从 support/test 导入 test/expect/evidence，使用 test.step 明确人工动作与断言。合成文件放 fixtures。可在隔离库中准备必要前置种子，但不得用 API/数据库写入替代被测操作。
 - 首例 A01：真实 UI 登录、建档、上传合成 PDF、生成待核明细、核验未确认隔离。复用 J4/J4c 页面选择器；仅覆盖此范围，不宣称公式、插图、编辑持久化、真机或完整校考验收通过。
-- 每次输出私有 `ACCEPTANCE_RUN_DIR`，含 run.json（Git SHA、设备、时间、模式）、exit.json、report.json、html、results（截图、trace、失败录像）及临时测试数据。不要上传整目录或提交 Git；仅共享必要且已检查的合成证据。运行结束由 Playwright 停止本次服务；证据保留，确认无用后由操作者清理该次专属目录。
+- 每次输出私有 `ACCEPTANCE_RUN_DIR`，含 run.json（Git SHA、设备、时间、模式）、exit.json、report.json、html、results（截图、trace、Chromium 失败录像）及临时测试数据。不要上传整目录或提交 Git；仅共享必要且已检查的合成证据。运行结束由 Playwright 停止本次服务；证据保留，确认无用后由操作者清理该次专属目录。
 - 脚本 PASS 仅在正式运行退出 0、所需用例和断言全部执行且证据齐全时成立；人工验收通过仍须 Owner 监督并逐项明确确认；失败退出非零，启动/隔离失败为 BLOCKED，未执行/主观判断为待确认。不得以 skip、retry、反例预期失败替代正例通过。报告只代表源代码开发服务器，不是生产构建来源证明。
 - 反例：`npm run test:acceptance -- --negative-probe` 应因 NEGATIVE_EXPECTATION_MISMATCH 断言退出非零并保留证据；启动失败不能算反例通过。故意设置错误预期，而不是修改业务实现。
+- 宿主机完整运行器对照实验（候选 `7bf09ad`）：可见 WebKit 与录像同时启用时登录超时；仅关闭录像后全五步通过，且截图与 trace 齐全；仅关闭 trace 仍超时，无界面对照通过。iPad 验收通道固定关闭录像，保留可见窗口、步骤截图、失败截图、trace 与报告；Chromium 仍保留失败录像。此为已观察到的兼容性触发条件的规避措施，不声称已查明 WebKit 内部根因。诊断结果不作为正式验收，双通道正反例仍须实测。
 - WebKit iPad 是设备描述符仿真，不是 Apple 真机。现有人工验收点须 Owner 独立确认；本工具不修改已归档人工确认或 Git 提交门禁。
 - 正常非 UI 模式运行结束生成 `owner-checklist.md` 与 `owner-checklist.json`，根据登记的验收步骤、JSON 报告、截图、trace 及退出状态预设建议勾选。明确失败的步骤预设中断，后续未执行步骤预设阻塞，证据缺失或主观视觉点待人工确认。报告缺失、归属不符或执行状态不一致不得预设通过。Owner 可修改每项预设并逐项确认，最终判定默认全部未勾选；JSON 的 `owner_confirmed` 固定为 false，不自动签字。反例探针与 UI 调试不生成正式 Owner 清单。新增用例须同步登记 `acceptance/owner-checklist.mjs` 中的步骤、截图及主观核验点。
 

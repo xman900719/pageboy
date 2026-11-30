@@ -23,11 +23,17 @@ run_positive() {
 }
 run_positive desktop cases/school-exam.spec.ts
 run_positive ipad --ipad cases/school-exam.spec.ts
-set +e
-npm run test:acceptance -- "${mode_args[@]}" --negative-probe 2>&1 | tee "$logs/negative.log"
-negative_rc=${PIPESTATUS[0]}
-set -e
-test "$negative_rc" -ne 0
+run_negative() {
+  local name=$1; shift
+  local rc
+  set +e
+  npm run test:acceptance -- "${mode_args[@]}" "$@" --negative-probe 2>&1 | tee "$logs/$name.log"
+  rc=${PIPESTATUS[0]}
+  set -e
+  test "$rc" -ne 0
+}
+run_negative negative
+run_negative negative-ipad --ipad
 
 # Prove an occupied port causes a preflight stop, without stopping existing services.
 "$PY_CMD" -B - "$logs" <<'PY'
@@ -51,19 +57,22 @@ def walk(suites):
     for s in suites:
         yield from s.get("specs", [])
         yield from walk(s.get("suites", []))
-for name in ("desktop", "ipad", "negative"):
+for name in ("desktop", "ipad", "negative", "negative-ipad"):
     text = (logs / (name + ".log")).read_text()
     roots = re.findall(r"^ACCEPTANCE_RUN_DIR=(/tmp/pageboy-acceptance-[A-Za-z0-9]+)$", text, re.M)
     assert len(roots) == 1, (name, roots)
     root = pathlib.Path(roots[0])
     meta = json.loads((root / "run.json").read_text())
     assert meta["source_git_sha"] == sha and meta["environment"] == "test"
-    assert meta["device"] == ("ipad" if name == "ipad" else "desktop")
-    assert meta["negative_probe"] == (name == "negative")
+    ipad = name in ("ipad", "negative-ipad")
+    negative = name.startswith("negative")
+    assert meta["device"] == ("ipad" if ipad else "desktop")
+    assert meta["negative_probe"] == negative
     exit_code = json.loads((root / "exit.json").read_text())["exit_code"]
     report = json.loads((root / "report.json").read_text())
+    assert report["config"]["metadata"]["video_policy"] == ("off" if ipad else "retain-on-failure")
     errors = report.get("errors", [])
-    if name == "negative" and errors:
+    if negative and errors:
         # Playwright maxFailures=1 emits this exact stop notification via onError.
         assert len(errors) == 1 and re.sub(r"\x1b\[[0-9;]*m", "", errors[0].get("message", "")) == "Testing stopped early after 1 maximum allowed failures.", errors
     else:
@@ -82,11 +91,19 @@ for name in ("desktop", "ipad", "negative"):
         assert p.is_file() and p.stat().st_size > 0, p
     evidence("trace")
     assert (root / "html" / "index.html").is_file()
-    if name == "negative":
+    if negative:
         assert exit_code != 0 and result["status"] == "failed"
         assert "NEGATIVE_PROBE" in specs[0]["title"]
         assert "NEGATIVE_EXPECTATION_MISMATCH" in json.dumps(result.get("errors", []))
         evidence("negative-before")
+        evidence("screenshot")
+        assert not (root / "owner-checklist.json").exists()
+        assert not (root / "owner-checklist.md").exists()
+        if ipad:
+            assert "video" not in attachments
+        else:
+            evidence("video")
+        print(f"ACCEPTANCE_FAILURE_EVIDENCE_VERIFIED {name}")
     else:
         assert exit_code == 0 and result["status"] == "passed"
         for key in ("01-admin", "02-created", "03-uploaded", "04-pending", "05-unconfirmed"):
