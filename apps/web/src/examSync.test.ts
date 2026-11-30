@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   compareQuestionLabel,
   deriveReviewCoverage,
+  resolveReviewSubjectAfterRefresh,
   formatPaperExamIdentity,
   formatPaperSubject,
   formatQuestionLabelHeading,
@@ -100,6 +101,20 @@ function detail(overrides: Partial<SchoolExamDetail> = {}): SchoolExamDetail {
 }
 
 describe('examSync 四步状态与核对覆盖', () => {
+  it('刷新全科校考数据后保留当前科目，只有科目缺失时才回退', () => {
+    const tabs = [
+      { subject: 'chinese' },
+      { subject: 'math' },
+      { subject: 'english' },
+      { subject: 'physics' },
+      { subject: 'ethics' },
+    ]
+    expect(resolveReviewSubjectAfterRefresh(tabs, 'physics')).toBe('physics')
+    expect(resolveReviewSubjectAfterRefresh(tabs, 'ethics')).toBe('ethics')
+    expect(resolveReviewSubjectAfterRefresh(tabs, 'missing')).toBe('chinese')
+    expect(resolveReviewSubjectAfterRefresh([], 'physics')).toBe('physics')
+  })
+
   it('只按真实流程状态决定下一步，不把冲突当作成功', () => {
     expect(getPaperNextStep(null)).toBe(1)
     expect(getPaperNextStep(paper())).toBe(2)
