@@ -413,7 +413,7 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
     await page.getByLabel('获得分数').fill('88')
     await page.getByRole('button', { name: /提交考试信息并建档|暂存全科档案/ }).click()
   }
-  await page.getByRole('button', { name: /3\. 全科校考同步/ }).click()
+  await page.locator('ol.step-pill-bar').getByRole('button', { name: /3\. 全科校考同步/ }).click()
   await expect(page.getByRole('region', { name: '全科校考同步中心' })).toBeVisible()
   await stabilize(page)
   return page
