@@ -587,3 +587,12 @@ export function groupSchoolReflectionsByExam(
   }
   return [...map.values()]
 }
+
+
+/** 刷新全科校考核对数据后优先保留用户正在核对的科目；仅在该科目确实不存在时回退到首项。 */
+export function resolveReviewSubjectAfterRefresh<T extends { subject: string }>(
+  tabs: readonly T[],
+  preferredSubject: string,
+): string {
+  return tabs.find(tab => tab.subject === preferredSubject)?.subject ?? tabs[0]?.subject ?? preferredSubject
+}
