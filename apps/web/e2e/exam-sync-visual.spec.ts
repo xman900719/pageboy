@@ -380,7 +380,12 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
   )
   await page.route(`**/api/school-exams/${state.examId}/ranks/*/confirm`, async route => {
     const rankId = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
+    const payload = route.request().postDataJSON() as { confirmed_by_human?: boolean } | null
     const rank = [...subjectRanks, ...totalRanks].find(row => row.id === rankId)
+    if (payload?.confirmed_by_human !== true) {
+      await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ detail: 'confirmed_by_human must be true' }) })
+      return
+    }
     if (!rank || rank.ownership_status !== 'verified') {
       await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ detail: 'rank not found' }) })
       return
