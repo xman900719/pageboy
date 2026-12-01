@@ -14,6 +14,16 @@ export const plans = [{
     ['05 未确认明细不得进入正式错误分析', '05-unconfirmed'],
   ],
   manual: ['页面布局、文字可读性及其他主观视觉表现（仅限本次操作范围）'],
+}, {
+  file: 'cases/k12100-report.spec.ts',
+  title: 'A02 K12100：隔离状态、离线回退及 iPad 布局',
+  steps: [
+    ['01 管理员登录并创建隔离测试档案', '01-created'],
+    ['02 进入报告同步并核验不可用门禁', '02-blocked'],
+    ['03 刷新状态并检查离线回退入口', '03-offline'],
+    ['04 横屏检查报告同步操作区', '04-landscape'],
+  ],
+  manual: ['竖横屏视觉及触控可用性（Owner 现场确认）'],
 }]
 
 const options = {
@@ -42,7 +52,7 @@ function artifact(root, result, name) {
 
 export function buildChecklist(root, meta, exit, report) {
   const selected = meta.args.filter(a => a.startsWith('cases/'))
-  const expected = plans.filter(p => !selected.length || selected.includes(p.file))
+  const expected = plans.filter(p => selected.length ? selected.includes(p.file) : p.file === 'cases/school-exam.spec.ts')
   const specs = flatten(report?.suites)
   const unknown = selected.some(file => !plans.some(p => p.file === file)) ||
     specs.some(s => !expected.some(p => p.title === s.title))
@@ -57,6 +67,9 @@ export function buildChecklist(root, meta, exit, report) {
   )
   const valid = !unknown && expected.length > 0 && report &&
     report.config?.metadata?.source_git_sha === meta.source_git_sha &&
+    !meta.snapshot_invalid &&
+    report.config?.metadata?.source_snapshot_sha256 === meta.source_snapshot_sha256 &&
+    (meta.mode !== 'candidate-snapshot' || /^[a-f0-9]{64}$/.test(meta.source_snapshot_sha256 ?? '')) &&
     report.config?.metadata?.environment === 'test' &&
     report.config?.metadata?.device === meta.device &&
     meta.environment === 'test' && globalErrorsOK &&
@@ -108,7 +121,8 @@ export function buildChecklist(root, meta, exit, report) {
     reason: '须登记验收步骤及取证映射', screenshot: null, trace: null,
   })
   return {
-    source_git_sha: meta.source_git_sha, device: meta.device, environment: meta.environment,
+    source_git_sha: meta.source_git_sha, ...(meta.source_snapshot_sha256 ? { source_snapshot_sha256: meta.source_snapshot_sha256 } : {}),
+    device: meta.device, environment: meta.environment,
     mode: meta.args.includes('--headed') ? 'visible' : 'headless',
     owner_confirmed: false, items,
   }
@@ -126,6 +140,7 @@ export function writeChecklist(root, meta, exit) {
     '# Owner 人工验收清单（脚本预设，尚未确认）', '',
     '版本：' + checklist.source_git_sha + '；设备：' + checklist.device +
       '；环境：' + checklist.environment + '；执行模式：' + checklist.mode, '',
+    ...(checklist.source_snapshot_sha256 ? ['候选源码快照 SHA256：' + checklist.source_snapshot_sha256, ''] : []),
     '请结合现场监督及取证逐项复核，可修改预设选项（每项仅保留一个）。预设不构成人工签字。',
     '无界面运行仅供自检，不得作为 Owner 全程监督证明。',
     '脚本退出码：' + exit.exit_code + '；[完整 Playwright 报告](html/index.html)', '',

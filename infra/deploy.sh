@@ -50,6 +50,13 @@ DEPLOYED_TAG_FILE="$STATE_DIR/deployed-tag"
 mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/artifact.lock"
 flock -x 9
+# Private, ephemeral report handoff. Fail before building or migrating if ownership is wrong.
+exchange_dir="${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/k12100-report-exchange"
+[[ ! -L "$exchange_dir" ]] || { echo 'REFUSED: report exchange symlink' >&2; exit 1; }
+[[ -e "$exchange_dir" ]] || mkdir -m 700 "$exchange_dir"
+[[ -d "$exchange_dir" && "$(stat -c '%a:%u' "$exchange_dir")" == "700:${SHUTONG_UID:-1000}" ]] || {
+  echo 'REFUSED: report exchange ownership/mode mismatch' >&2; exit 1;
+}
 helper="$repo_root/scripts/web_artifact_provenance.py"
 full_sha="$(git -C "$repo_root" rev-parse HEAD)"
 

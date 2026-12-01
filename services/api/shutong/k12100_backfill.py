@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from . import models as m
 from . import private_files as files
 from . import school_paper_parser as paper_parser
+from . import k12100_report_exchange as report_exchange
 from .home import (
     HomeIdentityError,
     assert_no_cross_environment_path,
@@ -1659,11 +1660,17 @@ def launch_k12100_job(
 
     cfg_dir = resolve_k12100_config_dir()
     runtime = get_k12100_runtime_status(cfg_dir)
-    if not runtime["can_run_local"]:
-        detail_code = runtime["unavailable_code"] or "K12100_LOCAL_RUNNER_UNAVAILABLE"
-        raise HTTPException(409, detail=detail_code)
-
-    creds = parse_secure_env_file(cfg_dir / "k12100.env")
+    if kind == "report" and runtime.get("report_runner_ready"):
+        exchange_root = report_exchange.configured_root()
+        if exchange_root is None:
+            raise HTTPException(409, detail="K12100_LOCAL_RUNNER_UNAVAILABLE")
+        cfg_dir = exchange_root
+        creds = {}  # the isolated API never obtains the host's institutional credentials
+    else:
+        if not runtime["can_run_local"]:
+            detail_code = runtime["unavailable_code"] or "K12100_LOCAL_RUNNER_UNAVAILABLE"
+            raise HTTPException(409, detail=detail_code)
+        creds = parse_secure_env_file(cfg_dir / "k12100.env")
     engine = db.get_bind()
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
@@ -1760,10 +1767,13 @@ def get_k12100_runtime_status(config_dir: Path | str | None = None) -> dict[str,
 
     env_name = normalize_environment()
     env_deepseek = paper_parser.load_vision_config(require_key=False) is not None
+    report_runner_ready = is_isolated and env_name == "production" and report_exchange.ready()
     return {
         "environment": env_name,
         "mode": "host_direct" if unavailable_code is None else "isolated_import_only",
         "can_run_local": unavailable_code is None,
+        "can_run_report": unavailable_code is None or report_runner_ready,
+        "report_runner_ready": report_runner_ready,
         "is_isolated": is_isolated,
         "browser_ready": browser_ready,
         "node_available": bool(node_bin),

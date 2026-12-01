@@ -1,0 +1,20 @@
+[Unit]
+Description=Pageboy private K12100 report collector (host only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shutong-prod
+Group=shutong-prod
+WorkingDirectory=/media/xc/backup_ext4/pageboy-home/production/repo
+Environment=PAGEBOY_HOME=/media/xc/backup_ext4/pageboy-home
+Environment=SHUTONG_ENV=production
+Environment=HOME=/home/shutong-prod
+UMask=0077
+ExecStart=/media/xc/backup_ext4/pageboy-home/production/bin/k12100-venv/bin/python -B scripts/k12100_report_runner.py
+Restart=on-failure
+RestartSec=5s
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,15 +1,19 @@
 // Isolated launcher; no production URL, credentials or data paths accepted.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { writeChecklist } from './owner-checklist.mjs'
+import { createCandidateSnapshot } from './candidate-snapshot.mjs'
 
 const web = fileURLToPath(new URL('../', import.meta.url))
 const repo = path.resolve(web, '../..')
 const args = process.argv.slice(2)
-const flags = new Set(['--ui', '--headed', '--ipad', '--negative-probe'])
+const flags = new Set(['--ui', '--headed', '--ipad', '--negative-probe', '--candidate-snapshot'])
+const candidate = args.includes('--candidate-snapshot')
+const included = args.filter(a => a.startsWith('--include=')).map(a => a.slice('--include='.length))
+const selected = args.filter(a => a.startsWith('cases/'))
 function git(...args) { return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim() }
 async function checkPort(port) {
   const server = createServer()
@@ -20,15 +24,17 @@ async function checkPort(port) {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
 async function main() {
-  if (args.some(arg => !flags.has(arg) && !/^cases\/[a-zA-Z0-9_-]+\.spec\.ts$/.test(arg))) {
-    throw new Error('仅接受 --ui / --headed / --ipad / --negative-probe / cases/<name>.spec.ts')
+  if (args.some(arg => !flags.has(arg) && !(candidate && arg.startsWith('--include=')) && !/^cases\/[a-zA-Z0-9_-]+\.spec\.ts$/.test(arg))) {
+    throw new Error('仅接受 --ui / --headed / --ipad / --negative-probe / cases/<name>.spec.ts / --candidate-snapshot [--include=路径]')
   }
+  if (selected.length > 1) throw new Error('每次仿人工验收仅运行一个用例，保证使用全新临时数据库')
   if (args.includes('--negative-probe') && (args.includes('--ui') || args.some(a => a.startsWith('cases/')))) {
     throw new Error('反例探针必须单独运行')
   }
-  if (git('status', '--porcelain', '--untracked-files=all')) throw new Error('受测 checkout 必须干净')
-  // Vite 会读取被 Git 忽略的 dotenv；拒绝，不修改/读取其中的凭据。
-  for (const name of ['.env', '.env.local', '.env.development', '.env.development.local']) {
+  if (candidate && (args.includes('--ui') || args.includes('--negative-probe'))) throw new Error('候选快照仅用于正式非 UI 模式（可使用 --headed）')
+  if (!candidate && git('status', '--porcelain', '--untracked-files=all')) throw new Error('受测 checkout 必须干净')
+  // 普通模式仍拒绝 dotenv；候选模式只执行经过校验、未复制 dotenv 的快照。
+  for (const name of candidate ? [] : ['.env', '.env.local', '.env.development', '.env.development.local']) {
     if (existsSync(path.join(web, name))) throw new Error('检测到 dotenv：请使用独立干净 worktree')
   }
   const sha = git('rev-parse', 'HEAD')
@@ -39,6 +45,16 @@ async function main() {
   const root = realpathSync(mkdtempSync('/tmp/pageboy-acceptance-'))
   mkdirSync(path.join(root, 'home'), { mode: 0o700 })
   process.umask(0o077)
+  const snapshot = candidate ? createCandidateSnapshot(repo, root, included, sha) : null
+  const testWeb = snapshot ? path.join(snapshot.source, 'apps/web') : web
+  if (snapshot) {
+    // Reuse the already npm-ci-installed dependencies; no source symlink to the workspace.
+    cpSync(path.join(web, 'node_modules'), path.join(testWeb, 'node_modules'),
+      { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false,
+        filter: src => !['.vite', '.vite-temp'].includes(path.basename(src)) })
+    snapshot.verify()
+  }
+  const revision = snapshot?.sha256 ?? sha
   const env = {}
   // 不继承 DATABASE_URL、PAGEBOY_HOME、SHUTONG_*、代理、外部凭据或 Node 注入参数。
   for (const key of ['PATH', 'HOME', 'LANG', 'LC_ALL', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'PLAYWRIGHT_BROWSERS_PATH']) {
@@ -46,25 +62,34 @@ async function main() {
   }
   Object.assign(env, {
     PY_CMD: python, E2E_TMP_DIR: root, PAGEBOY_HOME: path.join(root, 'home'),
-    SHUTONG_ENV: 'test', SHUTONG_APP_REVISION: sha, ACCEPTANCE_ROOT: root,
-    ACCEPTANCE_SHA: sha, E2E_WEB_PORT: '5173',
+    SHUTONG_ENV: 'test', SHUTONG_APP_REVISION: revision, ACCEPTANCE_ROOT: root,
+    ACCEPTANCE_SHA: revision, ACCEPTANCE_BASE_SHA: sha, E2E_WEB_PORT: '5173',
     E2E_DEVICE: args.includes('--ipad') ? 'ipad' : 'desktop',
     ACCEPTANCE_NEGATIVE: args.includes('--negative-probe') ? '1' : '0',
     PYTHONDONTWRITEBYTECODE: '1', CI: process.env.CI ? '1' : '',
   })
   const meta = {
     source_git_sha: sha, device: env.E2E_DEVICE, environment: 'test',
-    mode: 'source-dev-server', negative_probe: env.ACCEPTANCE_NEGATIVE === '1', args,
+    ...(snapshot ? { source_snapshot_sha256: snapshot.sha256 } : {}),
+    mode: snapshot ? 'candidate-snapshot' : 'source-dev-server', negative_probe: env.ACCEPTANCE_NEGATIVE === '1', args,
     started_at: new Date().toISOString(),
   }
   writeFileSync(path.join(root, 'run.json'), JSON.stringify(meta, null, 2) + '\n')
   console.log('ACCEPTANCE_RUN_DIR=' + root)
-  const pw = path.join(web, 'node_modules/.bin/playwright')
+  const pw = path.join(testWeb, 'node_modules/.bin/playwright')
   const cli = ['test', '--config=playwright.acceptance.config.ts',
     ...args.filter(arg => arg === '--ui' || arg === '--headed'),
-    ...args.filter(arg => arg.startsWith('cases/'))]
-  const result = spawnSync(pw, cli, { cwd: web, env, stdio: 'inherit' })
-  const exit = result.status ?? 1
+    ...(selected.length ? selected : ['cases/school-exam.spec.ts'])]
+  const result = spawnSync(pw, cli, { cwd: testWeb, env, stdio: 'inherit' })
+  let exit = result.status ?? 1
+  if (snapshot) {
+    try { snapshot.verify() } catch (error) {
+      meta.snapshot_invalid = true
+      exit = 2
+      console.error('ACCEPTANCE_BLOCKED: ' + error.message)
+      writeFileSync(path.join(root, 'run.json'), JSON.stringify(meta, null, 2) + '\n')
+    }
+  }
   const outcome = { exit_code: exit, signal: result.signal, finished_at: new Date().toISOString() }
   writeFileSync(path.join(root, 'exit.json'), JSON.stringify(outcome) + '\n')
   if (!meta.negative_probe && !args.includes('--ui')) {
