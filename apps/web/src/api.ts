@@ -1041,6 +1041,8 @@ export interface K12100RuntimeStatus {
   environment: string
   mode: 'host_direct' | 'isolated_import_only'
   can_run_local: boolean
+  can_run_report?: boolean
+  report_runner_ready?: boolean
   is_isolated: boolean
   browser_ready: boolean
   node_available: boolean

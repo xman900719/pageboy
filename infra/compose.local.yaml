@@ -22,11 +22,18 @@ services:
       SHUTONG_STANDARDS_DIR: /app/private-data/curriculum_standards
       # Keep the school archive under the existing persistent, backed-up bind mount.
       SHUTONG_SCHOOL_EXAMS_DIR: /var/lib/shutong/attachments/school-exams
+      SHUTONG_K12100_REPORT_EXCHANGE_DIR: /var/lib/shutong/k12100-report-exchange
       SHUTONG_EXAM_BANK_DIR: /var/lib/shutong/exam_bank_2018_2025
       SHUTONG_EXAM_BANK_MANIFEST_SHA256: ${SHUTONG_EXAM_BANK_MANIFEST_SHA256:-}
     volumes:
       # 附件宿主 bind mount（backup.sh 需在宿主直接 tar）。
       - ${SHUTONG_ATTACHMENTS_DIR:-/media/xc/backup_ext4/pageboy-home/production/data/attachments}:/var/lib/shutong/attachments
+      # Only the ephemeral report exchange is mounted, never credentials or browser profile.
+      - type: bind
+        source: ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/k12100-report-exchange
+        target: /var/lib/shutong/k12100-report-exchange
+        bind:
+          create_host_path: false
       # Historical corpus is a separate host directory; backup must cover this mount before activation.
       - type: bind
         source: ${SHUTONG_EXAM_BANK_DIR:-/media/xc/backup_ext4/pageboy-home/production/data/exam_bank_2018_2025}

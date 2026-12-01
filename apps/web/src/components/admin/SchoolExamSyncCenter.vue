@@ -119,6 +119,7 @@ const rankTab = ref<'subject' | 'total'>('subject')
 
 const advancedOpen = ref(false)
 const showBrowser = ref(true)
+const canRunReport = computed(() => runtime.value?.can_run_report ?? runtime.value?.can_run_local ?? false)
 const bundleInputRef = ref<HTMLInputElement | null>(null)
 const importingBundle = ref(false)
 
@@ -439,7 +440,7 @@ async function startReportSync() {
   try {
     const created = await props.client.startK12100ReportJob({
       maxExams: 3,
-      headless: !showBrowser.value,
+      headless: runtime.value?.report_runner_ready === true || !showBrowser.value,
       archiveExamId: currentExamId.value || props.selectedExamId || undefined,
     })
     job.value = created
@@ -806,14 +807,17 @@ onBeforeUnmount(() => {
             </ul>
           </div>
 
-          <p v-if="runtime && !runtime.can_run_local" class="exam-sync-blocked" role="note">
-            本机直连不可用：{{ runtime.unavailable_reason || '当前环境无法启动宿主机浏览器' }}。可使用下方离线采集包同步。
+          <p v-if="runtime && !canRunReport" class="exam-sync-blocked" role="note">
+            本机直连不可用{{ runtime.is_isolated ? '（宿主机报告执行器未就绪）' : '' }}：{{ runtime.unavailable_reason || '当前环境无法启动宿主机浏览器' }}。可使用下方离线采集包同步。
+          </p>
+          <p v-else-if="runtime?.report_runner_ready" class="muted tiny" role="note">
+            宿主机报告执行器已就绪 · 机构凭据保持隔离 · 无头采集
           </p>
           <p v-else-if="runtime" class="muted tiny">
             账号 {{ runtime.credentials.username_masked || '未配置' }} · 环境 {{ runtime.environment }}
           </p>
 
-          <label class="exam-sync-check" style="margin-top: 8px;">
+          <label v-if="!runtime?.is_isolated" class="exam-sync-check" style="margin-top: 8px;">
             <input v-model="showBrowser" type="checkbox" />
             <span>显示宿主机浏览器窗口（首次登录/遇到人机校验时人工处理）</span>
           </label>
@@ -844,7 +848,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="primary"
-              :disabled="startingJob || isJobActive || !runtime?.can_run_local"
+              :disabled="startingJob || isJobActive || !canRunReport"
               @click="startReportSync"
             >
               {{ startingJob ? '正在启动…' : isJobActive ? '报告下载与同步中…' : '从 k12100 下载总分报告并同步' }}

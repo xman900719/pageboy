@@ -68,6 +68,12 @@ infra/rollback.sh api-1a2b3c4   # 显式回滚到指定本地镜像标签
 
 本机 Compose 将 `SHUTONG_SCHOOL_EXAMS_DIR` 显式设为附件持久化挂载内部的 `school-exams/`。宿主物理位置为 `${SHUTONG_ATTACHMENTS_DIR}/school-exams`（默认 `production/data/attachments/school-exams`），开发环境默认目录不变；界面逻辑目录描述不代表宿主实际挂载路径。发布前确认旧外部目录没有待迁移文件，并验证运行容器实际根、容器替换和归档恢复。详见 [备份策略](backup-policy.md)。
 
+## K12100 宿主机报告采集（候选）
+
+本机生产 API 继续禁止浏览器直连及机构凭据挂载。仅挂载生产 Home 下独立的 `k12100-report-exchange`（0700），由 `deploy.sh` 创建并核验 UID；交换文件为短期任务、PDF 和清单，不是档案或备份数据。入档仍由容器既有报告管线负责。未配置或心跳过期时网页按钮禁用，原离线导入保留。
+
+宿主机由 `shutong-prod` 使用已验证的独立 `production/bin/k12100-venv` 及生产账号 Playwright Chromium 缓存运行 `infra/shutong-k12100-report-runner.service`。单实例、无网络监听、固定无头模式，遇登录失效或验证码/频控停止，不自动重试真实采集。不得同时手工运行其他使用相同浏览器 Profile 的采集。服务安装与启动需独立运维授权；发布前若服务已存在，先停执行器并确认没有在途任务，发布成功后以生产检出中的服务文件更新并启动。回滚先停止执行器，原隔离导入功能可继续使用。禁止将机构凭据、Profile 或整个生产 Home 挂载到 API。详见 [核验清单](../quality/checklists/k12100-prod-report-sync.md)。
+
 ## ST-024-D4 迁移镜像权限门禁
 
 私有构建目录保持 0700；安全解包后仅将内部 Git 源码目录设为 0755、普通文件按 Git 可执行位设为 0644/0755。Dockerfile 独立规范镜像内源码读/遍历权限，不开放组或其他用户写权限。构建默认非 root 用户须可解析迁移链；正式部署在 Web 切换与数据库迁移之前，使用不可变镜像 ID 和实际 Compose 非 root UID/GID，在无网络、只读、无生产挂载的容器内对照 Git 迁移文件 SHA256、完整单 head 图及 UID/GID。CI 在私有 umask 下导出并故意构造 0700 版本目录，验证双重防线，并使用 CI 专属 PostgreSQL 库执行非 root TCP 0022→0023 迁移及 head 幂等检查。不得以 root 隔离迁移代替生产等价非 root TCP 隔离迁移。

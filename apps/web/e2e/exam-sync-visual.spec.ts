@@ -22,6 +22,8 @@ interface VisualState {
   examId: string
   mockExamData?: boolean
   withTotalRanks?: boolean
+  isolated?: boolean
+  reportRunnerReady?: boolean
 }
 
 const source = {
@@ -460,15 +462,17 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        environment: 'development',
-        mode: 'host_direct',
-        can_run_local: true,
-        is_isolated: false,
-        browser_ready: true,
-        node_available: true,
-        playwright_available: true,
-        unavailable_code: null,
-        unavailable_reason: null,
+        environment: state.isolated ? 'production' : 'development',
+        mode: state.isolated ? 'isolated_import_only' : 'host_direct',
+        can_run_local: !state.isolated,
+        can_run_report: !state.isolated || state.reportRunnerReady === true,
+        report_runner_ready: state.reportRunnerReady === true,
+        is_isolated: state.isolated === true,
+        browser_ready: !state.isolated,
+        node_available: !state.isolated,
+        playwright_available: !state.isolated,
+        unavailable_code: state.isolated ? 'K12100_LOCAL_RUNNER_UNAVAILABLE' : null,
+        unavailable_reason: state.isolated ? '机构凭据隔离' : null,
         credentials: {
           status: 'ready',
           username_masked: '139****1111',
@@ -649,6 +653,34 @@ test('V2 iPad：竖屏与横屏界面证据', async ({ browser, request }) => {
     await stabilize(visual)
     await visual.screenshot({ path: path.join(outputDir, `sync-center-ipad-${name}.png`), fullPage: true })
     await visual.context().close()
+  }
+})
+
+
+test('隔离生产报告执行器就绪后允许无头报告同步，未就绪时阻断', async ({ browser }) => {
+  const state: VisualState = { status: 'imported', jobState: null, totalConfirmed: false,
+    examId: 'synthetic-report-runner', mockExamData: true, isolated: true, reportRunnerReady: false }
+  const page = await setupVisualPage(browser, { viewport: { width: 1280, height: 1000 } }, state)
+  try {
+    const sync = page.getByRole('region', { name: '全科校考同步中心' })
+    await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
+    const button = sync.getByRole('button', { name: '从 k12100 下载总分报告并同步' })
+    await expect(button).toBeDisabled()
+    await expect(sync).toContainText('宿主机报告执行器未就绪')
+    state.reportRunnerReady = true
+    await sync.getByRole('button', { name: '刷新环境状态' }).click()
+    await expect(button).toBeEnabled()
+    await expect(sync).toContainText('宿主机报告执行器已就绪')
+    await expect(sync.getByText('显示宿主机浏览器窗口', { exact: false })).toHaveCount(0)
+    let submitted: unknown = null
+    await page.route('**/api/school-exams/k12100-sync/report-jobs', async route => {
+      submitted = route.request().postDataJSON()
+      await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'K12100_SYNC_ALREADY_RUNNING' }) })
+    })
+    await button.click()
+    await expect.poll(() => submitted).toMatchObject({ headless: true })
+  } finally {
+    await page.context().close()
   }
 })
 

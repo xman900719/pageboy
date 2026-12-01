@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import k12100_backfill as backfill
+from . import k12100_report_exchange as report_exchange
 from . import models as m
 from . import private_files as files
 from . import school_report_pipeline as report_pipeline
@@ -499,18 +500,34 @@ def start_k12100_report_job(
             except OSError:
                 pass
             try:
-                bundle = _download_reports_with_browser(
-                    config_dir=cfg_dir,
-                    creds=creds,
+                download_args = dict(
                     skip_exam_ids=existing_ids,
                     skip_identities=complete_identities,
                     max_exams=backfill.clamp_max_exams(max_exams),
-                    headless=headless,
-                    download_dir=download_dir,
                     exam_keyword=target_exam_keyword,
                     exam_date=target_exam_date,
                     external_exam_id=target_external_exam_id,
                 )
+                if not creds and cfg_dir == report_exchange.configured_root():
+                    if archive_exam_id and not any((target_exam_keyword, target_exam_date, target_external_exam_id)):
+                        raise RuntimeError("K12100_TARGET_EXAM_NOT_FOUND: 当前档案无有效采集目标")
+                    bundle, error = report_exchange.collect(cfg_dir, download_dir, **download_args)
+                    if error:
+                        message = {
+                            "K12100_LOGIN_REQUIRED": "宿主机登录会话失效，请在宿主机处理后再试。",
+                            "K12100_CIRCUIT_BREAKER": "检测到验证码或频控，已停止采集。",
+                            "K12100_REPORT_EXCHANGE_INVALID": "报告交接校验失败，未继续入库。",
+                        }.get(error, "宿主机报告下载中断。")
+                        if bundle and bundle.get("downloads"):
+                            raise _BrowserInterruptedWithPartial(error, message, bundle)
+                        raise RuntimeError(f"{error}: {message}")
+                    if bundle is None:
+                        raise RuntimeError("K12100_REPORT_EXCHANGE_INVALID: 缺少报告结果")
+                else:
+                    bundle = _download_reports_with_browser(
+                        config_dir=cfg_dir, creds=creds, headless=headless,
+                        download_dir=download_dir, **download_args,
+                    )
             except _BrowserInterruptedWithPartial as partial_exc:
                 backfill._update_job(  # noqa: SLF001
                     job_id,

@@ -6,6 +6,14 @@
 
 复用既有 Apache-2.0 Playwright Test；不新增依赖、AI、报告引擎或业务页面。与常规 E2E 分开运行，不修改发布 CI。
 
+## 未提交候选源码验收
+
+普通模式仍要求干净 worktree，并拒绝 dotenv。人工验收先于 Git 提交时，可在独立候选 worktree 使用显式 `--candidate-snapshot` 模式（从 `apps/web` 运行），逐个以 `--include=仓库相对路径` 列出全部未跟踪的候选源文件。只复制 Git 跟踪源码及明确列出的非忽略新增文件；不复制 Git 元数据、忽略的 dotenv、私有资料或缓存。复制已由 `npm ci` 安装的依赖，不复制 Vite 缓存；不需要修改原工作区、提交或创建远程分支。源码路径不接受符号链接。当前候选模式不支持 UI 调试、负例探针或多用例共用一个数据库。
+
+快照位于本次私有 `ACCEPTANCE_RUN_DIR/source`，`source-manifest.json` 记录基础提交、每个源码文件的 Git 模式和 SHA256；`source_snapshot_sha256` 同时进入 API 健康探针、JSON 报告和 Owner 清单。运行前后校验候选与快照，变动或证据不一致不得预设通过。SHA256 是候选源码标识而非 Git 提交或生产产物来源证明；之后修改候选源码须重新验收。继承既有临时 SQLite、回环、测试令牌、外部请求拦截与 Owner 确认门禁。仿人工通道显式禁止真实 K12100 本机直连。
+
+A02（`cases/k12100-report.spec.ts`）通过实际隔离测试 API 与页面核验报告同步不可用、刷新、离线回退入口及 iPad 横屏布局。不访问真实机构，不使用业务 API mock，不代表生产执行器就绪或真实报告入档通过；后者由独立的生产发布后验收证明。每次仅选择一个用例（默认 A01），避免用例间数据库状态互相影响。
+
 ## 执行
 
 使用干净的独立 Git worktree（不得含 Vite 开发 dotenv），安装锁定依赖 `npm ci`，准备已安装 API 测试依赖的 Python 绝对路径与 Chromium、WebKit、Poppler。以下从 apps/web 执行：
