@@ -102,7 +102,8 @@ flowchart TB
 │   ├── prod.env          # 生产核心环境变量与口令 (权限: 0600)
 │   └── restic-password   # R2 异地备份 restic 独立加密密钥 (权限: 0600)
 ├── data/                 # 真实生产数据资产目录 (权限: 700)
-│   ├── attachments/      # 真实试卷原件 PDF、图片与听力音频 (权限: 700)
+│   ├── attachments/      # 普通私有附件与旧 storage_key 原件 (权限: 700)
+│   ├── school-exams/     # 学校考试原卷、答题卡与报告原件 (权限: 700)
 │   └── curriculum_standards/ # 四科教育部 2022 版官方课标 PDF 原件 (权限: 700)
 ├── bin/                  # 生产常驻依赖工具 (caddy, restic 等, 权限: 750)
 └── logs/                 # 生产服务运行与轮转日志目录 (权限: 750)
@@ -114,6 +115,7 @@ flowchart TB
 - `DATABASE_URL`：连接生产专用 PostgreSQL 16 实例。
 - `SHUTONG_TOKEN`：学员与管理员访问生产 API 的高强度强密钥。
 - `ATTACHMENTS_DIR`：挂载物理路径指向 `/media/xc/backup_ext4/pageboy-home/production/data/attachments`。
+- `SHUTONG_SCHOOL_EXAMS_DIR`：Compose 注入容器路径 `/var/lib/shutong/school-exams`，宿主机独立目录为 `$PAGEBOY_HOME/production/data/school-exams`。
 - `SHUTONG_STANDARDS_DIR`：挂载物理路径指向 `/media/xc/backup_ext4/pageboy-home/production/data/curriculum_standards`。
 
 ---

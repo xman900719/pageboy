@@ -44,9 +44,9 @@
 
 ## ST-024-D4 校考原件覆盖（候选）
 
-- 本机生产容器的校考根固定为 `/var/lib/shutong/attachments/school-exams`，对应现有附件 bind mount 的 `school-exams/` 子目录；旧平面 storage_key 文件不搬迁。`attachments.tar.gz` 同时包含两种路径，v2 五工件及清单格式不变。
-- 备份校验运行容器真实附件 bind mount、拒绝其内部额外挂载；0023 及后续运行版本必须使用上述校考根。对五类 DB 文件引用，按 `relative_path` 或旧 `storage_key` 核对归档内文件的字节数与 SHA-256；采集前后引用变化则拒绝发布成功心跳。此检查仍不能代替跨存储协调停写。
-- 恢复旧快照时保留旧平面路径；新快照须保留 `school-exams/` 子树，不得扁平化。旧生产外部校考目录如有文件，发布前需单独评估，禁止静默迁移或忽略。
+- 生产容器的校考根固定为独立路径 `/var/lib/shutong/school-exams`，宿主机独立 bind mount 对应 `$PAGEBOY_HOME/production/data/school-exams`；普通附件仍挂载到 `/var/lib/shutong/attachments`。旧平面 storage_key 文件不搬迁。
+- 备份分别校验两个真实 bind mount，拒绝缺失、错挂载及根目录内部的额外挂载；采集时将两个宿主机目录合并写入原有 `attachments.tar.gz`，保留 `school-exams/` 逻辑子树，因此 V2/V3 工件格式与 SHA256SUMS 契约不变。对五类 DB 文件引用，按 `relative_path` 或旧 `storage_key` 核对归档内文件的字节数与 SHA-256；采集前后引用变化则拒绝发布成功心跳。此检查仍不能代替跨存储协调停写。
+- 迁移期间备份脚本仅接受旧嵌套布局或新独立布局之一；两者同时存在或均缺失时 fail-closed。恢复旧快照时保留旧平面路径；新快照须保留 `school-exams/` 子树，不得扁平化。生产目录迁移必须先完成独立备份并校验源/目标文件清单；失败时回切旧挂载与目录，禁止静默迁移或忽略文件。
 
 ## 2018–2025 历年真题独立题库（候选发布门禁）
 

@@ -21,7 +21,7 @@ import uuid
 DEV = Path('/media/xc/backup_ext4/pageboy-home/development')
 REPO = Path(__file__).resolve().parents[1]
 ROOTS = {'attachments': '/var/lib/shutong/attachments',
-         'school-exams': '/var/lib/shutong/attachments/school-exams',
+         'school-exams': '/var/lib/shutong/school-exams',
          'curriculum_standards': '/app/private-data/curriculum_standards',
          'exam_bank_2018_2025': '/var/lib/shutong/exam_bank_2018_2025'}
 
@@ -155,8 +155,6 @@ def export():
             files = {}
             for name, value in ROOTS.items():
                 for p in sorted(Path(value).rglob('*')):
-                    if name == 'attachments' and p.is_relative_to(Path(ROOTS['school-exams'])):
-                        continue
                     need(not p.is_symlink(), 'source symlink')
                     if p.is_dir():
                         continue

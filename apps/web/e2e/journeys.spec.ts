@@ -1184,8 +1184,8 @@ test('J10 全科校考同步中心：四步发现、冲突人工匹配、私有�
   }
   const source = {
     environment: 'development',
-    directory: '/tmp/pageboy-test-home/development/school-exams/inbox',
-    directory_display: '$PAGEBOY_HOME/development/school-exams/inbox',
+    directory: '/tmp/pageboy-test-home/development/data/school-exams/inbox',
+    directory_display: '$PAGEBOY_HOME/development/data/school-exams/inbox',
     real_source_configured: false,
     source_kind: 'local_inbox',
     ready: true,
@@ -1457,8 +1457,8 @@ test('J10b 校考采集失败：429 风控立即停止且不以“完成”掩�
       body: JSON.stringify({
         source: {
           environment: 'development',
-          directory: '/tmp/pageboy-test-home/development/school-exams/inbox',
-          directory_display: '$PAGEBOY_HOME/development/school-exams/inbox',
+          directory: '/tmp/pageboy-test-home/development/data/school-exams/inbox',
+          directory_display: '$PAGEBOY_HOME/development/data/school-exams/inbox',
           real_source_configured: false,
           source_kind: 'local_inbox',
           ready: true,
@@ -1639,8 +1639,8 @@ test('J10d k12100 总分报告一键同步：无前置匹配直达、跳过已�
       body: JSON.stringify({
         source: {
           environment: 'development',
-          directory: '/tmp/pageboy-test-home/development/school-exams/inbox',
-          directory_display: '$PAGEBOY_HOME/development/school-exams/inbox',
+          directory: '/tmp/pageboy-test-home/development/data/school-exams/inbox',
+          directory_display: '$PAGEBOY_HOME/development/data/school-exams/inbox',
           real_source_configured: false,
           source_kind: 'local_inbox',
           ready: true,
@@ -1965,8 +1965,8 @@ test('J10e k12100 中断后二次跳过重跑：前期同步内容持续显示�
       body: JSON.stringify({
         source: {
           environment: 'development',
-          directory: '/tmp/pageboy-test-home/development/school-exams/inbox',
-          directory_display: '$PAGEBOY_HOME/development/school-exams/inbox',
+          directory: '/tmp/pageboy-test-home/development/data/school-exams/inbox',
+          directory_display: '$PAGEBOY_HOME/development/data/school-exams/inbox',
           real_source_configured: false,
           source_kind: 'local_inbox',
           ready: true,
@@ -2252,8 +2252,8 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
       body: JSON.stringify({
         source: {
           environment: 'development',
-          directory: '/tmp/pageboy-test-home/development/school-exams/inbox',
-          directory_display: '$PAGEBOY_HOME/development/school-exams/inbox',
+          directory: '/tmp/pageboy-test-home/development/data/school-exams/inbox',
+          directory_display: '$PAGEBOY_HOME/development/data/school-exams/inbox',
           real_source_configured: false,
           source_kind: 'local_inbox',
           ready: true,

@@ -236,6 +236,67 @@ def validate_attachments(archive, expected_count):
         need(not any(entries.get(str(p), False) for p in PurePosixPath(name).parents), 'attachment file as parent')
     need(sum(entries.values()) == expected_count, 'attachment count mismatch')
 
+def _attachment_entries(root, prefix=''):
+    """List regular files and real directories under one private root, without following links."""
+    root = safe(root)
+    need(root.is_dir() and root.resolve() == root, 'missing or linked attachment root')
+    result = []
+
+    def fail_walk(error):
+        raise error
+
+    for base, dirs, names in os.walk(root, topdown=True, onerror=fail_walk, followlinks=False):
+        dirs.sort()
+        names.sort()
+        for name in dirs:
+            path = Path(base) / name
+            need(not path.is_symlink() and path.is_dir(), 'unsafe attachment directory')
+            rel = path.relative_to(root).as_posix()
+            result.append((f'{prefix}/{rel}' if prefix else rel, path, False))
+        for name in names:
+            path = regular(Path(base) / name)
+            rel = path.relative_to(root).as_posix()
+            result.append((f'{prefix}/{rel}' if prefix else rel, path, True))
+    return sorted(result, key=lambda row: row[0])
+
+
+def archive_attachments(attachments_dir, school_exams_dir, archive):
+    """Capture two independent host roots using the historical attachments.tar.gz layout."""
+    attachments_dir = safe(attachments_dir)
+    school_exams_dir = safe(school_exams_dir)
+    archive = safe(archive)
+    need(attachments_dir.is_dir() and attachments_dir.resolve() == attachments_dir, 'missing or linked attachments root')
+    need(school_exams_dir.is_dir() and school_exams_dir.resolve() == school_exams_dir, 'missing or linked school-exams root')
+    need(not school_exams_dir.is_relative_to(attachments_dir)
+         and not attachments_dir.is_relative_to(school_exams_dir), 'overlapping private roots')
+    need(not (attachments_dir / 'school-exams').exists()
+         and not (attachments_dir / 'school-exams').is_symlink(), 'legacy nested school-exams root still exists')
+    count = 0
+    with tarfile.open(archive, 'x:gz') as tar:
+        root = tarfile.TarInfo('.')
+        root.type = tarfile.DIRTYPE
+        root.mode = 0o700
+        tar.addfile(root)
+        for name, path, is_file in _attachment_entries(attachments_dir):
+            info = tar.gettarinfo(str(path), arcname=name)
+            if is_file:
+                with path.open('rb') as stream:
+                    tar.addfile(info, stream)
+                count += 1
+            else:
+                tar.addfile(info)
+        school_root = tar.gettarinfo(str(school_exams_dir), arcname='school-exams')
+        tar.addfile(school_root)
+        for name, path, is_file in _attachment_entries(school_exams_dir, 'school-exams'):
+            info = tar.gettarinfo(str(path), arcname=name)
+            if is_file:
+                with path.open('rb') as stream:
+                    tar.addfile(info, stream)
+                count += 1
+            else:
+                tar.addfile(info)
+    return count
+
 
 def verify_attachment_refs(archive, refs):
     """Verify each DB file reference against bytes in the captured tar, without extraction."""
@@ -270,14 +331,16 @@ def verify_attachment_refs(archive, refs):
     return len(refs)
 
 
-def verify_mount(raw, directory):
+def verify_mount(raw, directory, destination='/var/lib/shutong/attachments'):
     mounts = json.loads(raw)
     need(isinstance(mounts, list), 'invalid container mounts')
-    matches = [m for m in mounts if m.get('Destination') == '/var/lib/shutong/attachments']
-    need(len(matches) == 1 and matches[0].get('Type') == 'bind', 'attachment bind mount missing or ambiguous')
-    need(not any(str(m.get('Destination', '')).startswith('/var/lib/shutong/attachments/') for m in mounts), 'nested attachment mount escapes backup root')
+    need(destination in ('/var/lib/shutong/attachments', '/var/lib/shutong/school-exams'), 'unsupported private mount destination')
+    label = 'attachment' if destination == '/var/lib/shutong/attachments' else 'school-exams'
+    matches = [m for m in mounts if m.get('Destination') == destination]
+    need(len(matches) == 1 and matches[0].get('Type') == 'bind', f'{label} bind mount missing or ambiguous')
+    need(not any(str(m.get('Destination', '')).startswith(destination + '/') for m in mounts), f'nested {label} mount escapes backup root')
     source = matches[0].get('Source', '')
-    need(isinstance(source, str) and os.path.isabs(source) and os.path.realpath(source) == os.path.realpath(directory), 'attachment mount differs from backup root')
+    need(isinstance(source, str) and os.path.isabs(source) and os.path.realpath(source) == os.path.realpath(directory), f'{label} mount differs from backup root')
 
 
 def manifest(path):
@@ -344,9 +407,13 @@ def restore_web(root,dest):
 
 def main():
     p=argparse.ArgumentParser(); s=p.add_subparsers(dest='cmd',required=True)
-    for cmd,args in [('build',('repo','state')),('export',('repo','revision','dest')),('archive',('dist','record','archive')),('restore',('root','dest')),('verify',('root',)),('refs',('archive',)),('api',('tag','deployed','config_image','running_id','tagged_id','label')),('mount',('raw','directory'))]:
+    for cmd,args in [('build',('repo','state')),('export',('repo','revision','dest')),('archive',('dist','record','archive')),('restore',('root','dest')),('verify',('root',)),('refs',('archive',)),('api',('tag','deployed','config_image','running_id','tagged_id','label'))]:
         sub=s.add_parser(cmd)
         for arg in args: sub.add_argument(arg)
+    mount=s.add_parser('mount'); mount.add_argument('raw'); mount.add_argument('directory')
+    mount.add_argument('destination', nargs='?', default='/var/lib/shutong/attachments')
+    attachments=s.add_parser('attachments'); attachments.add_argument('attachments_dir')
+    attachments.add_argument('school_exams_dir'); attachments.add_argument('archive')
     a=p.parse_args(); d=vars(a); cmd=d.pop('cmd')
     try:
         if cmd=='build': build_web(Path(a.repo),Path(a.state)); return
@@ -357,7 +424,9 @@ def main():
         elif cmd=='refs':
             import sys
             print('ATTACHMENT_REFS_OK='+str(verify_attachment_refs(Path(a.archive),json.load(sys.stdin)))); return
-        elif cmd=='mount': verify_mount(a.raw,a.directory); return
+        elif cmd=='mount': verify_mount(a.raw,a.directory,a.destination); return
+        elif cmd=='attachments':
+            print('ATTACHMENT_ARCHIVE_FILES='+str(archive_attachments(a.attachments_dir,a.school_exams_dir,a.archive))); return
         else: result=api_identity(**d)
         for k,v in result.items(): print(f'{k}={v}')
     except (OSError,ValueError,TypeError,tarfile.TarError,subprocess.SubprocessError) as e:

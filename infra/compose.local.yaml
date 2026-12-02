@@ -20,14 +20,20 @@ services:
       # ST-017：镜像标签透传进应用，/health/live 的 app_revision 因此可证明"哪个构建在服务"。
       SHUTONG_APP_REVISION: ${SHUTONG_API_TAG:-dev}
       SHUTONG_STANDARDS_DIR: /app/private-data/curriculum_standards
-      # Keep the school archive under the existing persistent, backed-up bind mount.
-      SHUTONG_SCHOOL_EXAMS_DIR: /var/lib/shutong/attachments/school-exams
+      # Keep school exam originals on a dedicated persistent bind mount.
+      SHUTONG_SCHOOL_EXAMS_DIR: /var/lib/shutong/school-exams
       SHUTONG_K12100_REPORT_EXCHANGE_DIR: /var/lib/shutong/k12100-report-exchange
       SHUTONG_EXAM_BANK_DIR: /var/lib/shutong/exam_bank_2018_2025
       SHUTONG_EXAM_BANK_MANIFEST_SHA256: ${SHUTONG_EXAM_BANK_MANIFEST_SHA256:-}
     volumes:
       # 附件宿主 bind mount（backup.sh 需在宿主直接 tar）。
       - ${SHUTONG_ATTACHMENTS_DIR:-/media/xc/backup_ext4/pageboy-home/production/data/attachments}:/var/lib/shutong/attachments
+      # Independent private root; never let Compose silently create an empty host directory.
+      - type: bind
+        source: ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/data/school-exams
+        target: /var/lib/shutong/school-exams
+        bind:
+          create_host_path: false
       # Only the ephemeral report exchange is mounted, never credentials or browser profile.
       - type: bind
         source: ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/k12100-report-exchange
