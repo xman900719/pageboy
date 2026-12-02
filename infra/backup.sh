@@ -3,8 +3,8 @@
 # First configure and test against staging; no RPO guarantee without monitoring.
 #
 # Env overrides (all optional except where noted):
-#   ATTACHMENTS_DIR     private attachments root (default: /media/xc/backup_ext4/pageboy-home/production/data/attachments, resolved).
-#                       Missing/inaccessible dir => fail closed.
+#   ATTACHMENTS_DIR     private attachments root (default: .../production/data/attachments, resolved).
+#                       The school-exams root is its sibling under data; old nested layout is accepted during migration.
 #   MIGRATION_REVISION  optional assertion of the actual database revision; never an override.
 # Local synthetic drill: backup.sh --local-drill <private-run-dir> source (no Docker/R2).
 # Legacy BACKUP_OUTPUT_DIR mode is refused before Docker access.
@@ -53,12 +53,30 @@ if [[ -n "${SHUTONG_ATTACHMENTS_DIR:-}" ]]; then
   mounted_dir="$(cd "$SHUTONG_ATTACHMENTS_DIR" 2>/dev/null && pwd)" || exit 1
   [[ "$mounted_dir" == "$attachments_dir" ]] || { echo 'REFUSED: attachment roots disagree' >&2; exit 1; }
 fi
+# Accept the current nested layout for the pre-migration backup, or the new sibling layout.
+legacy_school_exams_dir="$attachments_dir/school-exams"
+separate_school_exams_requested="$(dirname "$attachments_dir")/school-exams"
+if [[ -d "$separate_school_exams_requested" && ! -L "$separate_school_exams_requested" && ! -e "$legacy_school_exams_dir" && ! -L "$legacy_school_exams_dir" ]]; then
+  school_exams_layout=separate
+  school_exams_dir="$(cd "$separate_school_exams_requested" 2>/dev/null && pwd)" || exit 1
+  school_exams_container_dir=/var/lib/shutong/school-exams
+elif [[ -d "$legacy_school_exams_dir" && ! -L "$legacy_school_exams_dir" && ! -e "$separate_school_exams_requested" && ! -L "$separate_school_exams_requested" ]]; then
+  school_exams_layout=legacy
+  school_exams_dir="$(cd "$legacy_school_exams_dir" 2>/dev/null && pwd)" || exit 1
+  school_exams_container_dir=/var/lib/shutong/attachments/school-exams
+else
+  echo 'REFUSED: school-exams roots are missing, linked, or ambiguous' >&2; exit 1
+fi
 # The new corpus remains a sibling of the legacy attachment root.
 bank_dir="${SHUTONG_EXAM_BANK_DIR:-$(dirname "$attachments_dir")/exam_bank_2018_2025}"
 [[ "$bank_dir" == "$(dirname "$attachments_dir")/exam_bank_2018_2025" ]] || { echo 'REFUSED: corpus root must be an attachment sibling' >&2; exit 1; }
 configured_bank_pin="${SHUTONG_EXAM_BANK_MANIFEST_SHA256:-}"
 attachments_included=yes
-attachment_count="$(find "$attachments_dir" -type f | wc -l | tr -d ' ')"
+if [[ "$school_exams_layout" == separate ]]; then
+  attachment_count="$(find "$attachments_dir" "$school_exams_dir" -type f | wc -l | tr -d ' ')"
+else
+  attachment_count="$(find "$attachments_dir" -type f | wc -l | tr -d ' ')"
+fi
 compose_db() { docker compose --env-file "$ENV_FILE" -f compose.yaml "$@"; }
 read_revision() {
   compose_db exec -T db sh -c 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT version_num FROM alembic_version"'
@@ -75,6 +93,9 @@ api_identity() {
   [[ "$cid" =~ ^[0-9a-f]{12,64}$ ]] || { echo 'REFUSED: ambiguous API container' >&2; return 1; }
   mounts="$(docker inspect --format '{{json .Mounts}}' "$cid")" || return 1
   python3 "$helper" mount "$mounts" "$attachments_dir" || return 1
+  if [[ "$school_exams_layout" == separate ]]; then
+    python3 "$helper" mount "$mounts" "$school_exams_dir" /var/lib/shutong/school-exams || return 1
+  fi
   # Read only the relevant env keys from the running API; no secret dump.
   local live_pin live_bank_dir bank_mode
   live_pin="$(compose_db exec -T api python -c 'import os; print(os.getenv("SHUTONG_EXAM_BANK_MANIFEST_SHA256", ""))')" || return 1
@@ -96,8 +117,8 @@ api_identity() {
   printf 'exam_bank_mode=%s\nexam_bank_pin=%s\n' "$bank_mode" "$configured_bank_pin"
   # The old 0022 runtime predates relative-path storage; the new runtime must use the covered root.
   if [[ "$migration_revision" != 0022 ]]; then
-    [[ "$(compose_db exec -T api printenv SHUTONG_SCHOOL_EXAMS_DIR)" == /var/lib/shutong/attachments/school-exams ]] || {
-      echo 'REFUSED: school archive outside backed-up attachment root' >&2; return 1;
+    [[ "$(compose_db exec -T api printenv SHUTONG_SCHOOL_EXAMS_DIR)" == "$school_exams_container_dir" ]] || {
+      echo 'REFUSED: school archive container path mismatch' >&2; return 1;
     }
   fi
   image="$(docker inspect --format '{{.Image}}' "$cid")" || return 1
@@ -144,7 +165,14 @@ test -s "$work/postgres.dump"
 [[ "$(read_revision)" == "$migration_revision" ]] || { echo 'REFUSED: database revision changed during dump' >&2; exit 1; }
 
 # A changing/unreadable attachment tree makes tar fail under set -e.
-tar czf "$work/attachments.tar.gz" -C "$attachments_dir" .
+if [[ "$school_exams_layout" == separate ]]; then
+  archive_result="$(python3 "$helper" attachments "$attachments_dir" "$school_exams_dir" "$work/attachments.tar.gz")"
+  [[ "$archive_result" == "ATTACHMENT_ARCHIVE_FILES=$attachment_count" ]] || {
+    echo 'REFUSED: school-exams combined archive count mismatch' >&2; exit 1;
+  }
+else
+  tar czf "$work/attachments.tar.gz" -C "$attachments_dir" .
+fi
 if [[ -n "$bank_pin" ]]; then
   printf '%s\n' "$bank_refs_before" | python3 "$bank_helper" capture "$bank_dir" "$work/exam-bank.tar.gz" "$bank_pin"
 fi

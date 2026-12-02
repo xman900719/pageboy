@@ -256,6 +256,9 @@ class TransferTests(unittest.TestCase):
         output = io.BytesIO()
         source = self.root / "source"
         source.mkdir(mode=0o700)
+        school = self.root / "school-exams"
+        school.mkdir(mode=0o700)
+        (school / "synthetic-paper.pdf").write_bytes(b"synthetic school paper")
         db = self.source_snapshot()
 
         def take_snapshot(c):
@@ -266,14 +269,14 @@ class TransferTests(unittest.TestCase):
 
         with mock.patch("sqlalchemy.create_engine", return_value=engine), \
                 mock.patch.object(r, "snapshot", side_effect=take_snapshot) as snap, \
-                mock.patch.object(r, "ROOTS", {"attachments": str(source)}), \
+                mock.patch.object(r, "ROOTS", {"attachments": str(source), "school-exams": str(school)}), \
                 mock.patch.object(r.sys, "stdout", SimpleNamespace(buffer=output)), \
                 mock.patch.dict(os.environ, {"SHUTONG_ENV": "production", "DATABASE_URL": "postgresql://synthetic"}):
             r.export()
         engine.connect.return_value.execution_options.assert_called_once_with(isolation_level="REPEATABLE READ")
         snap.assert_called_once()
         with tarfile.open(fileobj=io.BytesIO(output.getvalue())) as archive:
-            self.assertEqual(set(archive.getnames()), {"db.json", "manifest.json"})
+            self.assertEqual(set(archive.getnames()), {"db.json", "data/school-exams/synthetic-paper.pdf", "manifest.json"})
 
     def test_rollback_config_failure_preserves_active_state(self):
         dev, stage = self.install_fixture()

@@ -28,8 +28,8 @@ interface VisualState {
 
 const source = {
   environment: 'development',
-  directory: '/tmp/pageboy-visual-home/development/school-exams/inbox',
-  directory_display: '$PAGEBOY_HOME/development/school-exams/inbox',
+  directory: '/tmp/pageboy-visual-home/development/data/school-exams/inbox',
+  directory_display: '$PAGEBOY_HOME/development/data/school-exams/inbox',
   real_source_configured: false,
   source_kind: 'local_inbox',
   ready: true,

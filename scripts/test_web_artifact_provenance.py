@@ -75,9 +75,36 @@ class ArtifactTest(unittest.TestCase):
         with self.assertRaises(ValueError): w.validate_bundle(self.bundle)
     def test_mount_type_and_cardinality(self):
         mount={'Type':'bind','Source':str(self.p),'Destination':'/var/lib/shutong/attachments'}
-        w.verify_mount(json.dumps([mount]),self.p)
-        for mounts in ([],[mount,mount],[dict(mount,Type='volume')],[dict(mount,Source='/wrong')]):
+        school={'Type':'bind','Source':str(self.p),'Destination':'/var/lib/shutong/school-exams'}
+        w.verify_mount(json.dumps([mount,school]),self.p)
+        w.verify_mount(json.dumps([mount,school]),self.p,'/var/lib/shutong/school-exams')
+        for mounts in ([],[mount,mount],[dict(mount,Type='volume')],[dict(mount,Source='/wrong')],
+                       [mount,dict(school,Source='/wrong')],
+                       [mount,dict(school,Destination='/var/lib/shutong/attachments/school-exams')]):
             with self.assertRaises(ValueError): w.verify_mount(json.dumps(mounts),self.p)
+
+    def test_archive_two_private_roots_preserves_legacy_bundle_layout(self):
+        attachments=self.p/'attachments'; school=self.p/'school-exams'
+        attachments.mkdir(); school.mkdir()
+        blob=b'legacy private blob'; paper=b'school exam original'
+        key='a'*32
+        (attachments/key).write_bytes(blob)
+        (school/'2026-10_exam').mkdir()
+        (school/'2026-10_exam'/'paper.pdf').write_bytes(paper)
+        archive=self.p/'attachments.tar.gz'
+        self.assertEqual(w.archive_attachments(attachments,school,archive),2)
+        w.validate_attachments(archive,2)
+        refs=[[key,hashlib.sha256(blob).hexdigest(),len(blob),None],
+              ['b'*32,hashlib.sha256(paper).hexdigest(),len(paper),'2026-10_exam/paper.pdf']]
+        self.assertEqual(w.verify_attachment_refs(archive,refs),2)
+        with tarfile.open(archive,'r:gz') as tar:
+            self.assertIn('school-exams/2026-10_exam/paper.pdf',tar.getnames())
+
+    def test_archive_refuses_legacy_nested_school_root(self):
+        attachments=self.p/'attachments'; school=self.p/'school-exams'
+        attachments.mkdir(); school.mkdir(); (attachments/'school-exams').mkdir()
+        with self.assertRaisesRegex(ValueError,'legacy nested'):
+            w.archive_attachments(attachments,school,self.p/'attachments.tar.gz')
     def test_manifest_tree(self):
         self.bundle_setup();p=self.bundle/'manifest.txt';p.write_text(p.read_text().replace('web_file_count=3','web_file_count=4'));self.sums()
         with self.assertRaises(ValueError): w.validate_bundle(self.bundle)

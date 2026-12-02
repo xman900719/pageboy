@@ -47,10 +47,12 @@ class BackupGate(unittest.TestCase):
         self.bin = self.root / "bin"; self.bin.mkdir()
         self.attach = self.root / "attachments"; self.attach.mkdir()
         (self.attach / "synthetic.txt").write_text("虚构测试数据")
+        self.school = self.root / "school-exams"; self.school.mkdir()
+        (self.school / "synthetic-paper.pdf").write_bytes(b"synthetic school paper")
         self.conf = self.root / "test.env"; self.conf.write_text("")
         self.log = self.root / "calls"
         self.env = dict(PATH=f"{self.bin}:/usr/bin:/bin", HOME=str(self.root), ENV_FILE=str(self.conf),
-                        ATTACHMENTS_DIR=str(self.attach), TEST_LOG=str(self.log),
+                        ATTACHMENTS_DIR=str(self.attach), SCHOOL_EXAMS_DIR=str(self.school), TEST_LOG=str(self.log),
                         RESTIC_REPOSITORY="mock", RESTIC_PASSWORD_FILE="mock", HEALTHCHECKS_PING_URL="mock")
         self.fake("docker", """echo docker >> "$TEST_LOG"
 case "$*" in
@@ -59,10 +61,10 @@ case "$*" in
   *pg_dump*) printf 'synthetic dump' ;;
   *'python -c'*SHUTONG_EXAM_BANK_MANIFEST_SHA256*) printf '%s\n' "${TEST_LIVE_BANK_PIN:-}" ;;
   *'python -c'*SHUTONG_EXAM_BANK_DIR*) printf '%s\n' "${TEST_LIVE_BANK_DIR:-}" ;;
-  *printenv*SHUTONG_SCHOOL_EXAMS_DIR*) printf '%s\n' "${TEST_SCHOOL_ROOT:-/var/lib/shutong/attachments/school-exams}" ;;
+  *printenv*SHUTONG_SCHOOL_EXAMS_DIR*) if [[ "${TEST_LEGACY_LAYOUT:-0}" == 1 ]]; then printf '%s\n' /var/lib/shutong/attachments/school-exams; else printf '%s\n' "${TEST_SCHOOL_ROOT:-/var/lib/shutong/school-exams}"; fi ;;
   *printenv*) printf 'api-aaaaaaa\n' ;;
   *'ps -q api'*) printf 'aaaaaaaaaaaa\n' ;;
-  *'.Mounts'*) printf '[{"Type":"bind","Source":"%s","Destination":"/var/lib/shutong/attachments"}]\n' "${TEST_MOUNT:-$ATTACHMENTS_DIR}" ;;
+  *'.Mounts'*) if [[ "${TEST_LEGACY_LAYOUT:-0}" == 1 ]]; then printf '[{"Type":"bind","Source":"%s","Destination":"/var/lib/shutong/attachments"}]\n' "${TEST_MOUNT:-$ATTACHMENTS_DIR}"; else printf '[{"Type":"bind","Source":"%s","Destination":"/var/lib/shutong/attachments"},{"Type":"bind","Source":"%s","Destination":"/var/lib/shutong/school-exams"}]\n' "${TEST_MOUNT:-$ATTACHMENTS_DIR}" "${TEST_SCHOOL_MOUNT:-$SCHOOL_EXAMS_DIR}"; fi ;;
   *'.Config.Image'*) printf 'shutong-api:api-aaaaaaa\n' ;;
   *'.State.Running'*) printf 'true\n' ;;
   *'.Config.Labels'*) printf '%s\n' "${TEST_LABEL:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}" ;;
@@ -119,9 +121,31 @@ esac""")
         self.assertIn("attachment mount differs", r.stderr)
         self.assertNotIn("restic", self.calls())
     def test_school_archive_outside_mount_refused(self):
-        r = self.run_backup(TEST_SCHOOL_ROOT='/wrong')
+        r = self.run_backup(TEST_SCHOOL_MOUNT=str(self.root / 'wrong'))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('school-exams mount differs', r.stderr)
+        self.assertNotIn('restic', self.calls())
+    def test_school_archive_container_path_mismatch_refused(self):
+        r = self.run_backup(TEST_SCHOOL_ROOT='/var/lib/shutong/attachments/school-exams')
         self.assertNotEqual(r.returncode, 0)
         self.assertNotIn('restic', self.calls())
+    def test_missing_school_exams_root_refused(self):
+        self.school.rename(self.root / 'missing-school-exams')
+        r = self.run_backup()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn('restic', self.calls())
+    def test_ambiguous_school_exam_roots_refused(self):
+        (self.attach / 'school-exams').mkdir()
+        r = self.run_backup()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn('restic', self.calls())
+    def test_legacy_layout_still_backups_before_migration(self):
+        self.school.rename(self.root / 'school-exams-separate')
+        legacy = self.attach / 'school-exams'; legacy.mkdir()
+        (legacy / 'synthetic-paper.pdf').write_bytes(b'legacy synthetic paper')
+        r = self.run_backup(TEST_LEGACY_LAYOUT='1')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('BACKUP_SNAPSHOT_OK=abcdef12', r.stdout)
     def test_missing_relative_reference_refused(self):
         import json
         refs=json.dumps([['a'*32,'b'*64,1,'missing.pdf']])
