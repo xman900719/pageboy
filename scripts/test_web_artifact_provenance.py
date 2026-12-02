@@ -78,10 +78,12 @@ class ArtifactTest(unittest.TestCase):
         school={'Type':'bind','Source':str(self.p),'Destination':'/var/lib/shutong/school-exams'}
         w.verify_mount(json.dumps([mount,school]),self.p)
         w.verify_mount(json.dumps([mount,school]),self.p,'/var/lib/shutong/school-exams')
-        for mounts in ([],[mount,mount],[dict(mount,Type='volume')],[dict(mount,Source='/wrong')],
-                       [mount,dict(school,Source='/wrong')],
-                       [mount,dict(school,Destination='/var/lib/shutong/attachments/school-exams')]):
+        for mounts in ([],[mount,mount],[dict(mount,Type='volume')],[dict(mount,Source='/wrong')]):
             with self.assertRaises(ValueError): w.verify_mount(json.dumps(mounts),self.p)
+        with self.assertRaises(ValueError):
+            w.verify_mount(json.dumps([mount,dict(school,Source='/wrong')]),self.p,'/var/lib/shutong/school-exams')
+        with self.assertRaises(ValueError):
+            w.verify_mount(json.dumps([mount,dict(school,Destination='/var/lib/shutong/attachments/school-exams')]),self.p)
 
     def test_archive_two_private_roots_preserves_legacy_bundle_layout(self):
         attachments=self.p/'attachments'; school=self.p/'school-exams'
