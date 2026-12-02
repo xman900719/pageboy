@@ -14,7 +14,11 @@ services:
     # Private data roots are separate host bind mounts for explicit backup coverage.
     volumes:
       - ${SHUTONG_ATTACHMENTS_DIR:-/media/xc/backup_ext4/pageboy-home/production/data/attachments}:/var/lib/shutong/attachments
-      - ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/data/school-exams:/var/lib/shutong/school-exams
+      - type: bind
+        source: ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/data/school-exams
+        target: /var/lib/shutong/school-exams
+        bind:
+          create_host_path: false
   web:
     image: caddy:2-alpine
     restart: unless-stopped

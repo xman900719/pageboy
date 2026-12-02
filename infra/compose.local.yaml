@@ -28,8 +28,12 @@ services:
     volumes:
       # 附件宿主 bind mount（backup.sh 需在宿主直接 tar）。
       - ${SHUTONG_ATTACHMENTS_DIR:-/media/xc/backup_ext4/pageboy-home/production/data/attachments}:/var/lib/shutong/attachments
-      # Independent private root; backup.sh combines it into the compatible logical archive.
-      - ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/data/school-exams:/var/lib/shutong/school-exams
+      # Independent private root; never let Compose silently create an empty host directory.
+      - type: bind
+        source: ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/data/school-exams
+        target: /var/lib/shutong/school-exams
+        bind:
+          create_host_path: false
       # Only the ephemeral report exchange is mounted, never credentials or browser profile.
       - type: bind
         source: ${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/k12100-report-exchange
