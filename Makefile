@@ -9,6 +9,7 @@ diagrams:
 docs: diagrams
 	python scripts/check_docs.py
 	python -m pytest scripts/test_docs_checker.py -q
+	python -m pytest scripts/test_refresh_dev_data.py -q
 	python scripts/test_st024b_gates.py
 	python scripts/test_st024c_gates.py
 	python scripts/test_web_artifact_provenance.py
