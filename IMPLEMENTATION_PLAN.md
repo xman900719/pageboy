@@ -2,6 +2,14 @@
 
 > 依据 `docs/quality/acceptance.md` 中的唯一验收 ID。每个任务独立形成可回顾的 Git 提交；不预先实现尚未得到真实需求支持的复杂抽象。
 
+## 当前执行起点（2026-12-03）
+
+- 以 [PROJECT_STATUS.md](PROJECT_STATUS.md) 当前开发基线为准；下方早期任务和执行记录保留历史语义，不作为重复开发指令。
+- PLAN-P0 起点及重建补丁纳入已合并 PLAN-P1（[PR #57](https://github.com/xman900719/pageboy/pull/57)）；下一项仅为 `PLAN-P2-OWNER-DECISION`，未经 Owner 决策不实施 P2/P3。
+- ST-024 已完成冻结范围；[七项后续债务](docs/operations/st-024-follow-up-debt-register.md) 不阻断独立功能开发，保持原优先级和独立授权。Gate D 的跨主机完整恢复和实际 RPO/RTO 未验证，不以同机隔离恢复代替。
+- 基线以最新通过 CI 的 main 和本地同步核验为准；生产发布单独授权，不因代码合并视为已部署。
+
+
 | ID | 顺序 | 目标与产出 | 验收与门槛 |
 |---|---|---|---|
 | ST-001 | P0 | 安装基线依赖、现有测试与文档/契约 CI、消除失败与不一致 | AC-DOC-01/02/03，CI 可重复运行 |

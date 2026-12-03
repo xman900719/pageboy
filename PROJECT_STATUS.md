@@ -1,13 +1,24 @@
 # 书童 Codex 交接时点的真实状态
 
+## 当前开发基线（2026-12-03）
+
+- 项目目标：以真实考试证据驱动学习决策，科学、高效提高考试成绩；工程验收不等于已证实提分效果。
+- 开发从最新 CI 全绿的 main 开始。功能基线为 [PR #57](https://github.com/xman900719/pageboy/pull/57) 合并提交 `65adda85eec7ae4cbc9ebd212d883815ecc4ed2c`，[main CI 五项通过](https://github.com/xman900719/pageboy/actions/runs/47131145261)；后续文档提交以实际 CI 和本地快进同步为准。
+- PLAN-P0 的已验收起点和重建补丁已纳入 PLAN-P1 交付链；PLAN-P1 五科学习与成长决策中心已合并，真实 PostgreSQL、双引擎和 Owner M01–M16 验收通过，开发迁移 head 为 0024。详见 [P1 交付记录](docs/quality/plan-p1-learning-growth.md)。本次只核查 GitHub，不独立确认本地主仓库或生产状态。
+- ST-024 冻结交付已关闭：[最终验收](docs/quality/st-024-final-acceptance-2026-11-30.md)、[经验复盘](docs/quality/st-024-lessons-learned-2026-11-30.md)。V3 定时备份异地读回与手动快照同机隔离恢复分别通过；跨主机恢复、完整 RPO/RTO、失败/超时告警投递、保留期维护仍未验证。生产版本和目录以现场只读证据为准，不以历史记录或 main 推定。
+- 七项存量 Issue（P1 四项、P2 三项）保持开放；其阻断范围见 [后续技术债务登记表](docs/operations/st-024-follow-up-debt-register.md)。无证据证明阻断当前独立功能开发，不代表生产发布或灾备门禁放宽。
+- 下一任务：`PLAN-P2-OWNER-DECISION`，尚未授权实施；P1 未在本轮部署生产。已验收功能不重复开发、验收或审核。
+
+以下为历史分阶段记录；其中的版本、目录、待办和验证状态均限定于原记录日期，不作为当前生产或开发状态。
+
 ## 提供的可运行组件
 
 - FastAPI 私有 API（owner Bearer Token）、SQLite 本地开发适配/PostgreSQL 配置、Alembic 基础迁移。
 - 来源台账、私有 PDF/图片原件与哈希、本地 PDF 文本/图片 OCR 草稿、人工确认、草稿/审核/发布选择题与修订新版本、曝光记录、自动判分、简单幂等答题、总分学校卷记录、Goal 版本、启发式画像和训练计划。
-- React Web/PWA 交互骨架与三视图学习 UI（首页/练习复练/阶段诊断，Playwright J1–J4 用户旅程通过）；PWA **只缓存静态壳，不离线缓存学生数据/API**。
+- Vue Web/PWA 交互骨架与三视图学习 UI（首页/练习复练/阶段诊断，Playwright J1–J4 用户旅程通过）；PWA **只缓存静态壳，不离线缓存学生数据/API**。
 - OpenAPI 快照、JSON Schema 验证及反例、Markdown 图片/链接校验、测试、已验证的 GitHub CI、备份模板。
 
-## 尚未实现且不得宣称完成
+## 历史功能边界（早期记录，现状见上）
 
 复杂试卷/公式/图表自动结构化、混合版式 PDF 部分 OCR、真实资料来源法务评审、真实试卷 OCR 准确率评估、正式目标蓝图、可比独立验证与成绩效果评价、多用户访问身份管理。练习会话轮换、曝光原子化与作答幂等（ST-004）、数学纵向闭环与独立复测对比（ST-005）、学校私卷逐题人工核对与附件隔离（ST-006）、四科题型与评分来源可追溯（ST-007）、学习首页/复练/阶段诊断/缺证据解释用户旅程（ST-008）、iPad WebKit 仿真通道（ST-010）、人工审核台 UI（ST-011）、PWA 图标与选配记住令牌（ST-012）、题干公式渲染（ST-013）、扫描 PDF OCR 摄取（ST-014）、题库体检（ST-015）、生产栈与真机 iPad 全链核对（ST-016）、标签化部署/回滚（ST-017）、诊断未见题会话续答（ST-018）以及 R2 异地备份恢复与告警（AC-OPS-01/02）均已实现并通过验证（均见下文），但小规模验证不代表吞吐达标或效果推断；真实中文试卷扫描件的 OCR 准确率仍待首次真卷导入时评估。
 
@@ -24,7 +35,7 @@ ST-001 已完成本地基线与远端 CI 验证，AC-DOC-01/02/03 均通过。�
 - PostgreSQL 16.15：ST-002 修订接口的隔离真实并发验证通过（6 轮、每轮 8 请求/8 连接）；完整应用容器联调、VPS/Tailscale 部署、备份还原仍未验证。
 - 本地 Python 为 3.14.4，远端 Python 3.12.15 已验证。测试有一条 Starlette/httpx 弃用警告；Actions 有 Node 20 运行时弃用提示，均未导致失败。
 
-## 优先风险
+## 早期优先风险（2026-10-18 历史记录）
 
 1. （已关闭，ST-004）曝光并发的未见争用已由数据库级原子认定与真并发验证解决。
 2. 私人身份验证是单用户 token 方案，只适合隔离私网环境，不能公网裸奔。
@@ -70,9 +81,9 @@ Docs as Code/可访问性/契约与 CI 全面核对完成：README 功能清单�
 
 按备份策略权威文档要求，`infra/backup.sh` 已扩展为 **DB+附件联合备份模板**（附件 tar.gz、双文件 SHA256SUMS、含 migration_revision 的 manifest；`BACKUP_OUTPUT_DIR` 进入本地演练模式跳过 restic——restic 本地未装）；新增隔离恢复模板 `infra/restore.sh`（SHA 校验、拒绝非 pageboy 库名/非空附件目录、pg_restore、迁移版本比对告警）与本地端到端演练 `scripts/smoke_joint_restore.py`（compose 全新双实例：种子→联合备份→摧毁→恢复→冒烟，行数/迁移版本/附件 sha 字节一致、练习可服务；orchestrator 亲跑 + lane 两轮共三次通过，清理幂等）。**这不构成 AC-OPS-01**：异地/另一故障域备份、restic 生产路径与保留策略、密钥隔离、真实 RPO/RTO 均未验证，策略状态保持 PROPOSED/UNVERIFIED。剩余 ST-OPS-01 异地部分与 ST-OPS-02 需 VPS/备份仓库/运行环境与明确授权。
 
-## ST-OPS-01 异地闭环达成（2026-10-25）
+## ST-OPS-01 异地闭环阶段记录（2026-10-25）
 
-**AC-OPS-01 与 AC-OPS-02 均达成**：R2 异地备份→隔离恢复→端到端冒烟全绿（33s 备份/7s 拉回/1s 恢复/3s 冒烟）；healthchecks.io dead-man's switch 告警接通（ping 200 实测、4h+1h=5h 静默告警）；用户级 crontab 每 4 小时调度已生效。
+**当时的阶段性验证记录（不证明跨主机完整恢复或失败告警投递）**：R2 异地备份→隔离恢复→端到端冒烟全绿（33s 备份/7s 拉回/1s 恢复/3s 冒烟）；healthchecks.io dead-man's switch 告警接通（ping 200 实测、4h+1h=5h 静默告警）；用户级 crontab 每 4 小时调度已生效。
 
 ## ST-013~ST-018 验证与 v1.6.1 生产收口（2026-10-29 ~ 11-01）
 
@@ -89,7 +100,7 @@ Docs as Code/可访问性/契约与 CI 全面核对完成：README 功能清单�
 
 已通过 Vite MPA 多入口架构（`index.html` 与 `admin.html`）实现学生端与管理端物理脱钩。学生端彻底剥离审核台、题库体检卡片与校考录入表单；管理端工作台聚合审核台、题库体检与学校考试录入。Caddy 反代层对所有带有 `CF-Ray` 的外网隧道请求访问管理端实施 403 Forbidden 物理阻断。Playwright E2E、Vitest 及 iPadOS 模拟机主题 6 人工验收全部全绿放行。详见 [主题 6 核验清单](docs/quality/checklists/06-frontend-isolation.md)。
 
-## 生产环境大容量存储迁移与环境隔离（阶段 8，2026-11-06）
+## 生产环境大容量存储迁移与环境隔离（阶段 8，2026-11-06 历史路径）
 
 生产根目录已平滑迁移至独立挂载大容量数据盘 `/media/xc/backup_ext4/prod-env/pageboy`。通过 `scripts/check_env_isolation.sh` 实施环境隔离自检护栏，确保开发树无生产配置密钥、无真实附件且开发用户无 docker 组提权。
 
