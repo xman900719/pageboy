@@ -1,6 +1,6 @@
 # PLAN-P1 五科学习与成长决策中心
 
-状态：本地候选实现与验证中；Owner 原16项已确认通过，独立代码审查已完成，最终整套与GitHub交付仍待关闭。不得据此文档宣称 P1 全部验收通过。
+状态：本地工程、真实 PostgreSQL、完整双引擎及冻结仿人工验收已通过；Owner 原16项已确认通过，独立代码审查已完成。GitHub交付与最终任务关闭以 [PR #57](https://github.com/xman900719/pageboy/pull/57) 和最终审核包为准，不把本地通过等同于合并、同步或部署。
 
 ## 需求与基线
 
@@ -26,15 +26,15 @@
 
 所有迁移验证仅在 `/tmp/` 隔离数据库执行。P0 的 8000/5173 服务保持运行，P1 人工入口预留回环 18001/5181，自动验收使用独立回环端口；服务就绪以最终报告实测为准。开发不灌入虚构种子，自动测试数据明确标记虚构且只在临时库中使用。
 
-## 停止点
+## 历史审核冻结停止点（已由本轮授权替代）
 
-审核包制作后停止，不 commit、push、PR、合并或部署。教材资料缺失、未审核的正式知识点映射、真实可比校考数据不足以及 Owner 尚未确认的人工测试分别保留待核状态。下一任务为 `PLAN-P1-R2-INDEPENDENT-REVIEW`，不自动进入 P2/P3。
+前轮要求审核包制作后停止，不 commit、push、PR、合并或部署。教材资料缺失、未审核的正式知识点映射、真实可比校考数据不足以及 Owner 尚未确认的人工测试分别保留待核状态。前轮下一任务为 `PLAN-P1-R2-INDEPENDENT-REVIEW`，不自动进入 P2/P3。
 
 ## 本轮补充边界
 
 比较接口要求 `confirmed_dimensions` 九项逐项为 true，并分别提供 basis；任何未知项不得选择 comparable。各册索引的实际条目数、来源 SHA256、正文定位核查和审核状态，以最终 `contracts/ethics_textbook_index.json` 与审核包 `DAOFA-INDEX-REPORT.md` 为准。资料可用不等于正式知识点映射已完成，原四科知识点快照不扩写成五科覆盖。
 
-人工入口为 `http://127.0.0.1:5181/`（管理端附加 `/admin.html`），使用隔离空库。竖屏/横屏命令需从 P1 Worktree 执行，并设置与本次启动相同的 PAGEBOY_HOME、SHUTONG_DEV_DATABASE_URL、SHUTONG_DEV_API_PORT=18001、SHUTONG_DEV_WEB_PORT=5181 后调用 `scripts/run_dev_env.py sim` / `sim-landscape`。最终报告须记录实际可用入口、完整环境参数和探针证据，不能以预留端口代替就绪。模拟器是 WebKit iPad 设备仿真，不是原生 iPadOS。Owner 逐项确认仍为 PENDING。
+人工入口为 `http://127.0.0.1:5181/`（管理端附加 `/admin.html`），使用隔离空库。竖屏/横屏命令需从 P1 Worktree 执行，并设置与本次启动相同的 PAGEBOY_HOME、SHUTONG_DEV_DATABASE_URL、SHUTONG_DEV_API_PORT=18001、SHUTONG_DEV_WEB_PORT=5181 后调用 `scripts/run_dev_env.py sim` / `sim-landscape`。最终报告须记录实际可用入口、完整环境参数和探针证据，不能以预留端口代替就绪。模拟器是 WebKit iPad 设备仿真，不是原生 iPadOS。Owner 已在本轮逐项明确确认 M01–M16 全部通过，见核验清单及审核包 OWNER-APPROVAL.md。
 
 2026-12-03 本轮过程文件在 `pageboy-coding/p1-r2-20261203/`；此前 `p1-r2-evidence/` 与 `p1-evidence/` 均为历史证据。审核包须明确标记当前与历史日志，不能沿用历史数量。冻结初版 ZIP 已保全，最终包更新须经本轮代码快照冻结并完成清单及 ZIP 校验。独立审查、工程门禁与 Owner 人工确认分别记录，不互相代替。
 
@@ -50,3 +50,5 @@ Step 05E 使用现有 rootless Docker 的 RootlessKit 网络命名空间执行�
 本轮已获授权在全部验收和提交门禁通过后提交、创建PR、等待全部CI通过并合并，随后保全P0现场并同步本地主仓库；此前审核冻结停止点由本轮明确授权替代。生产部署与P2/P3不在范围内。
 
 Owner 在本会话复核验收卡、证据矩阵及最终冻结仿人工结果后明确回复“M01–M16 逐项均确认通过”。清单按该真实回复更新；最终整套、CI、合并及本地同步继续独立验证。
+
+本地最终结果：make verify 502 passed / 26 skipped；26个PG专用用例另在隔离PostgreSQL中全部实际通过。完整Chromium 41 passed / 5既定跳过，WebKit iPad 44 passed / 2既定跳过；冻结仿人工双引擎各1 passed。新增连续链测试在整套及独立双引擎中通过。当前仅保留已披露的开发字体路径环境限制，构建字体59项HTTP200补验通过；设备仿真不等同于原生iPadOS验证。
