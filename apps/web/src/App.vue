@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { createClient, SUBJECTS, SUBJECT_LABELS, type Subject } from './api'
+import { createClient, SCHOOL_SUBJECTS, SCHOOL_SUBJECT_LABELS, type LearningSubject, type LearningContext } from './api'
 import { clearDevAuthArtifacts, markDevLoggedIn, markDevLoggedOut, resolveDevAutoToken } from './devAuth'
 import { VIEWS, type ViewId } from './copy'
 import Notice, { type NoticeData, type NoticeTone } from './components/Notice.vue'
@@ -15,9 +15,10 @@ import WrongReviewView from './views/WrongReviewView.vue'
 const TOKEN_STORE_KEY = 'shutong.student_token'
 
 const token = ref('')
-const subject = ref<Subject>('math')
+const subject = ref<LearningSubject>('math')
 const view = ref<ViewId>('practice')
 const focusKnowledgeCode = ref<string | null>(null)
+const learningContext = ref<LearningContext | null>(null)
 const notice = ref<NoticeData | null>(null)
 const pendingReflectionCount = ref(0)
 
@@ -44,7 +45,18 @@ function clearNotice() {
   notice.value = null
 }
 
+function navigateLearning(nextView: ViewId, context: LearningContext) {
+  subject.value = context.subject
+  focusKnowledgeCode.value = context.knowledgeCode ?? null
+  learningContext.value = context
+  view.value = nextView
+}
+
 function goPracticeWithFocus(code: string) {
+  const previous = learningContext.value
+  learningContext.value = previous?.subject === subject.value
+    ? {...previous, knowledgeCode: code, sourceItemIds: previous.knowledgeCode === code ? previous.sourceItemIds : []}
+    : null
   focusKnowledgeCode.value = code
   view.value = 'practice'
 }
@@ -113,6 +125,8 @@ function signOut() {
     markDevLoggedOut('student')
   }
   token.value = ''
+  learningContext.value = null
+  focusKnowledgeCode.value = null
   notice.value = null
 }
 </script>
@@ -160,13 +174,13 @@ function signOut() {
         </button>
         <div class="subject-row" role="group" aria-label="科目">
           <button
-            v-for="id in SUBJECTS"
+            v-for="id in SCHOOL_SUBJECTS"
             :key="id"
             type="button"
             :class="subject === id ? 'subject-chip selected' : 'subject-chip'"
-            @click="subject = id; focusKnowledgeCode = null; notify(`已切换到${SUBJECT_LABELS[id]}。`)"
+            @click="subject = id; focusKnowledgeCode = null; learningContext = null; notify(`已切换到${SCHOOL_SUBJECT_LABELS[id]}。`)"
           >
-            {{ SUBJECT_LABELS[id] }}
+            {{ SCHOOL_SUBJECT_LABELS[id] }}
           </button>
         </div>
       </nav>
@@ -174,11 +188,12 @@ function signOut() {
 
     <main v-if="client" class="view" :key="`${view}:${subject}`">
       <PracticeView
-        v-if="view === 'practice'"
+        v-if="view === 'practice' && subject !== 'ethics'"
         :client="client"
         :subject="subject"
         :notify="notify"
         :focus-knowledge-code="focusKnowledgeCode"
+        :learning-context="learningContext"
         @clearFocus="focusKnowledgeCode = null"
         @goView="view = $event"
       />
@@ -188,10 +203,14 @@ function signOut() {
         :subject="subject"
         :notify="notify"
         @goPracticeFocus="goPracticeWithFocus"
+        @navigate="navigateLearning"
+        :learning-context="learningContext"
+        @selectSubject="subject = $event; learningContext = null; focusKnowledgeCode = null"
         @goView="view = $event"
       />
       <KnowledgeGraphView
-        v-else-if="view === 'knowledge'"
+        :focus-knowledge-code="focusKnowledgeCode"
+        v-else-if="view === 'knowledge' && subject !== 'ethics'"
         :client="client"
         :subject="subject"
         :notify="notify"
@@ -202,8 +221,15 @@ function signOut() {
         :client="client"
         :subject="subject"
         :notify="notify"
+        :learning-context="learningContext"
+        @goGrowth="navigateLearning('growth', $event)"
         @pendingCount="pendingReflectionCount = $event"
       />
+      <section v-else class="card" aria-label="道法学习依据">
+        <h2>道德与法治</h2>
+        <p>不足以判断：道法尚无已审核发布的知识点与练习题，四科 135 个知识点不包含道法。</p>
+        <button type="button" class="ghost" @click="view = 'growth'">查看成长与教材索引</button>
+      </section>
     </main>
 
     <Gate v-else :on-enter="enter" role="student" />

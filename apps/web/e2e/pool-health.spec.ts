@@ -1,3 +1,4 @@
+import { dishonestLearningClaims } from '../src/honestLanguage'
 /* ST-015 题库体检 e2e（chromium 与 iPad/WebKit 双引擎同一套断言）。
  *
  * 数据：复用 global-setup 的虚构测试数据（math 已发布题含 math.gap/math.ok/math.short/
@@ -16,14 +17,9 @@ async function enterAdminSpace(page: Page): Promise<void> {
   await expect(page.getByRole('navigation', { name: '管理视图' })).toBeVisible()
 }
 
-/** 诚实文案红线（与 journeys.spec.ts 同一口径）：禁「提分」；「预测」只允许否定式上下文。 */
 async function expectHonestLanguage(page: Page): Promise<void> {
   const text = await page.evaluate(() => document.body.innerText)
-  expect(text, '页面不得出现「提分」表述').not.toContain('提分')
-  for (const match of text.matchAll(/预测/g)) {
-    const before = text.slice(Math.max(0, match.index - 10), match.index)
-    expect(before, `「预测」只能出现在否定式免责声明里，实际上下文为「${before}预测」`).toMatch(/不作|不是/)
-  }
+  expect(dishonestLearningClaims(text), '不得出现未经验证的成绩承诺或能力值').toEqual([])
 }
 
 test('J7 题库体检：计数口径如实呈现、知识点行齐全、免责说明在位', async ({ page }) => {
@@ -56,7 +52,7 @@ test('J7 题库体检：计数口径如实呈现、知识点行齐全、免责�
 
 test('J7b 题库体检：零余量知识点如实显示「暂无未见题余量」，不伪造 0 分语义', async ({ page }) => {
   // 在暂未种题的 english 学科创建 1 道已发布题并作为学生曝光 1 次，使该知识点确定达到未见题余量 0。
-  const apiBase = 'http://127.0.0.1:18765'
+  const apiBase = process.env.ST008_API_BASE ?? `http://127.0.0.1:${process.env.E2E_API_PORT ?? '18765'}`
   const adminHeaders = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }
   const srcRes = await page.request.post(`${apiBase}/api/admin/sources`, {
     headers: adminHeaders,

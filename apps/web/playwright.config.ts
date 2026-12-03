@@ -14,6 +14,8 @@ const pyCmd = process.env.PY_CMD ?? '../../.venv/bin/python'
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../services/api')
 const tmpRoot = process.env.E2E_TMP_DIR ?? '/tmp/opencode'
 const webPort = process.env.E2E_WEB_PORT ?? '5173'
+const apiPort = process.env.E2E_API_PORT ?? '18765'
+const mockPort = process.env.E2E_MOCK_AI_PORT ?? '18766'
 const dbFile = `${tmpRoot}/st008-e2e.sqlite3`
 const attachmentsDir = `${tmpRoot}/st008-e2e-attachments`
 const schoolExamsDir = `${tmpRoot}/st008-e2e-school-exams`
@@ -48,15 +50,15 @@ export default defineConfig({
       // 端口 18765：宿主机 8000 被无关常驻服务（aegis）占用，D1 已把 vite 代理目标
       // 改为可经 API_PROXY_TARGET 覆盖，E2E 因此统一走 18765。
       command:
-        `bash -c 'mkdir -p "${tmpRoot}" && rm -f "${dbFile}" && rm -rf "${attachmentsDir}" "${schoolExamsDir}" && ${pyCmd} -c "import shutong.models; from shutong.database import Base, engine; Base.metadata.create_all(engine)" && ${pyCmd} -m uvicorn shutong.main:app --host 127.0.0.1 --port 18765'`,
-      url: 'http://127.0.0.1:18765/health/live',
+        `bash -c 'mkdir -p "${tmpRoot}" && rm -f "${dbFile}" && rm -rf "${attachmentsDir}" "${schoolExamsDir}" && ${pyCmd} -c "import shutong.models; from shutong.database import Base, engine; Base.metadata.create_all(engine)" && ${pyCmd} -m uvicorn shutong.main:app --host 127.0.0.1 --port ${apiPort}'`,
+      url: `http://127.0.0.1:${apiPort}/health/live`,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'ignore',
       env: {
         SHUTONG_ADMIN_TOKEN: 'test-admin-secret',
         SHUTONG_STUDENT_TOKEN: 'test-student-secret',
-        SHUTONG_AI_BASE_URL: 'http://127.0.0.1:18766',
+        SHUTONG_AI_BASE_URL: `http://127.0.0.1:${mockPort}`,
         SHUTONG_AI_API_KEY: 'e2e-mock-key',
         SHUTONG_AI_MODEL: 'deepseek-chat-mock',
         // CI 环境无私有课标原件目录，允许 E2E 后端识别测试合成课标标记文件（<1024 字节）。
@@ -71,20 +73,21 @@ export default defineConfig({
     },
     {
       command: `${pyCmd} ../../scripts/e2e_mock_ai.py`,
-      url: 'http://127.0.0.1:18766/health',
+      url: `http://127.0.0.1:${mockPort}/health`,
       reuseExistingServer: false,
       timeout: 30_000,
       stdout: 'ignore',
+      env: { E2E_MOCK_AI_PORT: mockPort },
     },
     {
-      command: `npm run dev -- --port ${webPort} --strictPort`,
+      command: `npm run dev -- --mode test --host 127.0.0.1 --port ${webPort} --strictPort`,
       url: `http://127.0.0.1:${webPort}`,
       reuseExistingServer: false,
       timeout: 60_000,
       // Vite dev 代理跟随 E2E API 端口（vite.config.ts 的 API_PROXY_TARGET 钩子）。
       // 显式关闭开发自动登录：E2E 使用自己的临时 API 与显式令牌门。
       env: {
-        API_PROXY_TARGET: 'http://127.0.0.1:18765',
+        API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
         VITE_DISABLE_DEV_AUTH: '1',
         VITE_DEV_ADMIN_TOKEN: '',
         VITE_DEV_STUDENT_TOKEN: '',

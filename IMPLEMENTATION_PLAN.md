@@ -64,3 +64,7 @@ ST-001 → ST-002、ST-003 → ST-004 → ST-005 → ST-006、ST-007、ST-008；
 ## 明确暂不实现
 
 中考成绩预测、BKT/IRT 标定、复杂 AI Agent、商业账号体系、公开试卷分发、自动全网爬取、Graph DB、多节点双活、容器编排集群、自动作文最终评分、全功能离线答题。这些只能在实际需求和数据证据出现后，通过 ADR 增补。
+
+## PLAN-P1 五科学习与成长决策中心
+
+Owner 本轮授权 P1 修复、验收、PR/CI/合并及本地同步；原16项已获本会话Owner确认，独立代码审查已完成，最终交付仍待关闭。具体边界及证据索引见 [P1 交付记录](docs/quality/plan-p1-learning-growth.md)，[Owner 人工核验](docs/quality/checklists/plan-p1-learning-growth.md) 已由Owner本轮逐项确认。下一项为 `PLAN-P1-REVIEW`，不自动进入 P2/P3。

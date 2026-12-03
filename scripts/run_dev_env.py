@@ -185,6 +185,18 @@ def ensure_dev_env(
 
     env_map["PAGEBOY_HOME"] = str(PAGEBOY_HOME)
     env_map["SHUTONG_ENV"] = "development"
+    # 独立候选人工验收仅显式选择 /tmp SQLite；不继承未知 DATABASE_URL。
+    temporary_url = os.getenv("SHUTONG_DEV_DATABASE_URL", "").strip()
+    if temporary_url:
+        prefix = "sqlite+pysqlite:///"
+        if not temporary_url.startswith(prefix):
+            raise RuntimeError("SHUTONG_DEV_DATABASE_URL 只接受 /tmp 下的 SQLite 库")
+        db_path = Path(temporary_url[len(prefix):])
+        if not db_path.is_absolute() or not db_path.resolve().is_relative_to(Path("/tmp")):
+            raise RuntimeError("SHUTONG_DEV_DATABASE_URL 必须位于 /tmp 隔离目录")
+        if not db_path.parent.is_dir():
+            raise RuntimeError("请先创建 /tmp 隔离数据库目录")
+        env_map["DATABASE_URL"] = temporary_url
 
     student_token = env_map.get("SHUTONG_STUDENT_TOKEN", "").strip()
     admin_token = env_map.get("SHUTONG_ADMIN_TOKEN", "").strip()
@@ -487,7 +499,11 @@ def start_env() -> int:
     print("停止命令：uv run python scripts/run_dev_env.py stop")
     audit_script = REPO_ROOT / "scripts" / "audit_dev_school_exams.py"
     if audit_script.is_file():
-        subprocess.run([_api_python(), str(audit_script)], check=False)
+        temporary_url = os.getenv("SHUTONG_DEV_DATABASE_URL", "").strip()
+        if temporary_url.startswith("sqlite+pysqlite:////tmp/"):
+            subprocess.run([_api_python(), str(audit_script), "--db", temporary_url[len("sqlite+pysqlite:///"):]], check=False)
+        elif PAGEBOY_HOME == Path("/media/xc/backup_ext4/pageboy-home"):
+            subprocess.run([_api_python(), str(audit_script)], check=False)
     return 0
 
 
@@ -554,7 +570,11 @@ def status_env() -> int:
     print("==================================================================")
     audit_script = REPO_ROOT / "scripts" / "audit_dev_school_exams.py"
     if audit_script.is_file():
-        subprocess.run([_api_python(), str(audit_script)], check=False)
+        temporary_url = os.getenv("SHUTONG_DEV_DATABASE_URL", "").strip()
+        if temporary_url.startswith("sqlite+pysqlite:////tmp/"):
+            subprocess.run([_api_python(), str(audit_script), "--db", temporary_url[len("sqlite+pysqlite:///"):]], check=False)
+        elif PAGEBOY_HOME == Path("/media/xc/backup_ext4/pageboy-home"):
+            subprocess.run([_api_python(), str(audit_script)], check=False)
     return 0 if (dev_env_ok and web_env_ok and api_live and web_live) else 1
 
 

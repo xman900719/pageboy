@@ -523,8 +523,8 @@ class SchoolExamErrorOverviewOut(BaseModel):
     confirmed_item_count: int
     lost_item_count: int
     unconfirmed_draft_count: int
-    earned_points: float
-    max_points: float
+    earned_points: float | None
+    max_points: float | None
     paper_lost_points: float | None = None
     itemized_earned_points: float
     itemized_max_points: float
@@ -624,7 +624,7 @@ class SchoolExamErrorAnalysisOut(BaseModel):
     disclaimer: str
 
 class GoalIn(BaseModel):
-    subject: Subject
+    subject: SchoolExamSubject
     target_points: float = Field(ge=0)
     max_points: float = Field(gt=0)
     minutes_per_day: int = Field(ge=5, le=240)
@@ -647,6 +647,8 @@ class PracticeSessionCreateIn(BaseModel):
     target_count: int = Field(default=5, ge=1, le=20)
     purpose: Literal["training", "evaluation"] = "training"
     focus_knowledge_code: str | None = Field(default=None, max_length=120)
+    goal_id: str | None = None
+    source_item_ids: list[str] = Field(default_factory=list, max_length=50)
 
 
 class PracticeSessionItemPlanOut(BaseModel):
@@ -691,6 +693,8 @@ class PracticeSessionOut(BaseModel):
     total_items: int
     completed_count: int
     focus_knowledge_code: str | None = None
+    goal_id: str | None = None
+    source_item_ids: list[str] = Field(default_factory=list)
     composition_summary: dict[str, int]
     items: list[PracticeSessionItemPlanOut]
     current_item: PracticeQuestionPayloadOut | None = None
@@ -808,11 +812,16 @@ class DomainRadarItemOut(BaseModel):
 class GrowthStatusOut(BaseModel):
     """学生成长状态总览：优势、薄弱、领域雷达与当前目标。"""
 
-    subject: Subject
+    subject: SchoolExamSubject
+    school_exams: list[dict[str, Any]] = Field(default_factory=list)
+    opportunities: list[dict[str, Any]] = Field(default_factory=list)
+    progress_records: list[dict[str, Any]] = Field(default_factory=list)
+    evidence_gaps: list[str] = Field(default_factory=list)
     model_version: str
     release_version: str | None = None
     planning_threshold: float
-    summary_counts: dict[str, int]
+    knowledge_status: Literal["mapping_pending", "no_evidence", "available"] = "available"
+    summary_counts: dict[str, int] | None
     strengths: list[KnowledgeMasteryItemOut]
     weaknesses: list[KnowledgeMasteryItemOut]
     developing: list[KnowledgeMasteryItemOut]

@@ -1,3 +1,4 @@
+import { dishonestLearningClaims } from '../src/honestLanguage'
 /* V2.0：J1–J9 端到端用户旅程验收（全部数据为 globalSetup 种入的虚构测试数据）。
  *
  * 覆盖核心契约：
@@ -68,18 +69,9 @@ async function answerCurrentCard(page: Page, correct: boolean): Promise<void> {
   }
 }
 
-/** 诚实文案红线：预测/能力值只允许出现在否定式免责声明里，「提分」绝不出现。 */
 async function expectHonestLanguage(page: Page): Promise<void> {
   const text = await page.evaluate(() => document.body.innerText)
-  expect(text, '页面不得出现「提分」表述').not.toContain('提分')
-  for (const match of text.matchAll(/预测/g)) {
-    const around = text.slice(Math.max(0, (match.index ?? 0) - 10), (match.index ?? 0) + 2)
-    expect(around, `「预测」只能出现在否定式免责声明里，实际上下文为「${around}」`).toMatch(/不作|不是|不预测/)
-  }
-  for (const match of text.matchAll(/能力值/g)) {
-    const before = text.slice(Math.max(0, (match.index ?? 0) - 10), match.index ?? 0)
-    expect(before, `「能力值」只能出现在否定表述里，实际上下文为「${before}能力值」`).toMatch(/不作|不是/)
-  }
+  expect(dishonestLearningClaims(text), '不得出现未经验证的成绩承诺或能力值').toEqual([])
 }
 
 /* ---------- J1 成长状态总览与缺证据解释 ---------- */
@@ -245,12 +237,12 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   }
   await expect(page.getByRole('region', { name: '本轮练习结算与错题讲解' })).toContainText('本轮已作答的客观题全部掌握！')
 
-  // 回到「成长状态」查看阶段对比判决：实数与数轴绝对值（math.num.real）基线 0% → 复测 100%
+  // 回到「成长状态」查看同一明确候选知识点的阶段对比：基线 0% → 复测 100%
   await navTab(page, /成长状态/).click()
   await page.getByRole('button', { name: '刷新状态' }).click()
   const verdict = page.getByRole('region', { name: '学习目标与阶段验证' }).locator('.validation')
   await expect(verdict).toContainText('可观察对比：基线 → 复测')
-  const row = comparisonRow(page, '实数与数轴绝对值', verdict)
+  const row = comparisonRow(page, '实数与无理数概念及估算', verdict)
   await expect(row).toContainText('复测高于基线')
   await expect(row).toContainText('基线 0%')
   await expect(row).toContainText('复测 100%')
@@ -1601,7 +1593,7 @@ test('J10b 校考采集失败：429 风控立即停止且不以“完成”掩�
     await titleInput.fill('同步入口占位校考（虚构测试数据）')
     await page.getByRole('button', { name: /提交考试信息并建档|暂存全科档案/ }).click()
   }
-  await page.getByRole('button', { name: /3\. 全科校考同步/ }).click()
+  await page.locator('ol.step-pill-bar').getByRole('button', { name: /3\. 全科校考同步/ }).click()
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await expect(sync).toBeVisible()
   await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
@@ -1829,7 +1821,7 @@ test('J10d k12100 总分报告一键同步：无前置匹配直达、跳过已�
     await titleInput.fill('同步入口占位校考（虚构测试数据）')
     await page.getByRole('button', { name: /提交考试信息并建档|暂存全科档案/ }).click()
   }
-  await page.getByRole('button', { name: /3\. 全科校考同步/ }).click()
+  await page.locator('ol.step-pill-bar').getByRole('button', { name: /3\. 全科校考同步/ }).click()
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await expect(sync).toBeVisible()
   // 无需先在第 1/2 步选试卷，第 3 步应可直接点击
@@ -2174,7 +2166,7 @@ test('J10e k12100 中断后二次跳过重跑：前期同步内容持续显示�
     await titleInput.fill('同步入口占位校考（虚构测试数据）')
     await page.getByRole('button', { name: /提交考试信息并建档|暂存全科档案/ }).click()
   }
-  await page.getByRole('button', { name: /3\. 全科校考同步/ }).click()
+  await page.locator('ol.step-pill-bar').getByRole('button', { name: /3\. 全科校考同步/ }).click()
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await expect(sync).toBeVisible()
   await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
@@ -2403,7 +2395,7 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
     await titleInput.fill('同步入口占位校考（虚构测试数据）')
     await page.getByRole('button', { name: /提交考试信息并建档|暂存全科档案/ }).click()
   }
-  await page.getByRole('button', { name: /3\. 全科校考同步/ }).click()
+  await page.locator('ol.step-pill-bar').getByRole('button', { name: /3\. 全科校考同步/ }).click()
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await expect(sync).toBeVisible()
   await expect(sync).toContainText('虚构测试数据_离线回退.docx')
@@ -2657,4 +2649,39 @@ test('J12 学校考试第三/四阶段右上角科目切换直接联动内容且
     headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
   })
   expect(delRes.status()).toBe(200)
+})
+
+/* R2: 虚构测试数据，页面门禁必须覆盖承诺句与正常目标。 */
+test('R2 文案门禁正反例', async ({ page }) => {
+  await page.goto('/')
+  for (const text of ['保证提高 5 分。', '预计下次提分 5 分。', '预计下次考 90 分。', '一定提高 5 分。', '保证追回 10 分。']) {
+    await page.setContent(`<p>${text}</p>`)
+    await expect(expectHonestLanguage(page)).rejects.toThrow()
+  }
+  await page.setContent('<p>我的提分挑战。优先赢分机会。真实进步战绩。</p>')
+  await expectHonestLanguage(page)
+})
+
+test('R2 五科方向独立于所选学科及道法空态（虚构测试数据）', async ({ page }) => {
+  await page.route('**/api/growth/status?*', async route => {
+    const subject = new URL(route.request().url()).searchParams.get('subject')
+    const ethics = subject === 'ethics'
+    await route.fulfill({ json: {
+      subject, knowledge_status: ethics ? 'mapping_pending' : 'no_evidence',
+      summary_counts: ethics ? null : { mastered_count: 0, weak_count: 0, insufficient_count: 0, untested_count: 1 },
+      opportunities: subject === 'math' ? [{ knowledge_id: 'synthetic', knowledge_name: '虚构测试数学关注', reason: '已确认失分', records: [] }] : [],
+      strengths: [], weaknesses: [], developing: [], untested_highlights: [], domain_radar: [],
+      school_exams: [], progress_records: [], evidence_gaps: [], model_version: 'synthetic', planning_threshold: 0.8, recent_wrong_count: 0, disclaimer: '虚构测试数据',
+    } })
+  })
+  await enterSpace(page)
+  await navTab(page, /成长状态/).click()
+  const overview = page.getByLabel('五科整体努力方向')
+  await expect(overview.locator('li')).toHaveCount(5)
+  await expect(overview).toContainText('虚构测试数学关注')
+  await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '道法', exact: true }).click()
+  await expect(overview).toContainText('虚构测试数学关注')
+  await expect(page.getByText('道法知识点映射尚待审核，当前无法判断知识点掌握情况')).toBeVisible()
+  await expect(page.locator('.growth-kpis')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '当前优势知识点' })).toHaveCount(0)
 })

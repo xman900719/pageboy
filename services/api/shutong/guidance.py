@@ -606,9 +606,10 @@ def analyze_school_exam_errors(
     """
     exam_id = str(exam_meta["id"])
     exam_confirmed = bool(exam_meta.get("confirmed_by_user"))
-    exam_earned = float(exam_meta.get("earned_points", 0.0))
-    exam_max = float(exam_meta.get("max_points", 0.0))
-    paper_lost_points = round(max(0.0, exam_max - exam_earned), 2) if exam_confirmed else None
+    exam_earned = float(exam_meta["earned_points"]) if exam_meta.get("earned_points") is not None else None
+    exam_max = float(exam_meta["max_points"]) if exam_meta.get("max_points") is not None else None
+    paper_lost_points = (round(max(0.0, exam_max - exam_earned), 2)
+                         if exam_confirmed and exam_max is not None and exam_earned is not None else None)
 
     confirmed_items = [
         it
@@ -660,8 +661,8 @@ def analyze_school_exam_errors(
         "confirmed_item_count": len(confirmed_items),
         "lost_item_count": len(lost_items_raw),
         "unconfirmed_draft_count": unconfirmed_draft_count,
-        "earned_points": round(exam_earned, 2),
-        "max_points": round(exam_max, 2),
+        "earned_points": round(exam_earned, 2) if exam_earned is not None else None,
+        "max_points": round(exam_max, 2) if exam_max is not None else None,
         "paper_lost_points": paper_lost_points,
         "itemized_earned_points": itemized_earned,
         "itemized_max_points": itemized_max,

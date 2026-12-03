@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import type { FullConfig } from '@playwright/test'
 
 // 端口 18765 与 playwright.config.ts 保持一致（8000 被无关常驻服务占用）。
-const API = process.env.ST008_API_BASE ?? 'http://127.0.0.1:18765'
+const API = process.env.ST008_API_BASE ?? `http://127.0.0.1:${process.env.E2E_API_PORT ?? '18765'}`
 const ADMIN_TOKEN = 'test-admin-secret'
 const STUDENT_TOKEN = 'test-student-secret'
 
@@ -135,9 +135,10 @@ async function seed(): Promise<void> {
   for (let i = 1; i <= 10; i++) {
     await publishQuestion(sourceA, choice(`虚构测试数据：差距题 ${i}。`, { knowledge_ids: ['math.gap'] }))
   }
-  // 1b) 映射至新课标节点 math_cand.num.real / math_cand.num.rational 的 12 道练习题，供知识图谱、阶段诊断与定向练习验证。
+  // 1b) J3 使用明确单一候选叶子；旧码 math.num.real 一对多映射不能作为单考点得分证据。
+  // 12 道独立已审核虚构题保留基线/复测各 3 道未见题及其他旅程曝光余量。
   for (let i = 1; i <= 12; i++) {
-    await publishQuestion(sourceA, choice(`虚构测试数据：实数与有理数综合题 ${i}。`, { knowledge_ids: ['math.num.real'] }))
+    await publishQuestion(sourceA, choice(`虚构测试数据：实数与无理数诊断题 ${i}。`, { knowledge_ids: ['math_cand.num.real'] }))
   }
   // 2) math.ok ×4：前两题共享阅读材料。
   const groupContext = '虚构测试数据：阅读材料文本——两道题共享这一段材料。'
