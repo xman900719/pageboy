@@ -4,6 +4,7 @@ import {
   describeError,
   SUBJECT_LABELS,
   type ApiClient,
+  type LearningContext,
   type AttemptResult,
   type AttemptRow,
   type GrowthStatus,
@@ -25,6 +26,7 @@ const props = defineProps<{
   subject: Subject
   notify: (text: string, tone?: NoticeTone) => void
   focusKnowledgeCode?: string | null
+  learningContext?: LearningContext | null
 }>()
 
 const emit = defineEmits<{
@@ -150,6 +152,8 @@ async function startSession(overrideFocus?: string | null) {
       targetCount: targetCount.value,
       purpose: purpose.value,
       focusKnowledgeCode: focus,
+      goalId: props.learningContext?.goalId,
+      sourceItemIds: props.learningContext?.sourceItemIds,
     })
     session.value = created
     saveActiveSessionId(props.subject, created.id)
@@ -333,7 +337,7 @@ watch(
             </button>
           </Note>
 
-          <div v-if="growthBrief" class="compact-status-bar" aria-label="当前学科能力摘要">
+          <div v-if="growthBrief?.summary_counts" class="compact-status-bar" aria-label="当前学科能力摘要">
             <div class="status-pills">
               <span class="status-dot-item">
                 <i class="dot ok" aria-hidden="true" />

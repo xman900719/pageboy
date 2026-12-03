@@ -5,11 +5,11 @@ import {
   SCHOOL_SUBJECTS,
   SCHOOL_SUBJECT_LABELS,
   type ApiClient,
+  type LearningContext,
   type SchoolCoachDraft,
   type SchoolErrorCategory,
   type SchoolSubject,
   type StudentSchoolReflectionItem,
-  type Subject,
 } from '../api'
 import { fmtPoints } from '../copy'
 import { RichText } from '../rich'
@@ -31,12 +31,14 @@ import type { NoticeTone } from '../components/Notice.vue'
 
 const props = defineProps<{
   client: ApiClient
-  subject: Subject
+  subject: SchoolSubject
+  learningContext?: LearningContext | null
   notify: (text: string, tone?: NoticeTone) => void
 }>()
 
 const emit = defineEmits<{
   (e: 'pendingCount', total: number): void
+  (e: 'goGrowth', context: LearningContext): void
 }>()
 
 type ReflectionFilter = 'pending' | 'all' | 'completed'
@@ -64,6 +66,17 @@ const items = ref<StudentSchoolReflectionItem[]>([])
 const pendingBySubject = ref<Record<string, number>>({})
 const totalPending = ref(0)
 const drafts = ref<Record<string, ReflectionDraft>>({})
+let loadVersion = 0
+const useInitialContext = ref(true)
+function selectReflectionSubject(subject: SchoolSubject) {
+  useInitialContext.value = false
+  activeSubject.value = subject
+}
+const matchingContext = computed(() => useInitialContext.value && props.learningContext?.subject === activeSubject.value ? props.learningContext : null)
+function goGrowth() {
+  const source = matchingContext.value?.itemId === activeItemId.value ? matchingContext.value : null
+  emit('goGrowth', { ...source, subject: activeSubject.value, examId: activeExamId.value, itemId: activeItemId.value })
+}
 
 function createInitialDraft(row: StudentSchoolReflectionItem): ReflectionDraft {
   const initialStep: GuideStep =
@@ -102,18 +115,27 @@ function initDrafts(rows: StudentSchoolReflectionItem[]) {
 }
 
 async function loadReflections() {
+  const version = ++loadVersion
   loading.value = true
+  items.value = []
   try {
     const res = await props.client.schoolExamReflections(activeSubject.value)
+    if (version !== loadVersion) return
     items.value = res.items
+    if (matchingContext.value?.examId) {
+      filterMode.value = 'all'
+      activeExamId.value = matchingContext.value.examId
+      activeItemId.value = matchingContext.value.itemId ?? null
+    }
     pendingBySubject.value = res.pending_counts_by_subject
     totalPending.value = res.total_pending
     emit('pendingCount', res.total_pending)
     initDrafts(res.items)
   } catch (e) {
+    if (version !== loadVersion) return
     props.notify(`加载校考复盘失败：${describeError(e)}`, 'error')
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -264,6 +286,8 @@ watch(
   [() => props.client, () => activeSubject.value],
   () => {
     activeExamId.value = null
+    activeItemId.value = null
+    drafts.value = {}
     void loadReflections()
   },
   { immediate: true },
@@ -273,6 +297,7 @@ watch(
 <template>
   <div class="view-stack">
     <section class="card" aria-label="校考复盘工作台">
+      <button type="button" class="ghost small" @click="goGrowth">对应成长问题</button>
       <div class="card-head">
         <div>
           <h2>校考复盘</h2>
@@ -292,7 +317,7 @@ watch(
           :key="sub"
           type="button"
           :class="['chip-btn', activeSubject === sub ? 'selected' : '']"
-          @click="activeSubject = sub"
+          @click="selectReflectionSubject(sub)"
         >
           <span>{{ SCHOOL_SUBJECT_LABELS[sub] }}</span>
           <span v-if="(pendingBySubject[sub] ?? 0) > 0" class="nav-count-badge">

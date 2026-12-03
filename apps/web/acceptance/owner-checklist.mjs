@@ -24,6 +24,20 @@ export const plans = [{
     ['04 横屏检查报告同步操作区', '04-landscape'],
   ],
   manual: ['竖横屏视觉及触控可用性（Owner 现场确认）'],
+}, {
+  file: 'cases/p1-growth.spec.ts',
+  title: 'P1 五科目标保存与已核实教材标注（虚构测试标注，真实 API 隔离临时库）',
+  steps: [
+    ['01 登录并进入成长状态', 'p1-growth-open'],
+    ['02 保存五科学习目标并核验 API', 'p1-goals-saved'],
+    ['03 获取正式教材索引并打开已核实条目', 'p1-textbook-index-open'],
+    ['04 保存道法个人标注', 'p1-annotation-saved'],
+    ['05 核对九下尚未出版及更新入口禁用', 'p1-nine-lower-not-published'],
+    ['06 切换科目后恢复个人标注并核对索引未被修改', 'p1-personal-annotation-restored'],
+  ],
+  manual: [
+    '页面布局、文字可读性及触控可用性（Owner 现场确认；iPad 模拟不等于真实 iPad 硬件验收）',
+  ],
 }]
 
 const options = {

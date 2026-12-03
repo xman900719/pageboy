@@ -2,7 +2,8 @@
 
 export type Subject = 'math' | 'chinese' | 'english' | 'physics'
 // 学校考试额外支持「道法（道德与法治）」归档，核心练习/画像仍严格保持四科不变
-export type SchoolSubject = Subject | 'ethics'
+export type LearningSubject = Subject | 'ethics'
+export type SchoolSubject = LearningSubject
 // 校考新建档案与台账查询支持全科（all）
 export type SchoolArchiveSubject = SchoolSubject | 'all'
 export type Kind = 'single_choice' | 'short_answer' | 'subjective'
@@ -240,11 +241,16 @@ export interface DomainRadarItem {
 }
 
 export interface GrowthStatus {
-  subject: Subject
+  subject: LearningSubject
+  school_exams?: GrowthExam[]
+  opportunities?: GrowthOpportunity[]
+  progress_records?: GrowthComparison[]
+  evidence_gaps?: string[]
   model_version: string
   release_version?: string | null
   planning_threshold: number
-  summary_counts: Record<string, number>
+  knowledge_status?: 'mapping_pending' | 'no_evidence' | 'available'
+  summary_counts: Record<string, number> | null
   strengths: KnowledgeMasteryItem[]
   weaknesses: KnowledgeMasteryItem[]
   developing: KnowledgeMasteryItem[]
@@ -252,6 +258,7 @@ export interface GrowthStatus {
   domain_radar: DomainRadarItem[]
   recent_wrong_count: number
   current_goal?: {
+    id?: string
     version: number
     target_points: number
     max_points: number
@@ -550,8 +557,8 @@ export interface SchoolExamErrorOverview {
   confirmed_item_count: number
   lost_item_count: number
   unconfirmed_draft_count: number
-  earned_points: number
-  max_points: number
+  earned_points: number | null
+  max_points: number | null
   paper_lost_points: number | null
   itemized_earned_points: number
   itemized_max_points: number
@@ -1268,7 +1275,7 @@ export interface Client {
   plan(subject: Subject): Promise<Plan>
   validation(subject: Subject): Promise<Validation>
   poolHealth(subject: Subject): Promise<PoolHealth>
-  setGoal(input: { subject: Subject; targetPoints: number; maxPoints: number; minutesPerDay: number }): Promise<GoalResult>
+  setGoal(input: { subject: LearningSubject; targetPoints: number; maxPoints: number; minutesPerDay: number }): Promise<GoalResult>
   schoolExams(subject: SchoolArchiveSubject): Promise<SchoolExam[]>
   schoolExamDetail(examId: string): Promise<SchoolExamDetail>
   deleteSchoolExam(examId: string): Promise<{ deleted: boolean; id: string; items_deleted: number; attachments_deleted: number; rank_snapshots_deleted: number; papers_unlinked: number }>
@@ -1430,7 +1437,7 @@ export interface Client {
   adminPublishRelease(release: { subject: Subject; release_version: string; published_by: string; summary?: string }): Promise<unknown>
   adminKnowledgeReleases(subject?: Subject): Promise<TaxonomyRelease[]>
   /* 智能练习会话、AI 错题引导、成长状态与知识图谱。 */
-  createPracticeSession(input: { subject: Subject; targetCount?: number; purpose?: Purpose; focusKnowledgeCode?: string | null }): Promise<PracticeSession>
+  createPracticeSession(input: { subject: Subject; targetCount?: number; purpose?: Purpose; focusKnowledgeCode?: string | null; goalId?: string | null; sourceItemIds?: string[] }): Promise<PracticeSession>
   getPracticeSession(sessionId: string): Promise<PracticeSession>
   nextPracticeSessionItem(sessionId: string): Promise<PracticeSession>
   completePracticeSession(sessionId: string): Promise<PracticeSessionComplete>
@@ -1438,7 +1445,12 @@ export interface Client {
   getTutorForAttempt(attemptId: string): Promise<TutorSession>
   startTutorForAttempt(attemptId: string): Promise<TutorSession>
   sendTutorMessage(tutorSessionId: string, content: string): Promise<TutorSession>
-  growthStatus(subject: Subject): Promise<GrowthStatus>
+  adminComparisons(): Promise<ComparisonWorkspace>
+  reviewComparison(input: ComparisonReview): Promise<{id: string}>
+  textbookIndex(): Promise<TextbookIndex>
+  annotations(): Promise<{annotations: TextbookAnnotation[]}>
+  saveAnnotation(id: string, input: {search_terms: string[]; confusion: string; reminder: string; expected_updated_at?: string | null}): Promise<TextbookAnnotation>
+  growthStatus(subject: LearningSubject): Promise<GrowthStatus>
   knowledgeGraph(subject: Subject): Promise<KnowledgeGraph>
   knowledgeGameConfig(): Promise<KnowledgeGameConfigMap>
   adminKnowledgeGameConfig(): Promise<KnowledgeGameConfigMap>
@@ -1944,12 +1956,14 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
     adminPublishRelease: release => call<unknown>('/api/admin/knowledge/releases', 'POST', release),
     adminKnowledgeReleases: (subject = 'math') =>
       call<TaxonomyRelease[]>(`/api/admin/knowledge/releases?subject=${encodeURIComponent(subject)}`),
-    createPracticeSession: ({ subject, targetCount = 5, purpose = 'training', focusKnowledgeCode = null }) =>
+    createPracticeSession: ({ subject, targetCount = 5, purpose = 'training', focusKnowledgeCode = null, goalId = null, sourceItemIds = [] }) =>
       call<PracticeSession>('/api/practice/sessions', 'POST', {
         subject,
         target_count: targetCount,
         purpose,
         focus_knowledge_code: focusKnowledgeCode,
+        goal_id: goalId,
+        source_item_ids: sourceItemIds,
       }),
     getPracticeSession: sessionId => call<PracticeSession>(`/api/practice/sessions/${encodeURIComponent(sessionId)}`),
     nextPracticeSessionItem: sessionId =>
@@ -1964,6 +1978,11 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
       call<TutorSession>(`/api/tutor/attempts/${encodeURIComponent(attemptId)}/start`, 'POST'),
     sendTutorMessage: (tutorSessionId, content) =>
       call<TutorSession>(`/api/tutor/sessions/${encodeURIComponent(tutorSessionId)}/message`, 'POST', { content }),
+    adminComparisons: () => call<ComparisonWorkspace>("/api/admin/growth/comparisons"),
+    reviewComparison: input => call<{id: string}>("/api/admin/growth/comparisons", "POST", input),
+    textbookIndex: () => call<TextbookIndex>("/api/student/textbook-index"),
+    annotations: () => call<{annotations: TextbookAnnotation[]}>("/api/student/textbook-annotations"),
+    saveAnnotation: (id, input) => call<TextbookAnnotation>(`/api/student/textbook-annotations/${encodeURIComponent(id)}`, "PUT", input),
     growthStatus: subject => call<GrowthStatus>(`/api/growth/status?subject=${subject}`),
     knowledgeGraph: subject => call<KnowledgeGraph>(`/api/knowledge/graph?subject=${subject}`),
     knowledgeGameConfig: () => call<KnowledgeGameConfigMap>('/api/knowledge/game-config'),
@@ -2077,3 +2096,14 @@ export function describeError(error: unknown): string {
   if (error instanceof TypeError) return '无法连接服务器，请检查网络连接后重试。'
   return String(error)
 }
+
+export interface GrowthExam { exam_id: string; title: string; exam_date: string; earned_points: number | null; max_points: number | null; confirmed_by_user: boolean; missing_reason: string | null }
+export interface GrowthOpportunity { practice_knowledge_code?: string | null; knowledge_id: string; knowledge_name: string; exam_count: number; sample_count: number; reason: string; records: { exam_id: string; item_id: string; exam_date: string; earned_points: number; max_points: number; question_label: string }[] }
+export interface GrowthComparison { id: string; previous: {exam_date: string; earned_points: number; max_points: number}; later: {exam_date: string; earned_points: number; max_points: number}; basis: Record<string, {evidence: string; confirmed: boolean}>; change: string }
+export interface LearningContext { subject: LearningSubject; knowledgeCode?: string | null; examId?: string | null; itemId?: string | null; goalId?: string | null; sourceItemIds?: string[] }
+
+export interface TextbookIndex { books: {id: string; grade: number; volume: string; volume_label: string; title?: string; index_status?: string; review_status?: string; source_completeness?: string; missing_source_parts?: string[]}[]; entries: {id: string; book_id: string; page: number; chapter: string; knowledge_codes: string[]; review_status: string; source?: string; pdf_page?: number; verification?: {owner_manual_acceptance?: string}}[] }
+export interface TextbookAnnotation {updated_at?: string; association_status?: string; chapter?: string; index_entry_id: string; search_terms: string[]; confusion: string; reminder: string}
+
+export interface ComparisonReview { previous_item_id: string; later_item_id: string; basis: Record<string, string>; confirmed_dimensions: Record<string, boolean>; verdict: 'comparable' | 'cannot_compare' | 'evidence_insufficient'; reason: string; previous_review_id?: string }
+export interface ComparisonWorkspace { items: {item_id: string; exam_id: string; exam_title: string; exam_date: string; subject: string; question_label: string; knowledge_code: string; earned_points: number; max_points: number; stem: string | null; scoring_origin: string}[]; records: {id: string; previous_item_id: string; later_item_id: string; basis: Record<string, {evidence: string; confirmed: boolean}>; reason: string; verdict: string; reviewed_by: string; reviewed_at: string; source_valid: boolean; source_snapshot: unknown}[] }

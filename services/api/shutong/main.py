@@ -18,6 +18,8 @@ from .content import create_question_draft
 from .ingestion import router as ingestion_router, require_import_integrity
 from .fourcorpus import router as corpus_router
 from .learning_api import router as learning_router, get_evidence, _load_effective_knowledge_nodes, _get_mapped_evidence, serialize_school_coach_session
+from .p1_growth import subject_score
+from .p1_storage_api import router as p1_storage_router
 from .research import official_reject_reason
 from .database import get_db
 from .home import HomeIdentityError, build_school_exam_archive_dir_name
@@ -36,6 +38,7 @@ logger = logging.getLogger(__name__)
 app.include_router(ingestion_router)
 app.include_router(corpus_router)
 app.include_router(learning_router)
+app.include_router(p1_storage_router)
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if x.strip()], allow_credentials=False, allow_methods=["GET","POST"], allow_headers=["Authorization", "Content-Type"])
 
 @app.get("/health/live")
@@ -2047,11 +2050,23 @@ def delete_school_exam(
     db: Session = Depends(get_db),
 ):
     """删除单场校考及其逐题得分、原卷附件、排名快照；关联扫描试卷解除关联。"""
-    exam = db.get(m.SchoolExam, exam_id)
+    # 锁父考试，阻止删除检查后新增条目、附件等外键引用。
+    exam = db.scalar(select(m.SchoolExam).where(
+        m.SchoolExam.id == exam_id).with_for_update())
     if exam is None or exam.learner_id != owner:
         raise HTTPException(404, detail="exam not found")
     if not confirm:
         raise HTTPException(400, detail="SCHOOL_EXAM_DELETE_CONFIRMATION_REQUIRED")
+
+    # 保留人工比较历史；先锁定条目，避免检查后并发新增外键引用。
+    item_ids = db.scalars(select(m.SchoolExamItem.id).where(
+        m.SchoolExamItem.school_exam_id == exam_id).with_for_update()).all()
+    comparison = db.scalar(select(m.SchoolItemComparison.id).where(or_(
+        m.SchoolItemComparison.previous_item_id.in_(item_ids),
+        m.SchoolItemComparison.later_item_id.in_(item_ids),
+    )).limit(1))
+    if comparison is not None:
+        raise HTTPException(409, detail="SCHOOL_EXAM_COMPARISON_HISTORY_EXISTS")
 
     attachments = db.execute(
         select(m.SchoolPaperAttachment).where(m.SchoolPaperAttachment.school_exam_id == exam_id)
@@ -2156,6 +2171,8 @@ def delete_school_exam(
             )
     for row in [*items, *attachments, *ranks]:
         db.delete(row)
+    # 这些模型未配置 ORM relationship，显式先落子项删除以满足 PostgreSQL 外键。
+    db.flush()
     db.delete(exam)
     db.flush()
     still_using_archive = (
@@ -2239,9 +2256,9 @@ def get_school_exam_error_analysis(
             "exam_id": e.id,
             "title": e.title,
             "exam_date": str(e.exam_date),
-            "earned_points": e.earned_points,
-            "max_points": e.max_points,
-            "confirmed_by_user": e.confirmed_by_user,
+            "earned_points": subject_score(db, e, analysis_subject)[0] if analysis_subject != "all" else e.earned_points,
+            "max_points": subject_score(db, e, analysis_subject)[1] if analysis_subject != "all" else e.max_points,
+            "confirmed_by_user": subject_score(db, e, analysis_subject)[2] if analysis_subject != "all" else e.confirmed_by_user,
             "items": items_by_exam.get(e.id, []),
         }
         for e in same_subject_exams
@@ -2266,25 +2283,10 @@ def get_school_exam_error_analysis(
     else:
         practice_mastery = []
 
-    exam_earned = exam.earned_points
-    exam_max = exam.max_points
-    exam_confirmed = exam.confirmed_by_user
-    if exam.subject == "all" and subject:
-        for rep in db.execute(
-            select(m.SchoolExamReport).where(m.SchoolExamReport.learner_id == owner)
-        ).scalars().all():
-            if any(isinstance(lnk, dict) and lnk.get("exam_id") == exam.id for lnk in (rep.linked_exam_ids or [])):
-                s_entry = next(
-                    (s for s in (rep.subjects or []) if isinstance(s, dict) and s.get("subject") == subject),
-                    None,
-                )
-                if s_entry is not None:
-                    if s_entry.get("score") is not None:
-                        exam_earned = float(s_entry["score"])
-                    if s_entry.get("max_score") is not None:
-                        exam_max = float(s_entry["max_score"])
-                    exam_confirmed = bool(s_entry.get("confirmed_by_user"))
-                break
+    exam_earned, exam_max, exam_confirmed = (
+        subject_score(db, exam, analysis_subject) if analysis_subject != "all"
+        else (exam.earned_points, exam.max_points, exam.confirmed_by_user)
+    )
 
     return analyze_school_exam_errors(
         exam_meta={

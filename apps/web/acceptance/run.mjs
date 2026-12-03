@@ -23,6 +23,11 @@ async function checkPort(port) {
   })
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
+function selectedPort(name, fallback) {
+  const raw = process.env[name] ?? fallback
+  if (!/^[0-9]{1,5}$/.test(raw) || Number(raw) < 1024 || Number(raw) > 65535) throw new Error('无效测试端口：' + name)
+  return String(Number(raw))
+}
 async function main() {
   if (args.some(arg => !flags.has(arg) && !(candidate && arg.startsWith('--include=')) && !/^cases\/[a-zA-Z0-9_-]+\.spec\.ts$/.test(arg))) {
     throw new Error('仅接受 --ui / --headed / --ipad / --negative-probe / cases/<name>.spec.ts / --candidate-snapshot [--include=路径]')
@@ -41,7 +46,9 @@ async function main() {
   const python = path.resolve(web, process.env.PY_CMD || '../../.venv/bin/python')
   // 既有 E2E webServer 使用 shell 命令；不允许路径进入 shell 语法。
   if (!/^\/[A-Za-z0-9_./-]+$/.test(python) || !existsSync(python)) throw new Error('PY_CMD 必须为存在的安全绝对路径')
-  for (const port of [5173, 18765, 18766]) await checkPort(port)
+  const ports = { web: selectedPort('E2E_WEB_PORT', '5173'), api: selectedPort('E2E_API_PORT', '18765'), mock: selectedPort('E2E_MOCK_AI_PORT', '18766') }
+  if (new Set(Object.values(ports)).size !== 3) throw new Error('测试端口必须互不相同')
+  for (const port of Object.values(ports)) await checkPort(Number(port))
   const root = realpathSync(mkdtempSync('/tmp/pageboy-acceptance-'))
   mkdirSync(path.join(root, 'home'), { mode: 0o700 })
   process.umask(0o077)
@@ -63,13 +70,13 @@ async function main() {
   Object.assign(env, {
     PY_CMD: python, E2E_TMP_DIR: root, PAGEBOY_HOME: path.join(root, 'home'),
     SHUTONG_ENV: 'test', SHUTONG_APP_REVISION: revision, ACCEPTANCE_ROOT: root,
-    ACCEPTANCE_SHA: revision, ACCEPTANCE_BASE_SHA: sha, E2E_WEB_PORT: '5173',
+    ACCEPTANCE_SHA: revision, ACCEPTANCE_BASE_SHA: sha, E2E_WEB_PORT: ports.web, E2E_API_PORT: ports.api, E2E_MOCK_AI_PORT: ports.mock,
     E2E_DEVICE: args.includes('--ipad') ? 'ipad' : 'desktop',
     ACCEPTANCE_NEGATIVE: args.includes('--negative-probe') ? '1' : '0',
     PYTHONDONTWRITEBYTECODE: '1', CI: process.env.CI ? '1' : '',
   })
   const meta = {
-    source_git_sha: sha, device: env.E2E_DEVICE, environment: 'test',
+    ports, source_git_sha: sha, device: env.E2E_DEVICE, environment: 'test',
     ...(snapshot ? { source_snapshot_sha256: snapshot.sha256 } : {}),
     mode: snapshot ? 'candidate-snapshot' : 'source-dev-server', negative_probe: env.ACCEPTANCE_NEGATIVE === '1', args,
     started_at: new Date().toISOString(),

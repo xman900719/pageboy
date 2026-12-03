@@ -335,6 +335,33 @@ components:
       - action_steps
       title: AdoptedSolutionOut
       type: object
+    AnnotationIn:
+      additionalProperties: false
+      properties:
+        confusion:
+          default: ''
+          maxLength: 2000
+          title: Confusion
+          type: string
+        expected_updated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expected Updated At
+        reminder:
+          default: ''
+          maxLength: 2000
+          title: Reminder
+          type: string
+        search_terms:
+          items:
+            type: string
+          maxItems: 30
+          title: Search Terms
+          type: array
+      title: AnnotationIn
+      type: object
     AttachmentOut:
       properties:
         byte_size:
@@ -482,6 +509,56 @@ components:
       - review_status
       - review_opinion
       title: BatchNodeReviewItem
+      type: object
+    ComparisonIn:
+      additionalProperties: false
+      properties:
+        basis:
+          additionalProperties:
+            type: string
+          title: Basis
+          type: object
+        confirmed_dimensions:
+          additionalProperties:
+            type: boolean
+          title: Confirmed Dimensions
+          type: object
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
+        later_item_id:
+          title: Later Item Id
+          type: string
+        previous_item_id:
+          title: Previous Item Id
+          type: string
+        previous_review_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Previous Review Id
+        reason:
+          maxLength: 2000
+          minLength: 1
+          title: Reason
+          type: string
+        verdict:
+          enum:
+          - comparable
+          - cannot_compare
+          - evidence_insufficient
+          title: Verdict
+          type: string
+      required:
+      - previous_item_id
+      - later_item_id
+      - basis
+      - confirmed_dimensions
+      - verdict
+      - reason
+      title: ComparisonIn
       type: object
     DiagnosisSolutionOptionOut:
       description: AI 为管理员提供的单个可选解决对策。
@@ -661,6 +738,7 @@ components:
           - chinese
           - english
           - physics
+          - ethics
           title: Subject
           type: string
         target_points:
@@ -696,12 +774,37 @@ components:
             $ref: '#/components/schemas/DomainRadarItemOut'
           title: Domain Radar
           type: array
+        evidence_gaps:
+          items:
+            type: string
+          title: Evidence Gaps
+          type: array
+        knowledge_status:
+          default: available
+          enum:
+          - mapping_pending
+          - no_evidence
+          - available
+          title: Knowledge Status
+          type: string
         model_version:
           title: Model Version
           type: string
+        opportunities:
+          items:
+            additionalProperties: true
+            type: object
+          title: Opportunities
+          type: array
         planning_threshold:
           title: Planning Threshold
           type: number
+        progress_records:
+          items:
+            additionalProperties: true
+            type: object
+          title: Progress Records
+          type: array
         recent_wrong_count:
           title: Recent Wrong Count
           type: integer
@@ -710,6 +813,12 @@ components:
           - type: string
           - type: 'null'
           title: Release Version
+        school_exams:
+          items:
+            additionalProperties: true
+            type: object
+          title: School Exams
+          type: array
         strengths:
           items:
             $ref: '#/components/schemas/KnowledgeMasteryItemOut'
@@ -721,13 +830,16 @@ components:
           - chinese
           - english
           - physics
+          - ethics
           title: Subject
           type: string
         summary_counts:
-          additionalProperties:
-            type: integer
+          anyOf:
+          - additionalProperties:
+              type: integer
+            type: object
+          - type: 'null'
           title: Summary Counts
-          type: object
         untested_highlights:
           items:
             $ref: '#/components/schemas/KnowledgeMasteryItemOut'
@@ -1428,6 +1540,11 @@ components:
             type: string
           - type: 'null'
           title: Focus Knowledge Code
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
         purpose:
           default: training
           enum:
@@ -1435,6 +1552,12 @@ components:
           - evaluation
           title: Purpose
           type: string
+        source_item_ids:
+          items:
+            type: string
+          maxItems: 50
+          title: Source Item Ids
+          type: array
         subject:
           enum:
           - math
@@ -1515,6 +1638,11 @@ components:
           - type: string
           - type: 'null'
           title: Focus Knowledge Code
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
         id:
           title: Id
           type: string
@@ -1529,6 +1657,11 @@ components:
           - evaluation
           title: Purpose
           type: string
+        source_item_ids:
+          items:
+            type: string
+          title: Source Item Ids
+          type: array
         status:
           enum:
           - active
@@ -2203,8 +2336,10 @@ components:
           title: Confirmed Item Count
           type: integer
         earned_points:
+          anyOf:
+          - type: number
+          - type: 'null'
           title: Earned Points
-          type: number
         itemized_earned_points:
           title: Itemized Earned Points
           type: number
@@ -2218,8 +2353,10 @@ components:
           title: Lost Item Count
           type: integer
         max_points:
+          anyOf:
+          - type: number
+          - type: 'null'
           title: Max Points
-          type: number
         paper_lost_points:
           anyOf:
           - type: number
@@ -3807,6 +3944,98 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Coverage
+  /api/admin/growth/comparisons:
+    get:
+      operationId: admin_comparisons_api_admin_growth_comparisons_get
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Admin Comparisons
+      tags:
+      - growth-index
+    post:
+      operationId: review_comparison_api_admin_growth_comparisons_post
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComparisonIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Review Comparison
+      tags:
+      - growth-index
+  /api/admin/growth/comparisons/{comparison_id}:
+    get:
+      operationId: admin_comparison_api_admin_growth_comparisons__comparison_id__get
+      parameters:
+      - in: path
+        name: comparison_id
+        required: true
+        schema:
+          title: Comparison Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Admin Comparison
+      tags:
+      - growth-index
   /api/admin/knowledge/candidates:
     get:
       description: "返回知识点候选体系与当前审核状态。\n契约权威约束（F01/B01）：\n1. 候选集合固定来源于 contracts/{subject}_knowledge_taxonomy_candidate.json（数学为\
@@ -5212,6 +5441,7 @@ paths:
           - chinese
           - english
           - physics
+          - ethics
           title: Subject
           type: string
       - in: header
@@ -7650,6 +7880,45 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Sync School Exam Drafts
+  /api/student/growth/comparisons:
+    get:
+      operationId: student_comparisons_api_student_growth_comparisons_get
+      parameters:
+      - in: query
+        name: subject
+        required: true
+        schema:
+          enum:
+          - math
+          - chinese
+          - english
+          - physics
+          - ethics
+          title: Subject
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Student Comparisons
+      tags:
+      - growth-index
   /api/student/school-exam-reflections:
     get:
       description: 列出学生本人已确认校考失分小题及复盘状态（严格隔离内部 knowledge_id）。
@@ -7888,6 +8157,123 @@ paths:
       summary: Summarize Student School Reflection Coach
       tags:
       - learning
+  /api/student/textbook-annotations:
+    get:
+      operationId: annotations_api_student_textbook_annotations_get
+      parameters:
+      - in: query
+        name: book_id
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Book Id
+      - in: query
+        name: page
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Page
+      - in: query
+        name: knowledge_code
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Knowledge Code
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Annotations
+      tags:
+      - growth-index
+  /api/student/textbook-annotations/{index_entry_id}:
+    put:
+      operationId: save_annotation_api_student_textbook_annotations__index_entry_id__put
+      parameters:
+      - in: path
+        name: index_entry_id
+        required: true
+        schema:
+          title: Index Entry Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnotationIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Save Annotation
+      tags:
+      - growth-index
+  /api/student/textbook-index:
+    get:
+      operationId: textbook_index_api_student_textbook_index_get
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Textbook Index
+      tags:
+      - growth-index
   /api/student/verify:
     get:
       operationId: verify_student_api_student_verify_get

@@ -579,3 +579,31 @@ class SchoolExamReportAttachment(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     rotation: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SchoolItemComparison(Base):
+    """人工确认的校考条目可比性；原始条目仍为评分权威。"""
+    __tablename__ = "school_item_comparisons"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    learner_id: Mapped[str] = mapped_column(String(40), index=True)
+    goal_id: Mapped[str | None] = mapped_column(ForeignKey("goals.id"), nullable=True)
+    previous_item_id: Mapped[str] = mapped_column(ForeignKey("school_exam_items.id"))
+    later_item_id: Mapped[str] = mapped_column(ForeignKey("school_exam_items.id"))
+    basis: Mapped[dict] = mapped_column(JSON)
+    verdict: Mapped[str] = mapped_column(String(24))
+    source_snapshot: Mapped[dict] = mapped_column(JSON)
+    reviewed_by: Mapped[str] = mapped_column(String(40))
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TextbookAnnotation(Base):
+    """本人标注与版本化正式教材索引分开存储。"""
+    __tablename__ = "textbook_annotations"
+    __table_args__ = (UniqueConstraint("learner_id", "index_entry_id", name="uq_textbook_annotation_owner_entry"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    learner_id: Mapped[str] = mapped_column(String(40), index=True)
+    index_entry_id: Mapped[str] = mapped_column(String(160))
+    search_terms: Mapped[list] = mapped_column(JSON, default=list)
+    confusion: Mapped[str] = mapped_column(Text, default="")
+    reminder: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

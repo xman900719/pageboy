@@ -162,14 +162,14 @@ def test_practice_session_growth_graph_and_token_isolation(client, admin_auth, s
     assert client.get("/api/knowledge/graph?subject=math", headers=admin_auth).status_code == 403
     assert client.post("/api/admin/knowledge/nodes/batch-review", json={"items": []}, headers=student_auth).status_code == 403
 
-    # 2. 发布映射到 math.num.real 与 math.func.linear 的测试题（含 3 道用于触发薄弱结论 + 1 道对照）
+    # 2. 发布映射到 math_cand.num.real 与 math.func.linear 的测试题（含 3 道用于触发薄弱结论 + 1 道对照）
     _publish_mapped_questions(
         client,
         admin_auth,
         [
-            {"stem": "虚构测试数据：有理数与实数题 1", "knowledge_ids": ["math.num.real"], "correct_answer": "A"},
-            {"stem": "虚构测试数据：有理数与实数题 2", "knowledge_ids": ["math.num.real"], "correct_answer": "A"},
-            {"stem": "虚构测试数据：有理数与实数题 3", "knowledge_ids": ["math.num.real"], "correct_answer": "A"},
+            {"stem": "虚构测试数据：有理数与实数题 1", "knowledge_ids": ["math_cand.num.real"], "correct_answer": "A"},
+            {"stem": "虚构测试数据：有理数与实数题 2", "knowledge_ids": ["math_cand.num.real"], "correct_answer": "A"},
+            {"stem": "虚构测试数据：有理数与实数题 3", "knowledge_ids": ["math_cand.num.real"], "correct_answer": "A"},
             {"stem": "虚构测试数据：一次函数巩固题 1", "knowledge_ids": ["math.func.linear"], "correct_answer": "A"},
         ],
     )

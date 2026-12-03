@@ -33,6 +33,7 @@ import {
 import HelpBubble from '../HelpBubble.vue'
 import { RichText } from '../../rich'
 import SchoolExamSyncCenter from './SchoolExamSyncCenter.vue'
+import ComparisonReviewPanel from './ComparisonReviewPanel.vue'
 import StageTabStrip from './StageTabStrip.vue'
 import StepFlowWorkspace from './StepFlowWorkspace.vue'
 import type { StageGroup, StepDefinition, StepFlowContext } from './stepFlow'
@@ -297,7 +298,7 @@ const currentSubjectPaperTotals = computed(() => {
   const detail = selectedDetail.value
   if (!detail || detail.subject !== 'all') return undefined
   const ana = errorAnalysis.value
-  if (!ana || ana.exam_id !== detail.id || ana.subject !== props.subject) return undefined
+  if (!ana || ana.exam_id !== detail.id || ana.subject !== props.subject || ana.overview.earned_points === null || ana.overview.max_points === null) return undefined
   return {
     earned_points: ana.overview.earned_points,
     max_points: ana.overview.max_points,
@@ -1540,6 +1541,7 @@ async function handleSyncPapersImported(examId: string) {
 
 <template>
   <section class="exam-workspace admin-workspace" aria-label="学校考试总分">
+    <ComparisonReviewPanel :client="client" />
     <!-- 顶部信息汇总卡（与知识点审核工作台同款紧凑摘要条） -->
     <div class="slim-tool-bar" role="region" aria-label="学校考试工作台总览">
       <div class="slim-tool-main">
@@ -2617,9 +2619,9 @@ async function handleSyncPapersImported(examId: string) {
               <div class="kpi-tile">
                 <b>
                   {{
-                    errorAnalysis.confirmed_by_user
+                    errorAnalysis.confirmed_by_user && errorAnalysis.overview.earned_points !== null && errorAnalysis.overview.max_points !== null
                       ? `${fmtPoints(errorAnalysis.overview.earned_points)} / ${fmtPoints(errorAnalysis.overview.max_points)}`
-                      : '待确认'
+                      : '不足以判断'
                   }}
                 </b>
                 <span>卷面总分</span>

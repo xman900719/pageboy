@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import ai_tutor
 from . import models as m
+from .p1_growth import school_facts, item_matches_subject
 from . import private_files as files
 from .auth import require_admin, require_student
 from .database import get_db
@@ -26,6 +28,7 @@ from .guidance import (
     question_label_sort_key,
     summarize_growth,
 )
+from .school_exam_pipeline import infer_school_item_subject
 from .school_paper_parser import (
     audit_reflection_with_deepseek,
     format_structured_reflection_note,
@@ -91,14 +94,34 @@ def get_evidence(
         .where(m.AnswerAttempt.learner_id == learner_id, m.Question.subject == subject)
     ).all()
     result: list[Evidence] = []
+    links_by_version: dict[str, list] = {}
+    if rows:
+        links = db.execute(
+            select(m.QuestionKnowledgeLink, m.KnowledgeNode)
+            .outerjoin(m.KnowledgeNode, m.KnowledgeNode.id == m.QuestionKnowledgeLink.node_id)
+            .where(m.QuestionKnowledgeLink.question_version_id.in_({q.id for _, _, q in rows}))
+        ).all()
+        for link, node in links:
+            links_by_version.setdefault(link.question_version_id, []).append((link, node))
     for a, ex, q in rows:
-        if a.earned_points is None or a.scoring_origin != "reviewed_answer_key" or len(q.knowledge_ids) != 1:
+        if a.earned_points is None or a.scoring_origin != "reviewed_answer_key":
+            continue
+        associations = links_by_version.get(q.id, [])
+        if associations:
+            cores = [(link, node) for link, node in associations
+                     if link.review_status == "approved" and link.role == "core" and link.sub_index == 0]
+            if len(cores) != 1 or cores[0][1] is None or cores[0][1].subject != subject:
+                continue
+            knowledge_id = cores[0][1].code
+        elif len(q.knowledge_ids) == 1:
+            knowledge_id = q.knowledge_ids[0]
+        else:
             continue
         result.append(
             Evidence(
                 source_event_id=a.id,
                 question_version_id=q.id,
-                knowledge_id=q.knowledge_ids[0],
+                knowledge_id=knowledge_id,
                 earned_points=a.earned_points,
                 max_points=a.max_points,
                 independent=not a.hints_used,
@@ -111,12 +134,20 @@ def get_evidence(
             select(m.SchoolExamItem, m.SchoolExam).where(
                 m.SchoolExam.id == m.SchoolExamItem.school_exam_id,
                 m.SchoolExam.learner_id == learner_id,
-                m.SchoolExam.subject == subject,
+                m.SchoolExam.subject.in_([subject, "all"]),
                 m.SchoolExamItem.confirmed_by_user.is_(True),
                 m.SchoolExamItem.max_points > 0,
             )
         ).all()
-        for item, _exam in school_rows:
+        for item, exam in school_rows:
+            if (not math.isfinite(item.max_points) or not math.isfinite(item.earned_points)
+                    or not 0 <= item.earned_points <= item.max_points):
+                continue
+            if exam.subject == "all":
+                item_subject = infer_school_item_subject(item.question_label, item.knowledge_id)
+                code_subject = infer_school_item_subject("", item.knowledge_id)
+                if item_subject != subject or (code_subject is not None and code_subject != item_subject):
+                    continue
             result.append(
                 Evidence(
                     source_event_id=item.id,
@@ -258,6 +289,9 @@ def _get_mapped_evidence(
         targets = resolve_question_to_candidate_codes(subject, [ev.knowledge_id])
         if not targets and ev.knowledge_id in valid_codes:
             targets = [ev.knowledge_id]
+        targets = list(dict.fromkeys(targets))
+        if len(targets) != 1:
+            continue
         for code in targets:
             if code in valid_codes:
                 mapped.append(
@@ -446,6 +480,8 @@ def _build_session_state(
         completed_count=completed_count,
         focus_knowledge_code=focus_code if isinstance(focus_code, str) else None,
         composition_summary=clean_summary,
+        goal_id=raw_summary.get("goal_id"),
+        source_item_ids=raw_summary.get("source_item_ids", []),
         items=plan_items,
         current_item=current_item_payload,
     )
@@ -490,6 +526,21 @@ def create_practice_session(
 ):
     """结合知识点体系、题库曝光历史与学生能力缺失综合编制一轮智能练习，并露出第 1 题。"""
     owner = student
+    if payload.goal_id:
+        goal = db.get(m.Goal, payload.goal_id)
+        if goal is None or goal.learner_id != owner or goal.subject != payload.subject:
+            raise HTTPException(404, detail="GOAL_NOT_FOUND")
+    for item_id in payload.source_item_ids:
+        source = db.get(m.SchoolExamItem, item_id)
+        exam = db.get(m.SchoolExam, source.school_exam_id) if source else None
+        if (exam is None or exam.learner_id != owner or not source.confirmed_by_user
+                or not item_matches_subject(exam, source, payload.subject)):
+            raise HTTPException(404, detail="SCHOOL_ITEM_NOT_FOUND")
+        if not payload.focus_knowledge_code:
+            raise HTTPException(422, detail="SOURCE_ITEM_REQUIRES_FOCUS")
+        codes = resolve_question_to_candidate_codes(payload.subject, [source.knowledge_id]) or [source.knowledge_id]
+        if payload.focus_knowledge_code not in codes:
+            raise HTTPException(422, detail="SOURCE_ITEM_FOCUS_MISMATCH")
     nodes, _release_ver = _load_effective_knowledge_nodes(db, payload.subject)
     valid_codes = {n["code"] for n in nodes}
     name_map = {n["code"]: n["name"] for n in nodes}
@@ -555,6 +606,8 @@ def create_practice_session(
         raise HTTPException(status_code=404, detail="NO_ELIGIBLE_QUESTION")
 
     comp_payload = dict(plan["composition_summary"])
+    comp_payload["goal_id"] = payload.goal_id
+    comp_payload["source_item_ids"] = list(dict.fromkeys(payload.source_item_ids))
     if payload.focus_knowledge_code:
         comp_payload["focus_knowledge_code"] = payload.focus_knowledge_code
 
@@ -1059,12 +1112,12 @@ def send_tutor_message(
 
 @router.get("/api/growth/status", response_model=GrowthStatusOut)
 def growth_status(
-    subject: Subject,
+    subject: SchoolExamSubject,
     student: str = Depends(require_student),
     db: Session = Depends(get_db),
 ):
     """返回学生成长状态：优势知识点、薄弱不足、领域雷达、近期错题数与当前学习目标。"""
-    nodes, release_version = _load_effective_knowledge_nodes(db, subject)
+    nodes, release_version = _load_effective_knowledge_nodes(db, subject) if subject != "ethics" else ([], None)
     valid_codes = {n["code"] for n in nodes}
     evidence = _get_mapped_evidence(db, student, subject, valid_codes)
     mastery_items = compute_knowledge_mastery(nodes, evidence)
@@ -1094,6 +1147,7 @@ def growth_status(
     ).scalar_one_or_none()
     current_goal = (
         {
+            "id": latest_goal.id,
             "version": latest_goal.version,
             "target_points": latest_goal.target_points,
             "max_points": latest_goal.max_points,
@@ -1103,12 +1157,22 @@ def growth_status(
         else None
     )
 
+    facts, opportunities = school_facts(db, student, subject, {n["code"]: n["name"] for n in nodes})
+    from .p1_storage_api import list_verified_progress
+    comparisons = list_verified_progress(db, student, subject)
     return GrowthStatusOut(
         subject=subject,
+        school_exams=facts,
+        opportunities=opportunities,
+        progress_records=comparisons,
+        evidence_gaps=(["不足以判断：尚无已确认的本学科校考成绩"] if not any(f["confirmed_by_user"] for f in facts) else [])
+            + (["不足以判断：尚无已审核知识点"] if not nodes else [])
+            + (["不足以判断：尚无具备完整可比性依据的后续校考"] if not comparisons else []),
         model_version=MODEL_VERSION,
         release_version=release_version,
         planning_threshold=growth["planning_threshold"],
-        summary_counts=growth["summary_counts"],
+        knowledge_status=("mapping_pending" if not nodes else "available" if any(item["sample_size"] > 0 for item in mastery_items) else "no_evidence"),
+        summary_counts=growth["summary_counts"] if nodes else None,
         strengths=growth["strengths"],
         weaknesses=growth["weaknesses"],
         developing=growth["developing"],

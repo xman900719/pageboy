@@ -5,21 +5,29 @@ import path from 'node:path'
 import os from 'node:os'
 import { buildChecklist, plans, writeChecklist } from './owner-checklist.mjs'
 
-const plan = plans[0]
-function fixture(t) {
+const plan = plans.find(p => p.file === 'cases/school-exam.spec.ts')
+const p1Plan = plans.find(p => p.file === 'cases/p1-growth.spec.ts')
+function fixture(t, selectedPlan = plan) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pageboy-checklist-unit-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const meta = { source_git_sha: 'a'.repeat(40), device: 'ipad', environment: 'test', args: ['--ipad', '--headed'] }
+  const isP1 = selectedPlan.file === 'cases/p1-growth.spec.ts'
+  const meta = {
+    source_git_sha: 'a'.repeat(40), device: 'ipad', environment: 'test',
+    mode: 'candidate-snapshot', source_snapshot_sha256: 'b'.repeat(64),
+    args: isP1
+      ? ['--candidate-snapshot', '--ipad', '--headed', 'cases/p1-growth.spec.ts']
+      : ['--candidate-snapshot', '--ipad', '--headed'],
+  }
   const exit = { exit_code: 0, signal: null }
-  const names = [...plan.steps.map(s => s[1]), 'trace']
+  const names = [...selectedPlan.steps.map(s => s[1]), 'trace']
   const attachments = names.map(name => {
     const file = path.join(root, name)
     fs.writeFileSync(file, 'synthetic evidence')
     return { name, path: file }
   })
-  const result = { status: 'passed', steps: plan.steps.map(s => ({ title: s[0] })), attachments }
+  const result = { status: 'passed', steps: selectedPlan.steps.map(s => ({ title: s[0] })), attachments }
   const report = { config: { metadata: { ...meta } }, errors: [],
-    suites: [{ specs: [{ title: plan.title, tests: [{ results: [result] }] }] }] }
+    suites: [{ specs: [{ title: selectedPlan.title, tests: [{ results: [result] }] }] }] }
   return { root, meta, exit, result, report }
 }
 function states(f) {
@@ -95,4 +103,45 @@ test('actual V4 shape: timedOut step halts, later steps block, failure screensho
   assert.equal(checklist.owner_confirmed, false)
   f.report.errors.push({ message: 'unrelated infrastructure failure' })
   assert.deepEqual(states(f), ['blocked', 'blocked', 'blocked', 'blocked', 'blocked', 'review'])
+})
+
+test('P1 case is registered and complete step evidence never signs Owner approval', t => {
+  assert.ok(p1Plan, 'P1 acceptance case must be registered')
+  assert.equal(p1Plan.steps.length, 6)
+  const f = fixture(t, p1Plan)
+  const checklist = buildChecklist(f.root, f.meta, f.exit, f.report)
+  assert.deepEqual(
+    checklist.items.map(i => i.suggested),
+    ['pass', 'pass', 'pass', 'pass', 'pass', 'pass', 'review'],
+  )
+  assert.equal(checklist.items[0].screenshot, 'p1-growth-open')
+  assert.equal(checklist.items[5].screenshot, 'p1-personal-annotation-restored')
+  assert.equal(checklist.owner_confirmed, false)
+})
+
+test('P1 missing screenshot requires Owner review and cannot be auto-approved', t => {
+  assert.ok(p1Plan, 'P1 acceptance case must be registered')
+  const f = fixture(t, p1Plan)
+  fs.unlinkSync(path.join(f.root, 'p1-nine-lower-not-published'))
+  const checklist = buildChecklist(f.root, f.meta, f.exit, f.report)
+  assert.deepEqual(
+    checklist.items.map(i => i.suggested),
+    ['pass', 'pass', 'pass', 'pass', 'review', 'pass', 'review'],
+  )
+  assert.equal(checklist.owner_confirmed, false)
+})
+
+test('P1 failed step halts subsequent steps and keeps Owner unconfirmed', t => {
+  assert.ok(p1Plan, 'P1 acceptance case must be registered')
+  const f = fixture(t, p1Plan)
+  f.result.status = 'failed'
+  f.exit.exit_code = 1
+  f.result.steps = f.result.steps.slice(0, 4)
+  f.result.steps[3].error = { message: 'assertion failed' }
+  const checklist = buildChecklist(f.root, f.meta, f.exit, f.report)
+  assert.deepEqual(
+    checklist.items.map(i => i.suggested),
+    ['pass', 'pass', 'pass', 'halt', 'blocked', 'blocked', 'review'],
+  )
+  assert.equal(checklist.owner_confirmed, false)
 })

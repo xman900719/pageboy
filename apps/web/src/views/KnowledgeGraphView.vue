@@ -21,6 +21,7 @@ import type { NoticeTone } from '../components/Notice.vue'
 const props = defineProps<{
   client: ApiClient
   subject: Subject
+  focusKnowledgeCode?: string | null
   notify: (text: string, tone?: NoticeTone) => void
 }>()
 
@@ -87,7 +88,9 @@ async function loadGraph() {
     if (viewMode.value === 'expedition' && !curCfg.expedition_enabled) {
       viewMode.value = 'graph'
     }
-    if (data.nodes.length > 0 && !data.nodes.some(n => n.code === selectedCode.value)) {
+    if (props.focusKnowledgeCode && data.nodes.some(n => n.code === props.focusKnowledgeCode)) {
+      selectedCode.value = props.focusKnowledgeCode
+    } else if (data.nodes.length > 0 && !data.nodes.some(n => n.code === selectedCode.value)) {
       const firstWeak = data.nodes.find(n => n.is_leaf && n.mastery_status === 'weak')
       const firstLeaf = data.nodes.find(n => n.is_leaf)
       selectedCode.value = (firstWeak ?? firstLeaf ?? data.nodes[0]).code
