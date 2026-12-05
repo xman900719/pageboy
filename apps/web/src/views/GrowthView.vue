@@ -242,6 +242,7 @@ watch(
         </button>
       </form>
 
+      <button v-if="subject === 'math' || subject === 'ethics'" type="button" class="primary small" @click="emit('navigate', 'practice', {subject, goalId: growth?.current_goal?.id, specialty: subject === 'math' ? 'math_function' : 'ethics_open_book'})">{{ subject === 'math' ? '函数综合专项训练' : '道法九上开卷训练' }}</button>
       <ValidationPanel v-if="validation" :validation="validation" />
     </section>
     <section class="card" aria-label="优先赢分机会">
@@ -257,6 +258,7 @@ watch(
         <button type="button" class="ghost small" :disabled="!op.practice_knowledge_code" @click="navigate('knowledge', op)">对应知识点</button>
         <p v-if="!op.practice_knowledge_code">待考点关联审核，暂不能定位正式知识点或直接练习。</p>
         <button type="button" class="primary small" :disabled="!op.practice_knowledge_code" @click="navigate('practice', op)">专项练习</button>
+        <button v-if="subject === 'math'" type="button" class="ghost small" @click="emit('navigate', 'practice', {subject, goalId: growth?.current_goal?.id, itemId: op.records[0]?.item_id, sourceItemIds: op.records.map(row => row.item_id), specialty: 'math_function'})">从原校考问题进入函数纠错</button>
       </article>
     </section>
     <section class="card" aria-label="真实进步战绩">

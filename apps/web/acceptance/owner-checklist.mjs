@@ -38,6 +38,25 @@ export const plans = [{
   manual: [
     '页面布局、文字可读性及触控可用性（Owner 现场确认；iPad 模拟不等于真实 iPad 硬件验收）',
   ],
+}, {
+  file: 'cases/p2-special-training.spec.ts',
+  title: 'P2 数学三阶段与道法四环节持续训练（虚构测试数据，真实 API 隔离临时库）',
+  steps: [
+    ['01 准备隔离虚构题源并从 P1 目标进入专项', 'p2-entry'],
+    ['02 完成纠错与同类变式并核对持久关联', 'p2-stages'],
+    ['03 开始未曝光保留题检验并核验答案隔离', 'p2-answer-guard'],
+    ['04 保存草稿、暂停及刷新后主动恢复计时', 'p2-restored'],
+    ['05 手动封卷冻结草稿并拒绝迟到覆盖', 'p2-sealed'],
+    ['06 逐采分点自检并核对真实校考未被改写', 'p2-self-check'],
+    ['07 道法四环节保存恢复且个人标注不覆盖索引', 'p2-ethics-restored'],
+    ['08 检查专项页面无障碍及横竖屏布局', 'p2-layout'],
+  ],
+  manual: [
+    '核对真实函数题内容、图表、答案及项目训练 Rubric；虚构自动化数据不替代真实内容验收',
+    '核对真实九上教材章节及双页码、四环节答题体验；知识点映射待审核提示应清楚',
+    '核对累计有效作答 30 分钟、断网恢复及计时截止冻结；脚本不替代现场操作',
+    '核对页面文字、触控与可读性；WebKit iPad 仿真不等同原生 iPadOS 实测',
+  ],
 }]
 
 const options = {
@@ -162,7 +181,13 @@ export function writeChecklist(root, meta, exit) {
   for (const item of checklist.items) {
     lines.push('## ' + item.title, '', item.reason,
       '截图：' + link(item.screenshot, '查看截图') + '；轨迹：' + link(item.trace, '下载轨迹'), '')
-    for (const [key, label] of Object.entries(options)) {
+    const p2 = meta.args.includes('cases/p2-special-training.spec.ts')
+    if (p2) {
+      lines.push('自动化建议：' + options[item.suggested] + '；以下仅由 Owner 逐项选择。', '')
+      for (const label of ['通过', '不通过', '暂时中断，先修Bug', '前置阻塞，未启动']) {
+        lines.push('- [ ] ' + label)
+      }
+    } else for (const [key, label] of Object.entries(options)) {
       lines.push('- [' + (item.suggested === key ? 'x' : ' ') + '] ' + label)
     }
     lines.push('- [ ] Owner 已复核本项', '')

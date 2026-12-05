@@ -76,3 +76,7 @@ ST-001 → ST-002、ST-003 → ST-004 → ST-005 → ST-006、ST-007、ST-008；
 ## PLAN-P1 五科学习与成长决策中心
 
 Owner 本轮授权 P1 修复、验收、PR/CI/合并及本地同步；原16项已获本会话Owner确认，独立代码审查已完成，本地工程、真实PostgreSQL及完整双引擎验收已通过。Git交付及最终关闭记录见 PR #57 和审核包。具体边界及证据索引见 [P1 交付记录](docs/quality/plan-p1-learning-growth.md)，[Owner 人工核验](docs/quality/checklists/plan-p1-learning-growth.md) 已由Owner本轮逐项确认。下一项为 `PLAN-P2-OWNER-DECISION`（仅供后续决策，尚未授权实施），不自动进入 P2/P3。
+
+## PLAN-P2 专项训练（2026-12-05）
+
+Owner 已于 2026-12-04 授权本地实施数学函数综合题三阶段训练和道法九上四环节样板，并于 2026-12-05 确认人工测试全项通过；本地工程（`make verify` 523 passed / 31 skipped）、隔离真实 PostgreSQL（31 项全绿、迁移 `0025`）、Playwright 双引擎及冻结快照仿人工验收均已通过。具体边界及证据索引见 [P2 专项训练](docs/quality/plan-p2-special-training.md)。下一项为 `PLAN-P3-OWNER-DECISION`（尚未授权实施），不自动进入 P3 或生产部署。

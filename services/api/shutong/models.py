@@ -59,6 +59,10 @@ class QuestionVersion(Base):
     # 引用合法性由全部三个创建路径的应用层校验保证（存在/同源/owner → 422 MEDIA_ATTACHMENT_INVALID）。
     media_attachment_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
+    # P2 专项内容与审核历史仅随题目版本保存；普通题库门禁不变。
+    p2_content: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    p2_reviews: Mapped[list | None] = mapped_column(JSON, nullable=True)
+
 class Exposure(Base):
     __tablename__ = "exposures"
     __table_args__ = (Index("uq_exposure_first_unseen", "learner_id", "question_id", unique=True, sqlite_where=text("is_unseen_at_exposure"), postgresql_where=text("is_unseen_at_exposure")),)
@@ -97,6 +101,9 @@ class SelfAssessment(Base):
     max_points: Mapped[float] = mapped_column(Float)
     scoring_origin: Mapped[str] = mapped_column(String(32), default="self_assessment")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    p2_step_scores: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    p2_rubric_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 class SchoolExam(Base):
     __tablename__ = "school_exams"
@@ -407,6 +414,12 @@ class PracticeSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    p2_specialty: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    p2_stage: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    p2_predecessor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    p2_state: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    p2_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
 
 class PracticeSessionItem(Base):
     """练习回合内的题目槽位与入选依据。"""
@@ -420,6 +433,9 @@ class PracticeSessionItem(Base):
     exposure_id: Mapped[str | None] = mapped_column(ForeignKey("exposures.id"), nullable=True)
     target_knowledge_codes: Mapped[list] = mapped_column(JSON, default=list)
     selection_reason: Mapped[str] = mapped_column(String(200))
+
+    p2_budget_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    p2_draft: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class AiTutorSession(Base):

@@ -144,9 +144,14 @@ class SourceReviewRecordOut(BaseModel):
     reviewed_by: str
     created_at: datetime
 
+class SourceLedgerOut(SourceIn):
+    """Read-only source ledger also displays P2 ethics; generic creation stays four-subject."""
+    subject: SchoolExamSubject
+
+
 class SourceDetailOut(BaseModel):
     id: str
-    source: SourceIn
+    source: SourceLedgerOut
     reviews: list[SourceReviewRecordOut]
     attachments: list[AttachmentOut]
 

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import ai_tutor
 from . import models as m
+from . import p2_training as p2
 from .p1_growth import school_facts, item_matches_subject
 from . import private_files as files
 from .auth import require_admin, require_student
@@ -582,7 +583,10 @@ def create_practice_session(
     )
 
     candidates = []
+    p2_excluded = set(db.scalars(p2.special_question_ids(db)))
     for v in versions:
+        if v.question_id in p2_excluded:
+            continue
         cand_codes, _ = _resolve_question_knowledge(payload.subject, v.knowledge_ids, name_map)
         candidates.append(
             {
@@ -648,6 +652,9 @@ def get_practice_session(
     session_obj = db.get(m.PracticeSession, session_id)
     if session_obj is None or session_obj.learner_id != student:
         raise HTTPException(status_code=404, detail="practice session not found")
+    if session_obj.p2_specialty is not None:
+        raise HTTPException(409, detail='P2_USE_SPECIAL_SESSION_ENDPOINT')
+
     nodes, _ = _load_effective_knowledge_nodes(db, session_obj.subject)
     name_map = {n["code"]: n["name"] for n in nodes}
     return _build_session_state(db, student, session_obj, name_map)
@@ -663,6 +670,9 @@ def next_session_item(
     session_obj = db.get(m.PracticeSession, session_id)
     if session_obj is None or session_obj.learner_id != student:
         raise HTTPException(status_code=404, detail="practice session not found")
+    if session_obj.p2_specialty is not None:
+        raise HTTPException(409, detail='P2_USE_SPECIAL_SESSION_ENDPOINT')
+
     nodes, _ = _load_effective_knowledge_nodes(db, session_obj.subject)
     name_map = {n["code"]: n["name"] for n in nodes}
     return _advance_session_to_next(db, student, session_obj, name_map)
@@ -678,6 +688,9 @@ def complete_practice_session(
     session_obj = db.get(m.PracticeSession, session_id)
     if session_obj is None or session_obj.learner_id != student:
         raise HTTPException(status_code=404, detail="practice session not found")
+
+    if session_obj.p2_specialty is not None:
+        raise HTTPException(409, detail='P2_USE_SPECIAL_SESSION_ENDPOINT')
 
     if session_obj.status != "completed":
         session_obj.status = "completed"
@@ -803,6 +816,8 @@ def list_wrong_attempts(
 
     out: list[HistoricalWrongQuestionSummaryOut] = []
     for att, v in rows:
+        if p2.answer_blocked(db, student, v.question_id):
+            continue
         codes, titles = _resolve_question_knowledge(subject, v.knowledge_ids, name_map)
         out.append(
             HistoricalWrongQuestionSummaryOut(
@@ -929,6 +944,7 @@ def _load_attempt_context(
     q = db.get(m.Question, v.question_id) if v is not None else None
     if v is None or q is None:
         raise HTTPException(status_code=404, detail="question version not found")
+    p2.require_answer_access(db, student, v)
     nodes, _ = _load_effective_knowledge_nodes(db, q.subject)
     name_map = {n["code"]: n["name"] for n in nodes}
     _codes, titles = _resolve_question_knowledge(q.subject, v.knowledge_ids, name_map)

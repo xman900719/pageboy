@@ -1,5 +1,25 @@
 components:
   schemas:
+    ActionInput:
+      additionalProperties: false
+      properties:
+        action:
+          enum:
+          - resume
+          - renew
+          - pause
+          - seal
+          title: Action
+          type: string
+        expected_revision:
+          minimum: 0.0
+          title: Expected Revision
+          type: integer
+      required:
+      - action
+      - expected_revision
+      title: ActionInput
+      type: object
     AdminErrorDiagnosisOut:
       description: 管理端 AI 错因深度分析与三套可选解决方法。
       properties:
@@ -510,6 +530,28 @@ components:
       - review_opinion
       title: BatchNodeReviewItem
       type: object
+    CheckInput:
+      additionalProperties: false
+      properties:
+        item_id:
+          title: Item Id
+          type: string
+        rubric_hash:
+          title: Rubric Hash
+          type: string
+        scores:
+          additionalProperties:
+            anyOf:
+            - type: number
+            - type: string
+          title: Scores
+          type: object
+      required:
+      - item_id
+      - scores
+      - rubric_hash
+      title: CheckInput
+      type: object
     ComparisonIn:
       additionalProperties: false
       properties:
@@ -634,6 +676,36 @@ components:
       - insufficient_count
       - untested_count
       title: DomainRadarItemOut
+      type: object
+    DraftInput:
+      additionalProperties: false
+      properties:
+        answer:
+          maxLength: 50000
+          title: Answer
+          type: string
+        error_reason:
+          default: ''
+          maxLength: 10000
+          title: Error Reason
+          type: string
+        ethics_steps:
+          additionalProperties:
+            type: string
+          title: Ethics Steps
+          type: object
+        expected_revision:
+          minimum: 0.0
+          title: Expected Revision
+          type: integer
+        item_id:
+          title: Item Id
+          type: string
+      required:
+      - item_id
+      - answer
+      - expected_revision
+      title: DraftInput
       type: object
     DraftKnowledgeCandidate:
       description: 系统或视觉模型给出的候选知识点及简述理由，供家长核对选择。
@@ -1751,6 +1823,49 @@ components:
       - max_points
       title: QuestionIn
       type: object
+    QuestionInput:
+      additionalProperties: false
+      properties:
+        attachment_confirmation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Attachment Confirmation
+        attachment_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Attachment Id
+        content:
+          additionalProperties: true
+          title: Content
+          type: object
+        max_points:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            type: number
+          - type: string
+          title: Max Points
+        reference_answer:
+          minLength: 1
+          title: Reference Answer
+          type: string
+        source_document_id:
+          title: Source Document Id
+          type: string
+        stem:
+          minLength: 1
+          title: Stem
+          type: string
+      required:
+      - source_document_id
+      - stem
+      - reference_answer
+      - max_points
+      - content
+      title: QuestionInput
+      type: object
     QuestionRevisionOut:
       properties:
         id:
@@ -1847,6 +1962,56 @@ components:
       - group_context
       - media_attachment_id
       title: QuestionVersionOut
+      type: object
+    ReviewInput:
+      additionalProperties: false
+      properties:
+        conclusion:
+          enum:
+          - approved
+          - rejected
+          title: Conclusion
+          type: string
+        derivation:
+          minLength: 1
+          title: Derivation
+          type: string
+        issues:
+          items:
+            type: string
+          title: Issues
+          type: array
+        method:
+          enum:
+          - ai
+          - human
+          title: Method
+          type: string
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        resolution:
+          minLength: 1
+          title: Resolution
+          type: string
+        reviewer:
+          minLength: 1
+          title: Reviewer
+          type: string
+        scoring_basis:
+          minLength: 1
+          title: Scoring Basis
+          type: string
+      required:
+      - method
+      - reviewer
+      - conclusion
+      - resolution
+      - derivation
+      - scoring_basis
+      title: ReviewInput
       type: object
     RunIn:
       properties:
@@ -3138,6 +3303,49 @@ components:
       - self_earned_points
       title: SelfAssessmentIn
       type: object
+    SessionInput:
+      additionalProperties: false
+      properties:
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
+        predecessor_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Predecessor Id
+        question_version_ids:
+          items:
+            type: string
+          maxItems: 18
+          title: Question Version Ids
+          type: array
+        source_item_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Item Id
+        specialty:
+          enum:
+          - math_function
+          - ethics_open_book
+          title: Specialty
+          type: string
+        stage:
+          enum:
+          - correction
+          - variation
+          - timed
+          - open_book
+          title: Stage
+          type: string
+      required:
+      - specialty
+      - stage
+      title: SessionInput
+      type: object
     SourceDetailOut:
       properties:
         attachments:
@@ -3154,7 +3362,7 @@ components:
           title: Reviews
           type: array
         source:
-          $ref: '#/components/schemas/SourceIn'
+          $ref: '#/components/schemas/SourceLedgerOut'
       required:
       - id
       - source
@@ -3229,6 +3437,111 @@ components:
       - subject
       title: SourceIn
       type: object
+    SourceInput:
+      additionalProperties: false
+      properties:
+        rights_status:
+          default: unknown
+          enum:
+          - unknown
+          - personal_use_reviewed
+          - licensed
+          title: Rights Status
+          type: string
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        subject:
+          enum:
+          - math
+          - ethics
+          title: Subject
+          type: string
+        title:
+          minLength: 1
+          title: Title
+          type: string
+        verified:
+          default: false
+          title: Verified
+          type: boolean
+      required:
+      - title
+      - subject
+      title: SourceInput
+      type: object
+    SourceLedgerOut:
+      description: Read-only source ledger also displays P2 ethics; generic creation
+        stays four-subject.
+      properties:
+        exam_year:
+          anyOf:
+          - maximum: 2100.0
+            minimum: 1990.0
+            type: integer
+          - type: 'null'
+          title: Exam Year
+        paper_key:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Paper Key
+        rights_status:
+          default: unknown
+          enum:
+          - unknown
+          - personal_use_reviewed
+          - licensed
+          title: Rights Status
+          type: string
+        sha256:
+          anyOf:
+          - pattern: ^[0-9a-f]{64}$
+            type: string
+          - type: 'null'
+          title: Sha256
+        source_class:
+          default: unclassified
+          enum:
+          - official_exam
+          - aux_book
+          - adapted
+          - school
+          - ai
+          - unclassified
+          title: Source Class
+          type: string
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        subject:
+          enum:
+          - math
+          - chinese
+          - english
+          - physics
+          - ethics
+          title: Subject
+          type: string
+        title:
+          maxLength: 256
+          minLength: 1
+          title: Title
+          type: string
+        verified:
+          default: false
+          title: Verified
+          type: boolean
+      required:
+      - title
+      - subject
+      title: SourceLedgerOut
+      type: object
     SourceReviewIn:
       properties:
         acquired_at:
@@ -3280,6 +3593,61 @@ components:
       - applicability_note
       - reviewed_by_human
       title: SourceReviewIn
+      type: object
+    SourceReviewInput:
+      additionalProperties: false
+      properties:
+        applicability_note:
+          minLength: 1
+          title: Applicability Note
+          type: string
+        applicable:
+          title: Applicable
+          type: boolean
+        method:
+          enum:
+          - ai
+          - human
+          title: Method
+          type: string
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        reviewer:
+          minLength: 1
+          title: Reviewer
+          type: string
+        rights_basis:
+          minLength: 1
+          title: Rights Basis
+          type: string
+        rights_status:
+          enum:
+          - unknown
+          - personal_use_reviewed
+          - licensed
+          title: Rights Status
+          type: string
+        sha256:
+          pattern: ^[0-9a-f]{64}$
+          title: Sha256
+          type: string
+        source_url:
+          minLength: 1
+          title: Source Url
+          type: string
+      required:
+      - method
+      - reviewer
+      - source_url
+      - rights_status
+      - rights_basis
+      - applicability_note
+      - applicable
+      - sha256
+      title: SourceReviewInput
       type: object
     SourceReviewMetadataOut:
       description: 读取侧元数据：来源地址允许 local:// 等非 http(s) 方案（本地语料种子），写入侧仍由 SourceReviewIn
@@ -4652,6 +5020,224 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Publish Taxonomy Release
+  /api/admin/p2/questions:
+    post:
+      operationId: create_question_api_admin_p2_questions_post
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Question
+      tags:
+      - P2 special training
+  /api/admin/p2/questions/{version_id}/content:
+    post:
+      operationId: set_content_api_admin_p2_questions__version_id__content_post
+      parameters:
+      - in: path
+        name: version_id
+        required: true
+        schema:
+          title: Version Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              title: Payload
+              type: object
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Set Content
+      tags:
+      - P2 special training
+  /api/admin/p2/questions/{version_id}/publish:
+    post:
+      operationId: publish_api_admin_p2_questions__version_id__publish_post
+      parameters:
+      - in: path
+        name: version_id
+        required: true
+        schema:
+          title: Version Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Publish
+      tags:
+      - P2 special training
+  /api/admin/p2/questions/{version_id}/review:
+    post:
+      operationId: review_api_admin_p2_questions__version_id__review_post
+      parameters:
+      - in: path
+        name: version_id
+        required: true
+        schema:
+          title: Version Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Review
+      tags:
+      - P2 special training
+  /api/admin/p2/questions/{version_id}/source-review:
+    post:
+      operationId: review_source_api_admin_p2_questions__version_id__source_review_post
+      parameters:
+      - in: path
+        name: version_id
+        required: true
+        schema:
+          title: Version Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceReviewInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Review Source
+      tags:
+      - P2 special training
+  /api/admin/p2/sources:
+    post:
+      operationId: create_source_api_admin_p2_sources_post
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Source
+      tags:
+      - P2 special training
   /api/admin/questions:
     post:
       operationId: add_question_api_admin_questions_post
@@ -5876,6 +6462,259 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Next Item
+  /api/practice/p2/pool:
+    get:
+      operationId: pool_api_practice_p2_pool_get
+      parameters:
+      - in: query
+        name: specialty
+        required: true
+        schema:
+          enum:
+          - math_function
+          - ethics_open_book
+          title: Specialty
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Pool
+      tags:
+      - P2 special training
+  /api/practice/p2/sessions:
+    get:
+      operationId: list_sessions_api_practice_p2_sessions_get
+      parameters:
+      - in: query
+        name: subject
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subject
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Sessions
+      tags:
+      - P2 special training
+    post:
+      operationId: create_session_api_practice_p2_sessions_post
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Session
+      tags:
+      - P2 special training
+  /api/practice/p2/sessions/{session_id}:
+    get:
+      operationId: get_session_api_practice_p2_sessions__session_id__get
+      parameters:
+      - in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Session
+      tags:
+      - P2 special training
+  /api/practice/p2/sessions/{session_id}/action:
+    post:
+      operationId: action_api_practice_p2_sessions__session_id__action_post
+      parameters:
+      - in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Action
+      tags:
+      - P2 special training
+  /api/practice/p2/sessions/{session_id}/draft:
+    post:
+      operationId: save_draft_api_practice_p2_sessions__session_id__draft_post
+      parameters:
+      - in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftInput'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Save Draft
+      tags:
+      - P2 special training
+  /api/practice/p2/sessions/{session_id}/self-check:
+    post:
+      operationId: self_check_api_practice_p2_sessions__session_id__self_check_post
+      parameters:
+      - in: path
+        name: session_id
+        required: true
+        schema:
+          title: Session Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInput'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Self Check
+      tags:
+      - P2 special training
   /api/practice/resume:
     get:
       description: '恢复本科目最近一个未作答的**诊断**曝光（iPad 刷新/重开/切后台后会话可续，未见题不空烧）。

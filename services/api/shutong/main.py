@@ -19,6 +19,8 @@ from .ingestion import router as ingestion_router, require_import_integrity
 from .fourcorpus import router as corpus_router
 from .learning_api import router as learning_router, get_evidence, _load_effective_knowledge_nodes, _get_mapped_evidence, serialize_school_coach_session
 from .p1_growth import subject_score
+from . import p2_training as p2
+from .p2_api import router as p2_router
 from .p1_storage_api import router as p1_storage_router
 from .research import official_reject_reason
 from .database import get_db
@@ -39,6 +41,7 @@ app.include_router(ingestion_router)
 app.include_router(corpus_router)
 app.include_router(learning_router)
 app.include_router(p1_storage_router)
+app.include_router(p2_router)
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if x.strip()], allow_credentials=False, allow_methods=["GET","POST"], allow_headers=["Authorization", "Content-Type"])
 
 @app.get("/health/live")
@@ -128,6 +131,8 @@ def review_question(version_id: str, owner: str = Depends(require_owner), db: Se
     v = db.get(m.QuestionVersion, version_id)
     if v is None:
         raise HTTPException(404, detail="version not found")
+    if v.p2_content is not None:
+        raise HTTPException(409, detail='P2_USE_SPECIAL_REVIEW_AND_PUBLICATION')
     if v.status != "draft":
         raise HTTPException(409, detail="only draft versions can be reviewed")
     v.reviewed_by_human = True; v.status = "reviewed"
@@ -139,6 +144,8 @@ def publish_question(version_id: str, owner: str = Depends(require_owner), db: S
     v = db.get(m.QuestionVersion, version_id)
     if v is None:
         raise HTTPException(404, detail="version not found")
+    if v.p2_content is not None:
+        raise HTTPException(409, detail='P2_USE_SPECIAL_REVIEW_AND_PUBLICATION')
     src = db.get(m.SourceDocument, db.get(m.Question, v.question_id).source_document_id)
     if v.status != "reviewed" or not v.reviewed_by_human or src is None or not src.verified or src.rights_status not in {"licensed", "personal_use_reviewed"}:
         raise HTTPException(409, detail="QUESTION_NOT_APPROVED_FOR_PRIVATE_PUBLICATION")
@@ -161,7 +168,8 @@ def next_item(subject: Subject, purpose: str = Query(default="training", pattern
     # 按逻辑题选择最新已发布版，较新的草稿不替代当前发布版。
     latest = select(m.QuestionVersion.question_id, func.max(m.QuestionVersion.version).label("version")).where(m.QuestionVersion.status == "published").group_by(m.QuestionVersion.question_id).subquery()
     versions = db.execute(select(m.QuestionVersion).join(m.Question).join(latest, (m.QuestionVersion.question_id == latest.c.question_id) & (m.QuestionVersion.version == latest.c.version)).where(m.Question.subject == subject, m.QuestionVersion.status == "published").order_by(m.QuestionVersion.created_at, m.QuestionVersion.id)).scalars().all()
-    candidates = list(versions)
+    excluded = set(db.scalars(p2.special_question_ids(db)))
+    candidates = [v for v in versions if v.question_id not in excluded]
     # 曝光计数按逻辑题批量聚合。此查询必须渲染出字面 token `GROUP BY exposures.question_id`——
     # test_practice_concurrency.py 的 is_exposure_read 钩子按它匹配以制造受控竞争窗，勿改写查询形状。
     counts = dict(db.execute(select(m.Exposure.question_id, func.count()).where(m.Exposure.learner_id == owner).group_by(m.Exposure.question_id)).all())
@@ -206,6 +214,8 @@ def submit_attempt(payload: AttemptIn, student: str = Depends(require_student), 
     if exp is None or exp.learner_id != owner:
         raise HTTPException(404, detail="exposure not found")
     v = db.get(m.QuestionVersion, exp.question_version_id)
+    if p2.session_for_exposure(db, exp.id) is not None:
+        raise HTTPException(403, detail='P2_USE_SAVED_DRAFT_AND_SEAL')
     # 客观判分：single_choice 精确比对；short_answer 归一化比对；subjective 不判分，自评走独立来源记录。
     if v.kind == "single_choice":
         earned = v.max_points if payload.answer.strip() == v.correct_answer.strip() else 0.0
@@ -243,6 +253,7 @@ def attempt_reference(attempt_id: str, student: str = Depends(require_student), 
     if attempt is None or attempt.learner_id != owner:
         raise HTTPException(404, detail="attempt not found")
     version = db.get(m.QuestionVersion, attempt.question_version_id)
+    p2.require_answer_access(db, owner, version)
     if version.kind != "subjective":
         raise HTTPException(409, detail="REFERENCE_NOT_APPLICABLE")
     return {"reference_answer": version.correct_answer, "max_points": version.max_points}
@@ -255,8 +266,11 @@ def record_self_assessment(attempt_id: str, payload: SelfAssessmentIn, student: 
     if attempt is None or attempt.learner_id != owner:
         raise HTTPException(404, detail="attempt not found")
     version = db.get(m.QuestionVersion, attempt.question_version_id)
+    p2.require_answer_access(db, owner, version)
     if version.kind != "subjective":
         raise HTTPException(409, detail="SELF_ASSESSMENT_NOT_APPLICABLE")
+    if p2.session_for_exposure(db, attempt.exposure_id) is not None:
+        raise HTTPException(403, detail='P2_STEP_SELF_CHECK_REQUIRED')
     if payload.self_earned_points > attempt.max_points:
         raise HTTPException(422, detail="self_earned_points exceeds max_points")
     if db.scalar(select(m.SelfAssessment).where(m.SelfAssessment.attempt_id == attempt.id)) is not None:
