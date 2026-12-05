@@ -1437,7 +1437,14 @@ export interface Client {
   adminPublishRelease(release: { subject: Subject; release_version: string; published_by: string; summary?: string }): Promise<unknown>
   adminKnowledgeReleases(subject?: Subject): Promise<TaxonomyRelease[]>
   /* 智能练习会话、AI 错题引导、成长状态与知识图谱。 */
-  createPracticeSession(input: { subject: Subject; targetCount?: number; purpose?: Purpose; focusKnowledgeCode?: string | null; goalId?: string | null; sourceItemIds?: string[] }): Promise<PracticeSession>
+  p2Pool(specialty: P2Specialty): Promise<P2PoolItem[]>
+  p2Sessions(subject: 'math' | 'ethics'): Promise<P2Session[]>
+  p2Session(id: string): Promise<P2Session>
+  p2Create(input: P2CreateInput): Promise<P2Session>
+  p2Action(id: string, action: 'resume' | 'renew' | 'pause' | 'seal', revision: number): Promise<P2Session>
+  p2Draft(id: string, input: P2DraftInput): Promise<P2Session>
+  p2SelfCheck(id: string, input: {item_id: string; scores: Record<string, string>; rubric_hash: string}): Promise<P2Session>
+  createPracticeSession(input: { subject: Subject; targetCount?: number; purpose?: Purpose; focusKnowledgeCode?: string | null; goalId?: string | null; sourceItemIds?: string[]; specialty?: P2Specialty }): Promise<PracticeSession>
   getPracticeSession(sessionId: string): Promise<PracticeSession>
   nextPracticeSessionItem(sessionId: string): Promise<PracticeSession>
   completePracticeSession(sessionId: string): Promise<PracticeSessionComplete>
@@ -1956,6 +1963,13 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
     adminPublishRelease: release => call<unknown>('/api/admin/knowledge/releases', 'POST', release),
     adminKnowledgeReleases: (subject = 'math') =>
       call<TaxonomyRelease[]>(`/api/admin/knowledge/releases?subject=${encodeURIComponent(subject)}`),
+    p2Pool: specialty => call<P2PoolItem[]>(`/api/practice/p2/pool?specialty=${specialty}`),
+    p2Sessions: subject => call<P2Session[]>(`/api/practice/p2/sessions?subject=${subject}`),
+    p2Session: id => call<P2Session>(`/api/practice/p2/sessions/${encodeURIComponent(id)}`),
+    p2Create: input => call<P2Session>('/api/practice/p2/sessions', 'POST', input),
+    p2Action: (id, action, revision) => call<P2Session>(`/api/practice/p2/sessions/${encodeURIComponent(id)}/action`, 'POST', {action, expected_revision: revision}),
+    p2Draft: (id, input) => call<P2Session>(`/api/practice/p2/sessions/${encodeURIComponent(id)}/draft`, 'POST', input),
+    p2SelfCheck: (id, input) => call<P2Session>(`/api/practice/p2/sessions/${encodeURIComponent(id)}/self-check`, 'POST', input),
     createPracticeSession: ({ subject, targetCount = 5, purpose = 'training', focusKnowledgeCode = null, goalId = null, sourceItemIds = [] }) =>
       call<PracticeSession>('/api/practice/sessions', 'POST', {
         subject,
@@ -2011,6 +2025,29 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
 export type ApiClient = ReturnType<typeof createClient>
 
 const API_CODE_TEXT: Record<string, string> = {
+  P2_STALE_REVISION: '会话已被另一页面更新，请重新读取进度。',
+  P2_CONCURRENT_WRITE: '另一页面正在保存同一会话，请重新读取进度后继续。',
+  P2_EXPLICIT_RESUME_REQUIRED: '本轮已暂停，请主动继续作答后再保存。',
+  P2_SESSION_SEALED: '本轮已经封卷，不能修改冻结作答。',
+  P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED: '请先选择已确认的数学原校考失分问题。',
+  P2_CONFIRMED_SOURCE_STEM_REQUIRED: '请先在校考管理中确认原题题干，再开始纠错。',
+  P2_PREDECESSOR_REQUIRED: '请先完成并封卷前一阶段训练。',
+  P2_QUESTIONS_REQUIRED: '请选择本阶段题目。',
+  P2_QUESTION_NOT_ELIGIBLE: '所选题目当前不可用于本阶段，请刷新题池。',
+  P2_RESERVED_QUESTION_ALREADY_EXPOSED: '检验保留题已曝光，不能作为未见题使用。',
+  P2_EXPOSURE_CONFLICT: '所选检验题正在被另一会话使用，请重新选择未曝光题。',
+  P2_BUDGET_MUST_TOTAL_1800_SECONDS: '限时检验题目预算必须合计1800秒。',
+  P2_ANSWER_REQUIRED: '请先完成作答并保存。',
+  P2_SOURCE_CORRECTION_REQUIRED: '请填写原校考题修正作答、错误原因及修正说明。',
+  P2_ERROR_REASON_REQUIRED: '请填写错误原因及修正说明。',
+  P2_FOUR_STEPS_REQUIRED: '请完成知识检索、匹配及理由、材料运用、规范答题四个环节。',
+  P2_ANSWERS_LOCKED_UNTIL_SEALED: '本轮尚未封卷，暂不开放参考答案、采分要求和辅导。',
+  P2_ALL_VALID_STEPS_REQUIRED: '请对全部采分点逐项填写自检分数。',
+  P2_STEP_SCORE_OUT_OF_RANGE: '自检分数超出采分点允许范围。',
+  P2_UNANSWERED_MUST_SCORE_ZERO: '未保存有效作答的题目必须记零分。',
+  P2_RUBRIC_VERSION_MISMATCH: '评分依据版本不一致，请重新读取已冻结的会话。',
+  P2_VALID_RUBRIC_REQUIRED: '缺少有效采分依据，暂不能完成自检。',
+
   GOAL_REQUIRED: '需要先设定目标，才能生成学习计划。',
   NO_ELIGIBLE_QUESTION: '暂无可取的题目。',
   SELF_ASSESSMENT_ALREADY_RECORDED: '自评已记录过，不能重复提交。',
@@ -2100,10 +2137,30 @@ export function describeError(error: unknown): string {
 export interface GrowthExam { exam_id: string; title: string; exam_date: string; earned_points: number | null; max_points: number | null; confirmed_by_user: boolean; missing_reason: string | null }
 export interface GrowthOpportunity { practice_knowledge_code?: string | null; knowledge_id: string; knowledge_name: string; exam_count: number; sample_count: number; reason: string; records: { exam_id: string; item_id: string; exam_date: string; earned_points: number; max_points: number; question_label: string }[] }
 export interface GrowthComparison { id: string; previous: {exam_date: string; earned_points: number; max_points: number}; later: {exam_date: string; earned_points: number; max_points: number}; basis: Record<string, {evidence: string; confirmed: boolean}>; change: string }
-export interface LearningContext { subject: LearningSubject; knowledgeCode?: string | null; examId?: string | null; itemId?: string | null; goalId?: string | null; sourceItemIds?: string[] }
+export interface LearningContext { subject: LearningSubject; knowledgeCode?: string | null; examId?: string | null; itemId?: string | null; goalId?: string | null; sourceItemIds?: string[]; specialty?: P2Specialty }
 
 export interface TextbookIndex { books: {id: string; grade: number; volume: string; volume_label: string; title?: string; index_status?: string; review_status?: string; source_completeness?: string; missing_source_parts?: string[]}[]; entries: {id: string; book_id: string; page: number; chapter: string; knowledge_codes: string[]; review_status: string; source?: string; pdf_page?: number; verification?: {owner_manual_acceptance?: string}}[] }
 export interface TextbookAnnotation {updated_at?: string; association_status?: string; chapter?: string; index_entry_id: string; search_terms: string[]; confusion: string; reminder: string}
 
 export interface ComparisonReview { previous_item_id: string; later_item_id: string; basis: Record<string, string>; confirmed_dimensions: Record<string, boolean>; verdict: 'comparable' | 'cannot_compare' | 'evidence_insufficient'; reason: string; previous_review_id?: string }
 export interface ComparisonWorkspace { items: {item_id: string; exam_id: string; exam_title: string; exam_date: string; subject: string; question_label: string; knowledge_code: string; earned_points: number; max_points: number; stem: string | null; scoring_origin: string}[]; records: {id: string; previous_item_id: string; later_item_id: string; basis: Record<string, {evidence: string; confirmed: boolean}>; reason: string; verdict: string; reviewed_by: string; reviewed_at: string; source_valid: boolean; source_snapshot: unknown}[] }
+
+
+export type P2Specialty = 'math_function' | 'ethics_open_book'
+export type P2Stage = 'correction' | 'variation' | 'timed' | 'open_book'
+export interface P2PoolItem {id: string; question_id: string; label: string; budget_seconds: number; pool: 'training' | 'reserved'; index_entry_id?: string | null}
+export interface P2EthicsSteps {retrieval: string; matching: string; application: string; expression: string}
+export interface P2RubricStep {id: string; requirement: string; max_points: string; omission: string; equivalent: string}
+export interface P2SessionItem {
+  id: string; question_version_id: string | null; stem: string; draft: string; budget_seconds: number; attempt_id: string | null;
+  error_reason?: string; ethics_steps?: P2EthicsSteps; reference_answer?: string; rubric?: P2RubricStep[];
+  prompts?: Partial<P2EthicsSteps>; rubric_hash?: string; scores?: Record<string, string> | null; index_entry_id?: string | null;
+}
+export interface P2Result {complete: boolean; earned: string | null; max_points: string | null; passed: boolean | null; message: string; missing_steps: string[]}
+export interface P2Session {
+  id: string; specialty: P2Specialty; stage: P2Stage; status: 'paused' | 'active' | 'sealed'; revision: number;
+  used_ms: number; budget_ms: number | null; lease_until: number | null; goal_id: string | null; source_item_id: string | null;
+  predecessor_id: string | null; source_question?: {exam_title?: string; stem: string | null; student_answer: string | null; question_label: string; earned_points: number; max_points: number} | null; items: P2SessionItem[]; result: P2Result | null;
+}
+export interface P2CreateInput {specialty: P2Specialty; stage: P2Stage; goal_id?: string | null; source_item_id?: string | null; predecessor_id?: string | null; question_version_ids: string[]}
+export interface P2DraftInput {item_id: string; answer: string; expected_revision: number; error_reason?: string; ethics_steps?: P2EthicsSteps}

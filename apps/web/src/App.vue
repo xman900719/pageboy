@@ -9,6 +9,7 @@ import PracticeView from './views/PracticeView.vue'
 import GrowthView from './views/GrowthView.vue'
 import KnowledgeGraphView from './views/KnowledgeGraphView.vue'
 import WrongReviewView from './views/WrongReviewView.vue'
+import SpecialTrainingPanel from './components/SpecialTrainingPanel.vue'
 
 /** 本机记住的学生端令牌（P0-1 双凭据隔离）：仅当用户在令牌门显式勾选「在本机记住令牌」才写入。
  *  与管理端凭据（shutong.admin_token）彻底脱钩，防止凭据交叉复用。默认行为不变：仅页面内存。 */
@@ -197,6 +198,12 @@ function signOut() {
         @clearFocus="focusKnowledgeCode = null"
         @goView="view = $event"
       />
+      <SpecialTrainingPanel
+        v-else-if="view === 'practice' && subject === 'ethics'"
+        :client="client"
+        subject="ethics"
+        :learning-context="learningContext"
+      />
       <GrowthView
         v-else-if="view === 'growth'"
         :client="client"
@@ -223,6 +230,7 @@ function signOut() {
         :notify="notify"
         :learning-context="learningContext"
         @goGrowth="navigateLearning('growth', $event)"
+        @goPractice="navigateLearning('practice', $event)"
         @pendingCount="pendingReflectionCount = $event"
       />
       <section v-else class="card" aria-label="道法学习依据">

@@ -10,12 +10,12 @@ const p1Plan = plans.find(p => p.file === 'cases/p1-growth.spec.ts')
 function fixture(t, selectedPlan = plan) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pageboy-checklist-unit-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const isP1 = selectedPlan.file === 'cases/p1-growth.spec.ts'
+  const explicitlySelected = selectedPlan.file !== 'cases/school-exam.spec.ts'
   const meta = {
     source_git_sha: 'a'.repeat(40), device: 'ipad', environment: 'test',
     mode: 'candidate-snapshot', source_snapshot_sha256: 'b'.repeat(64),
-    args: isP1
-      ? ['--candidate-snapshot', '--ipad', '--headed', 'cases/p1-growth.spec.ts']
+    args: explicitlySelected
+      ? ['--candidate-snapshot', '--ipad', '--headed', selectedPlan.file]
       : ['--candidate-snapshot', '--ipad', '--headed'],
   }
   const exit = { exit_code: 0, signal: null }
@@ -143,5 +143,33 @@ test('P1 failed step halts subsequent steps and keeps Owner unconfirmed', t => {
     checklist.items.map(i => i.suggested),
     ['pass', 'pass', 'pass', 'halt', 'blocked', 'blocked', 'review'],
   )
+  assert.equal(checklist.owner_confirmed, false)
+})
+
+test('P2 complete automation leaves exactly four Owner choices unselected for every item', t => {
+  const p2 = plans.find(p => p.file === 'cases/p2-special-training.spec.ts')
+  assert.ok(p2)
+  assert.equal(p2.steps.length, 8)
+  const f = fixture(t, p2)
+  fs.writeFileSync(path.join(f.root, 'report.json'), JSON.stringify(f.report))
+  const checklist = writeChecklist(f.root, f.meta, f.exit)
+  assert.equal(checklist.owner_confirmed, false)
+  assert.equal(checklist.items.length, p2.steps.length + p2.manual.length)
+  assert.deepEqual(checklist.items.slice(0, 8).map(i => i.suggested), Array(8).fill('pass'))
+  const md = fs.readFileSync(path.join(f.root, 'owner-checklist.md'), 'utf8')
+  assert.doesNotMatch(md, /- \[x\]/)
+  for (const label of ['不通过', '暂时中断，先修Bug', '前置阻塞，未启动']) {
+    assert.equal(md.split('- [ ] ' + label).length - 1, checklist.items.length)
+  }
+})
+
+test('P2 missing evidence or changed candidate blocks automated pass without Owner sign-off', t => {
+  const p2 = plans.find(p => p.file === 'cases/p2-special-training.spec.ts')
+  const f = fixture(t, p2)
+  fs.unlinkSync(path.join(f.root, 'p2-answer-guard'))
+  assert.equal(buildChecklist(f.root, f.meta, f.exit, f.report).items[2].suggested, 'review')
+  f.meta.snapshot_invalid = true
+  const checklist = buildChecklist(f.root, f.meta, f.exit, f.report)
+  assert.deepEqual(checklist.items.slice(0, 8).map(i => i.suggested), Array(8).fill('blocked'))
   assert.equal(checklist.owner_confirmed, false)
 })

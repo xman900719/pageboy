@@ -39,6 +39,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'pendingCount', total: number): void
   (e: 'goGrowth', context: LearningContext): void
+  (e: 'goPractice', context: LearningContext): void
 }>()
 
 type ReflectionFilter = 'pending' | 'all' | 'completed'
@@ -298,6 +299,7 @@ watch(
   <div class="view-stack">
     <section class="card" aria-label="校考复盘工作台">
       <button type="button" class="ghost small" @click="goGrowth">对应成长问题</button>
+      <button v-if="activeSubject === 'math' && activeItemId" type="button" class="ghost small" @click="emit('goPractice', {subject: 'math', examId: activeExamId, itemId: activeItemId, sourceItemIds: [activeItemId], specialty: 'math_function', goalId: matchingContext?.goalId})">从原校考问题进入函数纠错</button>
       <div class="card-head">
         <div>
           <h2>校考复盘</h2>

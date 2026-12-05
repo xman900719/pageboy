@@ -7,7 +7,7 @@
 - PLAN-P0 的已验收起点和重建补丁已纳入 PLAN-P1 交付链；PLAN-P1 五科学习与成长决策中心已合并，真实 PostgreSQL、双引擎和 Owner M01–M16 验收通过，开发迁移 head 为 0024。详见 [P1 交付记录](docs/quality/plan-p1-learning-growth.md)。本次只核查 GitHub，不独立确认本地主仓库或生产状态。
 - ST-024 冻结交付已关闭：[最终验收](docs/quality/st-024-final-acceptance-2026-11-30.md)、[经验复盘](docs/quality/st-024-lessons-learned-2026-11-30.md)。V3 定时备份异地读回与手动快照同机隔离恢复分别通过；跨主机恢复、完整 RPO/RTO、失败/超时告警投递、保留期维护仍未验证。生产版本和目录以现场只读证据为准，不以历史记录或 main 推定。
 - 七项存量 Issue（P1 四项、P2 三项）保持开放；其阻断范围见 [后续技术债务登记表](docs/operations/st-024-follow-up-debt-register.md)。无证据证明阻断当前独立功能开发，不代表生产发布或灾备门禁放宽。
-- 下一任务：`PLAN-P2-OWNER-DECISION`，尚未授权实施；P1 未在本轮部署生产。已验收功能不重复开发、验收或审核。
+- 当前基线：`PLAN-P2 专项训练`（迁移 head 为 `0025`）已完成本地工程、隔离 PostgreSQL、双引擎 E2E 及 2026-12-05 Owner 人工验收，见 [P2 专项训练](docs/quality/plan-p2-special-training.md)。下一项为 `PLAN-P3-OWNER-DECISION`（尚未授权实施）。P1/P2 未在本轮部署生产；不重复已验收功能，不自动进入 P3。
 
 以下为历史分阶段记录；其中的版本、目录、待办和验证状态均限定于原记录日期，不作为当前生产或开发状态。
 

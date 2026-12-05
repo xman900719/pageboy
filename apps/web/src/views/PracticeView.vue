@@ -16,6 +16,7 @@ import {
 } from '../api'
 import { DISCIPLINE_TEXT, fmtPoints, KIND_LABELS, resolveAnswerContent, SCORING_LABELS } from '../copy'
 import QuestionCard from '../components/QuestionCard.vue'
+import SpecialTrainingPanel from '../components/SpecialTrainingPanel.vue'
 import TutorDrawer from '../components/TutorDrawer.vue'
 import Note from '../components/Note.vue'
 import type { NoticeTone } from '../components/Notice.vue'
@@ -275,6 +276,7 @@ watch(
 
 <template>
   <div class="view-stack">
+    <SpecialTrainingPanel v-if="subject === 'math' && !session && !completion" :client="client" subject="math" :learning-context="learningContext" />
     <!-- 1. 方案 A：意图分流双工作台（未开练且未刚结算时显示） -->
     <template v-if="!session && !completion">
       <div class="workspace-switcher" role="tablist" aria-label="练习页工作模式">
