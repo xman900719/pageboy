@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { describeError, type ApiClient, type ComparisonWorkspace, type ComparisonReview } from '../../api'
+import { describeError, type ApiClient, type ComparisonWorkspace, type ComparisonReview, type P3PendingObservation } from '../../api'
+import { formatTimingRelation, formatTrainingStatus } from '../../p3State'
 const props = defineProps<{client: ApiClient}>()
 const data = ref<ComparisonWorkspace | null>(null), error = ref(''), busy = ref(false)
-const previous = ref(''), later = ref(''), reason = ref(''), prior = ref<string>()
+const previous = ref(''), later = ref(''), reason = ref(''), prior = ref<string>(), goalId = ref<string | null>(null)
 const dimensions: Record<string, string> = {subject:'学科',knowledge:'知识点',question_type:'题型',subquestion_and_skill:'小问及能力要求',scoring_rule:'评分规则',max_points:'满分',difficulty:'难度依据',exam_conditions:'开闭卷条件',paper_source:'试卷来源'}
 const basis = ref<Record<string,string>>(Object.fromEntries(Object.keys(dimensions).map(k=>[k,''])))
 const confirmed = ref<Record<string,boolean>>({})
@@ -12,20 +13,30 @@ async function load() {
   try { data.value=await props.client.adminComparisons() } catch(e) {error.value=describeError(e)} finally {busy.value=false}
 }
 function resetPair() {
-  prior.value=undefined; reason.value=''; confirmed.value={}
+  prior.value=undefined; goalId.value=null; reason.value=''; confirmed.value={}
   basis.value=Object.fromEntries(Object.keys(dimensions).map(k=>[k,'']))
 }
+function loadPending(item: P3PendingObservation) {
+  previous.value = item.previous_item_id
+  later.value = item.later_item_id
+  prior.value = item.previous_review_id ?? undefined
+  goalId.value = item.suggested_goal_id ?? null
+  reason.value = ''
+  basis.value = Object.fromEntries(Object.keys(dimensions).map(k => [k, '']))
+  confirmed.value = {}
+}
 function restore(row: NonNullable<ComparisonWorkspace['records']>[number]) {
-  previous.value=row.previous_item_id; later.value=row.later_item_id; prior.value=row.id; reason.value=''
+  previous.value=row.previous_item_id; later.value=row.later_item_id; prior.value=row.id; goalId.value=null; reason.value=''
   basis.value=Object.fromEntries(Object.keys(dimensions).map(k=>[k,row.basis[k]?.evidence ?? '未知']))
   confirmed.value={}
 }
 async function save(verdict: ComparisonReview['verdict']) {
   busy.value=true; error.value=''
   try {
-    await props.client.reviewComparison({previous_item_id:previous.value,later_item_id:later.value,verdict,
+    await props.client.reviewComparison({previous_item_id:previous.value,later_item_id:later.value,goal_id:goalId.value,verdict,
       basis:Object.fromEntries(Object.keys(dimensions).map(k=>[k,basis.value[k]?.trim() || (verdict==='comparable' ? '' : '未知')])),confirmed_dimensions:confirmed.value,reason:reason.value,previous_review_id:prior.value})
     prior.value=undefined
+    goalId.value=null
     await load()
   } catch(e) {error.value=describeError(e)} finally {busy.value=false}
 }
@@ -36,6 +47,24 @@ async function save(verdict: ComparisonReview['verdict']) {
     <button type="button" :disabled="busy" @click="load">读取待审条目与审核记录</button>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="data">
+      <section v-if="(data.pending_observations ?? []).length > 0" aria-label="P3 待人工九维审核队列">
+        <h3>待审核校考配对（{{ data.pending_observations!.length }}）</h3>
+        <article v-for="item in data.pending_observations" :key="`${item.previous_item_id}-${item.later_item_id}`">
+          <p>
+            <strong>{{ item.subject }} · {{ item.knowledge_name }}</strong>
+            （{{ item.queue_reason === 'stale_source_snapshot' ? '源快照已变化需重审' : '新后续校考待审' }}）
+          </p>
+          <p>
+            前次：{{ item.previous_exam_title }}（{{ item.previous_exam_date }}）第 {{ item.previous_question_label }} 题 {{ item.previous_earned_points }}/{{ item.previous_max_points }}
+            → 后次：{{ item.later_exam_title }}（{{ item.later_exam_date }}）第 {{ item.later_question_label }} 题 {{ item.later_earned_points }}/{{ item.later_max_points }}
+          </p>
+          <p>
+            训练状态：{{ formatTrainingStatus(item.latest_training_status) }} · 时序：{{ formatTimingRelation(item.timing_relation) }}
+            <span v-if="item.suggested_goal_id"> · 唯一窗内目标：{{ item.suggested_goal_id }}</span>
+          </p>
+          <button type="button" @click="loadPending(item)">载入此配对审核</button>
+        </article>
+      </section>
       <p>从已确认考试中选择两次考试条目；未经完整审核的配对为待审，不生成成长趋势。</p>
       <label>前次考试条目<select v-model="previous" @change="resetPair"><option value="">请选择</option><option v-for="item in data.items" :key="item.item_id" :value="item.item_id">{{ item.exam_title }} / {{ item.exam_date }} / {{ item.subject }} / {{ item.question_label }}</option></select></label>
       <label>后次考试条目<select v-model="later" @change="resetPair"><option value="">请选择</option><option v-for="item in data.items" :key="item.item_id" :value="item.item_id">{{ item.exam_title }} / {{ item.exam_date }} / {{ item.subject }} / {{ item.question_label }}</option></select></label>

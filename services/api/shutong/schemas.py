@@ -1052,3 +1052,122 @@ class KnowledgeGameConfigMapOut(BaseModel):
     """四科知识点闯关双游戏配置总表。"""
 
     subjects: dict[Subject, KnowledgeGameSubjectConfigOut]
+
+
+class P3SelfCheckSummaryOut(BaseModel):
+    scoring_origin: str
+    complete: bool
+    passed: bool | None = None
+    earned: str | None = None
+    max_points: str | None = None
+    missing_step_count: int
+
+
+class P3TextbookLocationOut(BaseModel):
+    index_entry_id: str | None = None
+    chapter: str | None = None
+    printed_page: int | None = None
+    pdf_page: int | None = None
+
+
+class P3TrainingStageOut(BaseModel):
+    session_id: str
+    stage: str
+    status: str
+    used_ms: int
+    started_at: str | None = None
+    completed_at: str | None = None
+    textbook_locations: list[P3TextbookLocationOut] = Field(default_factory=list)
+
+
+class P3TrainingChainOut(BaseModel):
+    chain_id: str
+    specialty: str
+    training_status: str
+    goal_id: str | None = None
+    started_at: str | None = None
+    completed_at: str | None = None
+    start_date_beijing: str | None = None
+    end_date_beijing: str | None = None
+    self_check_completed_at: str | None = None
+    self_check_date_beijing: str | None = None
+    stages: list[P3TrainingStageOut] = Field(default_factory=list)
+    self_check_summary: P3SelfCheckSummaryOut | None = None
+
+
+class P3ChainTimingOut(BaseModel):
+    chain_id: str
+    timing_relation: str
+    start_date_beijing: str | None = None
+    end_date_beijing: str | None = None
+
+
+class P3LaterComparisonOut(BaseModel):
+    previous_item_id: str
+    later_item_id: str
+    later_exam_id: str | None = None
+    later_exam_title: str | None = None
+    later_exam_date: str | None = None
+    later_question_label: str | None = None
+    later_earned_points: float | None = None
+    later_max_points: float | None = None
+    comparison_status: str
+    timing_relation: str
+    chain_timings: list[P3ChainTimingOut] = Field(default_factory=list)
+    review_id: str | None = None
+    verdict: str | None = None
+    reason: str | None = None
+    reviewed_at: str | None = None
+    source_valid: bool | None = None
+    stale_review_id: str | None = None
+    goal_id: str | None = None
+    change: str | None = None
+    basis_summary: dict[str, Any] | None = None
+    disclaimer: str | None = None
+
+
+class P3ObservationAnchorOut(BaseModel):
+    item_id: str
+    exam_id: str
+    exam_title: str
+    exam_date: str
+    subject: str
+    question_label: str
+    knowledge_code: str
+    knowledge_name: str
+    earned_points: float
+    max_points: float
+    scoring_origin: str
+    reflection_status: Literal["pending", "needs_revision", "completed"]
+
+
+class P3ObservationThreadOut(BaseModel):
+    anchor: P3ObservationAnchorOut
+    latest_training_status: str
+    training_chains: list[P3TrainingChainOut] = Field(default_factory=list)
+    later_comparisons: list[P3LaterComparisonOut] = Field(default_factory=list)
+
+
+class P3StandaloneEthicsSessionOut(BaseModel):
+    session_id: str
+    training_status: str
+    status: str
+    ethics_four_steps_complete: bool
+    goal_id: str | None = None
+    started_at: str | None = None
+    completed_at: str | None = None
+    start_date_beijing: str | None = None
+    end_date_beijing: str | None = None
+    textbook_locations: list[P3TextbookLocationOut] = Field(default_factory=list)
+
+
+class P3ObservationOut(BaseModel):
+    subject: SchoolExamSubject
+    model_version: str
+    knowledge_mapping_status: Literal["available", "mapping_pending"]
+    disclaimer: str
+    training_status_counts: dict[str, int]
+    comparison_status_counts: dict[str, int]
+    threads: list[P3ObservationThreadOut] = Field(default_factory=list)
+    standalone_ethics_sessions: list[P3StandaloneEthicsSessionOut] = Field(default_factory=list)
+    objective_validation: dict[str, Any] | None = None

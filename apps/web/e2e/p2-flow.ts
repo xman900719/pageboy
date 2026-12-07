@@ -218,4 +218,6 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
     }
     await evidence(page, 'p2-layout')
   })
+
+  return fixture
 }

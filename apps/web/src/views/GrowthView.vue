@@ -13,6 +13,7 @@ import {
 } from '../api'
 import TextbookIndexPanel from '../components/TextbookIndexPanel.vue'
 import ValidationPanel from '../components/ValidationPanel.vue'
+import EffectObservationPanel from '../components/EffectObservationPanel.vue'
 import Note from '../components/Note.vue'
 import type { NoticeTone } from '../components/Notice.vue'
 
@@ -463,6 +464,13 @@ watch(
       </div>
     </section>
 
+    <!-- P3 效果观察闭环（独立加载，异常不影响上方 P1 既有内容） -->
+    <EffectObservationPanel
+      :client="client"
+      :subject="subject"
+      :goal-id="growth?.current_goal?.id ?? null"
+      @navigate="(view, ctx) => emit('navigate', view, ctx)"
+    />
 
   </div>
 </template>

@@ -114,6 +114,8 @@ def _comparison_record(db, row):
 
 @router.get("/api/admin/growth/comparisons")
 def admin_comparisons(admin: str = Depends(require_admin), db: Session = Depends(get_db)):
+    from .p3_observation_api import build_admin_pending_observations, resolve_item_subject
+
     rows = db.scalars(select(m.SchoolItemComparison).where(m.SchoolItemComparison.learner_id == admin)
         .order_by(m.SchoolItemComparison.reviewed_at.desc(), m.SchoolItemComparison.id.desc())).all()
     items = []
@@ -121,10 +123,15 @@ def admin_comparisons(admin: str = Depends(require_admin), db: Session = Depends
     for exam in exams:
         for item in db.scalars(select(m.SchoolExamItem).where(m.SchoolExamItem.school_exam_id == exam.id, m.SchoolExamItem.confirmed_by_user.is_(True))):
             items.append({"item_id": item.id, "exam_id": exam.id, "exam_title": exam.title, "exam_date": str(exam.exam_date),
-                          "subject": exam.subject, "question_label": item.question_label, "knowledge_code": item.knowledge_id,
+                          "subject": exam.subject, "resolved_subject": resolve_item_subject(exam, item),
+                          "question_label": item.question_label, "knowledge_code": item.knowledge_id,
                           "earned_points": item.earned_points, "max_points": item.max_points, "stem": item.stem_text,
                           "scoring_origin": item.scoring_origin})
-    return {"records": [_comparison_record(db, r) for r in rows], "items": items}
+    return {
+        "records": [_comparison_record(db, r) for r in rows],
+        "items": items,
+        "pending_observations": build_admin_pending_observations(db, admin),
+    }
 
 
 @router.get("/api/admin/growth/comparisons/{comparison_id}")
@@ -146,7 +153,10 @@ def review_comparison(payload: ComparisonIn, admin: str = Depends(require_admin)
     if not payload.reason.strip():
         raise HTTPException(422, "REVIEW_REASON_REQUIRED")
     if prior is not None and payload.verdict != "comparable":
-        facts = prior.source_snapshot
+        try:
+            facts = _facts(db, admin, payload.previous_item_id, payload.later_item_id, False)
+        except HTTPException:
+            facts = prior.source_snapshot
     else:
         facts = _facts(db, admin, payload.previous_item_id, payload.later_item_id, payload.verdict == "comparable")
     if payload.verdict == "comparable" and any(any(word in v.casefold() for word in {"unknown", "未核实", "未知", "不足以判断", "不详", "待确认"}) for v in payload.basis.values()):
