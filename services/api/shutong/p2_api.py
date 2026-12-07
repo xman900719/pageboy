@@ -285,6 +285,13 @@ def create_session(payload: SessionInput, student=Depends(require_student), db: 
             raise HTTPException(422, detail='P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED')
         if item.stem_state != 'confirmed' or not (item.stem_text or '').strip():
             raise HTTPException(409, detail='P2_CONFIRMED_SOURCE_STEM_REQUIRED')
+    elif payload.stage == 'open_book' and source_id is not None:
+        item = db.get(m.SchoolExamItem, source_id) if source_id else None
+        exam = db.get(m.SchoolExam, item.school_exam_id) if item else None
+        if (not exam or exam.learner_id != student or not exam.confirmed_by_user or not item.confirmed_by_user
+                or not item_matches_subject(exam, item, 'ethics')
+                or not valid_score(item.earned_points, item.max_points) or item.earned_points >= item.max_points):
+            raise HTTPException(422, detail='P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED')
     if payload.stage != 'correction' and not payload.question_version_ids:
         raise HTTPException(422, detail='P2_QUESTIONS_REQUIRED')
     versions, logical = [], set()

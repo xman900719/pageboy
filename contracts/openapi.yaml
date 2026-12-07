@@ -1493,6 +1493,477 @@ components:
       - name
       title: NodeVersionIn
       type: object
+    P3ChainTimingOut:
+      properties:
+        chain_id:
+          title: Chain Id
+          type: string
+        end_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Date Beijing
+        start_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Date Beijing
+        timing_relation:
+          title: Timing Relation
+          type: string
+      required:
+      - chain_id
+      - timing_relation
+      title: P3ChainTimingOut
+      type: object
+    P3LaterComparisonOut:
+      properties:
+        basis_summary:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Basis Summary
+        chain_timings:
+          items:
+            $ref: '#/components/schemas/P3ChainTimingOut'
+          title: Chain Timings
+          type: array
+        change:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Change
+        comparison_status:
+          title: Comparison Status
+          type: string
+        disclaimer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Disclaimer
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
+        later_earned_points:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Later Earned Points
+        later_exam_date:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Later Exam Date
+        later_exam_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Later Exam Id
+        later_exam_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Later Exam Title
+        later_item_id:
+          title: Later Item Id
+          type: string
+        later_max_points:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Later Max Points
+        later_question_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Later Question Label
+        previous_item_id:
+          title: Previous Item Id
+          type: string
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        review_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Review Id
+        reviewed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewed At
+        source_valid:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Source Valid
+        stale_review_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Stale Review Id
+        timing_relation:
+          title: Timing Relation
+          type: string
+        verdict:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Verdict
+      required:
+      - previous_item_id
+      - later_item_id
+      - comparison_status
+      - timing_relation
+      title: P3LaterComparisonOut
+      type: object
+    P3ObservationAnchorOut:
+      properties:
+        earned_points:
+          title: Earned Points
+          type: number
+        exam_date:
+          title: Exam Date
+          type: string
+        exam_id:
+          title: Exam Id
+          type: string
+        exam_title:
+          title: Exam Title
+          type: string
+        item_id:
+          title: Item Id
+          type: string
+        knowledge_code:
+          title: Knowledge Code
+          type: string
+        knowledge_name:
+          title: Knowledge Name
+          type: string
+        max_points:
+          title: Max Points
+          type: number
+        question_label:
+          title: Question Label
+          type: string
+        reflection_status:
+          enum:
+          - pending
+          - needs_revision
+          - completed
+          title: Reflection Status
+          type: string
+        scoring_origin:
+          title: Scoring Origin
+          type: string
+        subject:
+          title: Subject
+          type: string
+      required:
+      - item_id
+      - exam_id
+      - exam_title
+      - exam_date
+      - subject
+      - question_label
+      - knowledge_code
+      - knowledge_name
+      - earned_points
+      - max_points
+      - scoring_origin
+      - reflection_status
+      title: P3ObservationAnchorOut
+      type: object
+    P3ObservationOut:
+      properties:
+        comparison_status_counts:
+          additionalProperties:
+            type: integer
+          title: Comparison Status Counts
+          type: object
+        disclaimer:
+          title: Disclaimer
+          type: string
+        knowledge_mapping_status:
+          enum:
+          - available
+          - mapping_pending
+          title: Knowledge Mapping Status
+          type: string
+        model_version:
+          title: Model Version
+          type: string
+        objective_validation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Objective Validation
+        standalone_ethics_sessions:
+          items:
+            $ref: '#/components/schemas/P3StandaloneEthicsSessionOut'
+          title: Standalone Ethics Sessions
+          type: array
+        subject:
+          enum:
+          - math
+          - chinese
+          - english
+          - physics
+          - ethics
+          title: Subject
+          type: string
+        threads:
+          items:
+            $ref: '#/components/schemas/P3ObservationThreadOut'
+          title: Threads
+          type: array
+        training_status_counts:
+          additionalProperties:
+            type: integer
+          title: Training Status Counts
+          type: object
+      required:
+      - subject
+      - model_version
+      - knowledge_mapping_status
+      - disclaimer
+      - training_status_counts
+      - comparison_status_counts
+      title: P3ObservationOut
+      type: object
+    P3ObservationThreadOut:
+      properties:
+        anchor:
+          $ref: '#/components/schemas/P3ObservationAnchorOut'
+        later_comparisons:
+          items:
+            $ref: '#/components/schemas/P3LaterComparisonOut'
+          title: Later Comparisons
+          type: array
+        latest_training_status:
+          title: Latest Training Status
+          type: string
+        training_chains:
+          items:
+            $ref: '#/components/schemas/P3TrainingChainOut'
+          title: Training Chains
+          type: array
+      required:
+      - anchor
+      - latest_training_status
+      title: P3ObservationThreadOut
+      type: object
+    P3SelfCheckSummaryOut:
+      properties:
+        complete:
+          title: Complete
+          type: boolean
+        earned:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Earned
+        max_points:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Max Points
+        missing_step_count:
+          title: Missing Step Count
+          type: integer
+        passed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Passed
+        scoring_origin:
+          title: Scoring Origin
+          type: string
+      required:
+      - scoring_origin
+      - complete
+      - missing_step_count
+      title: P3SelfCheckSummaryOut
+      type: object
+    P3StandaloneEthicsSessionOut:
+      properties:
+        completed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Completed At
+        end_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Date Beijing
+        ethics_four_steps_complete:
+          title: Ethics Four Steps Complete
+          type: boolean
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
+        session_id:
+          title: Session Id
+          type: string
+        start_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Date Beijing
+        started_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Started At
+        status:
+          title: Status
+          type: string
+        textbook_locations:
+          items:
+            $ref: '#/components/schemas/P3TextbookLocationOut'
+          title: Textbook Locations
+          type: array
+        training_status:
+          title: Training Status
+          type: string
+      required:
+      - session_id
+      - training_status
+      - status
+      - ethics_four_steps_complete
+      title: P3StandaloneEthicsSessionOut
+      type: object
+    P3TextbookLocationOut:
+      properties:
+        chapter:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chapter
+        index_entry_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Index Entry Id
+        pdf_page:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Pdf Page
+        printed_page:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Printed Page
+      title: P3TextbookLocationOut
+      type: object
+    P3TrainingChainOut:
+      properties:
+        chain_id:
+          title: Chain Id
+          type: string
+        completed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Completed At
+        end_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Date Beijing
+        goal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal Id
+        self_check_completed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Self Check Completed At
+        self_check_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Self Check Date Beijing
+        self_check_summary:
+          anyOf:
+          - $ref: '#/components/schemas/P3SelfCheckSummaryOut'
+          - type: 'null'
+        specialty:
+          title: Specialty
+          type: string
+        stages:
+          items:
+            $ref: '#/components/schemas/P3TrainingStageOut'
+          title: Stages
+          type: array
+        start_date_beijing:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Date Beijing
+        started_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Started At
+        training_status:
+          title: Training Status
+          type: string
+      required:
+      - chain_id
+      - specialty
+      - training_status
+      title: P3TrainingChainOut
+      type: object
+    P3TrainingStageOut:
+      properties:
+        completed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Completed At
+        session_id:
+          title: Session Id
+          type: string
+        stage:
+          title: Stage
+          type: string
+        started_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Started At
+        status:
+          title: Status
+          type: string
+        textbook_locations:
+          items:
+            $ref: '#/components/schemas/P3TextbookLocationOut'
+          title: Textbook Locations
+          type: array
+        used_ms:
+          title: Used Ms
+          type: integer
+      required:
+      - session_id
+      - stage
+      - status
+      - used_ms
+      title: P3TrainingStageOut
+      type: object
     PracticeQuestionPayloadOut:
       description: 学生端作答题面载荷（严禁包含参考答案）。
       properties:
@@ -8758,6 +9229,47 @@ paths:
       summary: Student Comparisons
       tags:
       - growth-index
+  /api/student/growth/observations:
+    get:
+      description: 学生端五科效果观察闭环视图（严格隔离三类证据与答案保护）。
+      operationId: student_growth_observations_api_student_growth_observations_get
+      parameters:
+      - in: query
+        name: subject
+        required: true
+        schema:
+          enum:
+          - math
+          - chinese
+          - english
+          - physics
+          - ethics
+          title: Subject
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/P3ObservationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Student Growth Observations
+      tags:
+      - p3-observation
   /api/student/school-exam-reflections:
     get:
       description: 列出学生本人已确认校考失分小题及复盘状态（严格隔离内部 knowledge_id）。

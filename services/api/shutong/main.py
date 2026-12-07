@@ -17,11 +17,12 @@ from .taxonomy_bridge import resolve_question_to_candidate_codes
 from .content import create_question_draft
 from .ingestion import router as ingestion_router, require_import_integrity
 from .fourcorpus import router as corpus_router
-from .learning_api import router as learning_router, get_evidence, _load_effective_knowledge_nodes, _get_mapped_evidence, serialize_school_coach_session
+from .learning_api import router as learning_router, build_student_validation, get_evidence, _load_effective_knowledge_nodes, _get_mapped_evidence, serialize_school_coach_session
 from .p1_growth import subject_score
 from . import p2_training as p2
 from .p2_api import router as p2_router
 from .p1_storage_api import router as p1_storage_router
+from .p3_observation_api import router as p3_observation_router
 from .research import official_reject_reason
 from .database import get_db
 from .home import HomeIdentityError, build_school_exam_archive_dir_name
@@ -42,6 +43,7 @@ app.include_router(corpus_router)
 app.include_router(learning_router)
 app.include_router(p1_storage_router)
 app.include_router(p2_router)
+app.include_router(p3_observation_router)
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if x.strip()], allow_credentials=False, allow_methods=["GET","POST"], allow_headers=["Authorization", "Content-Type"])
 
 @app.get("/health/live")
@@ -2526,41 +2528,4 @@ def pool_health_endpoint(subject: Subject, owner: str = Depends(require_admin), 
 @app.get("/api/guidance/validation")
 def validation(subject: Subject, student: str = Depends(require_student), db: Session = Depends(get_db)):
     """独立未见题复测的可观察对比；不可比或证据不足绝不宣称涨分。学生端响应移除内部知识点编号。"""
-    owner = student
-    rows = db.execute(select(m.AnswerAttempt, m.QuestionVersion).join(m.Exposure, m.Exposure.id == m.AnswerAttempt.exposure_id).join(m.QuestionVersion, m.QuestionVersion.id == m.AnswerAttempt.question_version_id).join(m.Question, m.Question.id == m.QuestionVersion.question_id).where(m.AnswerAttempt.learner_id == owner, m.Question.subject == subject, m.Exposure.purpose == "evaluation", m.Exposure.is_unseen_at_exposure.is_(True), m.AnswerAttempt.hints_used.is_(False), m.AnswerAttempt.earned_points.is_not(None), m.AnswerAttempt.scoring_origin == "reviewed_answer_key").order_by(m.AnswerAttempt.created_at, m.AnswerAttempt.id)).all()
-    per_kid: dict[str, dict[str, Evidence]] = {}
-    for a, v in rows:
-        if len(v.knowledge_ids) != 1:
-            continue
-        # 装配侧已保证独立未见单考点；去重属防御性（ST-004 已保证每版本至多一条 evaluation 作答）。
-        per_kid.setdefault(v.knowledge_ids[0], {}).setdefault(v.id, Evidence(source_event_id=a.id, question_version_id=v.id, knowledge_id=v.knowledge_ids[0], earned_points=a.earned_points, max_points=a.max_points, independent=True, is_first_exposure=True))
-    baseline, retest = [], []
-    for kid in sorted(per_kid):
-        items = list(per_kid[kid].values())
-        baseline.extend(items[:MIN_DISTINCT_ITEMS])
-        retest.extend(items[MIN_DISTINCT_ITEMS:])
-    raw_val = compare_validation(baseline, retest)
-    student_knowledge = []
-    for item in raw_val["knowledge"]:
-        entry = {
-            "topic": get_topic_label(item["knowledge_id"]),
-            "verdict": item["verdict"],
-            "baseline_items": item["baseline_items"],
-            "retest_items": item["retest_items"],
-        }
-        if "baseline_rate" in item:
-            entry["baseline_rate"] = item["baseline_rate"]
-        if "retest_rate" in item:
-            entry["retest_rate"] = item["retest_rate"]
-        if "reason" in item:
-            entry["reason"] = item["reason"]
-        student_knowledge.append(entry)
-    return {
-        "subject": subject,
-        "model_version": raw_val["model_version"],
-        "verdict": raw_val["verdict"],
-        "comparable": raw_val["comparable"],
-        "score_prediction": raw_val["score_prediction"],
-        "knowledge": student_knowledge,
-        "disclaimer": raw_val["disclaimer"],
-    }
+    return build_student_validation(db, student, subject)
