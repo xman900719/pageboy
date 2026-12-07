@@ -76,9 +76,9 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
     await page.getByLabel('访问令牌').fill('test-admin-secret')
     await page.getByRole('button', { name: '进入', exact: true }).click()
     await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^学校考试/ }).click()
-    const panel = page.locator('details[aria-label="校考可比性审核"]')
-    await panel.locator('summary').click()
-    await panel.getByRole('button', { name: '读取待审条目与审核记录' }).click()
+    await page.getByRole('tab', { name: /九维可比性审核/ }).click()
+    const panel = page.locator('section[aria-label="校考可比性审核"]')
+    await panel.getByRole('button', { name: '刷新待审与审核记录' }).click()
     return panel
   }
   let panel = await openAdmin()
@@ -93,10 +93,16 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
   const insufficient = page.waitForResponse(r => r.url().endsWith('/api/admin/growth/comparisons') && r.request().method() === 'POST')
   await panel.getByRole('button', { name: '证据不足', exact: true }).click()
   expect((await insufficient).ok()).toBeTruthy()
+  await expect(panel.locator('.cmp-history-collapse')).toBeVisible()
+  await panel.locator('.cmp-history-collapse > summary').click()
   await expect(panel).toContainText('evidence_insufficient · owner')
   expect((await (await request.get('/api/growth/status?subject=math', { headers: student })).json()).progress_records).toEqual([])
   const dimensions = ['学科', '知识点', '题型', '小问及能力要求', '评分规则', '满分', '难度依据', '开闭卷条件', '试卷来源']
   for (const dimension of dimensions) {
+    const dimBox = panel.locator('.cmp-dim-list details', { hasText: dimension })
+    if (!(await dimBox.evaluate(el => (el as HTMLDetailsElement).open))) {
+      await dimBox.locator('summary').click()
+    }
     await panel.getByLabel(`${dimension}依据`, { exact: true }).fill('虚构测试数据：人工核实依据')
     await panel.getByLabel(`${dimension}已核实可比`, { exact: true }).check()
   }
@@ -116,15 +122,16 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
     await target.goto('/')
     await target.getByLabel('访问令牌').fill('test-student-secret')
     await target.getByRole('button', { name: '进入', exact: true }).click()
-    await target.getByRole('button', { name: /成长状态/ }).first().click()
+    await target.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
     await target.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '数学', exact: true }).click()
-    const results = target.getByRole('region', { name: '真实进步战绩' })
+    const results = target.getByRole('region', { name: '已核实可比的小问表现' })
     if (improved) await expect(results).toContainText('本次表现提高')
     else await expect(results).not.toContainText('本次表现提高')
   }
   await checkStudent(studentPage, true)
   // A fresh navigation must read the committed review rather than component memory.
   panel = await openAdmin()
+  await panel.locator('.cmp-history-collapse > summary').click()
   await panel.locator('article').filter({ hasText: 'comparable · owner' }).getByRole('button', { name: '复核／撤销此记录' }).click()
   await panel.getByLabel('审核理由').fill('虚构测试数据：撤销比较依据')
   const revoked = page.waitForResponse(r => r.url().endsWith('/api/admin/growth/comparisons') && r.request().method() === 'POST')

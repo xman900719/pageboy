@@ -39,9 +39,10 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
     await page.getByRole('button', { name: '进入', exact: true }).click()
   }
   const openMath = async () => {
-    await page.getByRole('button', { name: /成长状态/ }).first().click()
+    await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
     await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '数学', exact: true }).click()
-    await page.getByRole('button', { name: '函数综合专项训练', exact: true }).click()
+    await page.getByRole('button', { name: /训练记录/ }).click()
+    await page.getByRole('button', { name: '进入函数专项训练', exact: true }).click()
     await expect(math).toBeVisible()
   }
 
@@ -183,14 +184,24 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
     ethics = await actions('继续作答', 'resume', ethicsPanel)
     const answers = { '知识检索': '虚构测试数据：查到教材课节与页码', '知识匹配及理由': '虚构测试数据：本材料与此知识相符，因为情境特征一致',
       '材料运用': '虚构测试数据：引用情境事实说明观点', '规范答题': '虚构测试数据：观点、材料分析、结论完整表达' }
-    for (const [label, answer] of Object.entries(answers)) await ethicsPanel.getByLabel(label, { exact: true }).fill(answer)
+    for (const [label, answer] of Object.entries(answers)) {
+      await ethicsPanel.getByRole('tab', { name: new RegExp(label) }).click()
+      await ethicsPanel.getByLabel(label, { exact: true }).fill(answer)
+    }
     ethics = await actions('暂停并保存', 'pause', ethicsPanel)
     await login()
-    await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '道法', exact: true }).click()
-    await ethicsPanel.getByLabel('已保存专项会话', { exact: true }).selectOption(ethics.id)
-    await ethicsPanel.getByRole('button', { name: '恢复所选会话', exact: true }).click()
+    await page.locator('.subject-summary-btn', { hasText: '道法' }).click()
+    await page.getByRole('button', { name: /继续学习|开始开卷训练/ }).click()
+    if (await ethicsPanel.getByLabel('已保存专项会话', { exact: true }).isVisible()) {
+      await ethicsPanel.getByLabel('已保存专项会话', { exact: true }).selectOption(ethics.id)
+      await ethicsPanel.getByRole('button', { name: '恢复所选会话', exact: true }).click()
+    }
     await actions('继续作答', 'resume', ethicsPanel)
-    for (const [label, answer] of Object.entries(answers)) await expect(ethicsPanel.getByLabel(label, { exact: true })).toHaveValue(answer)
+    for (const [label, answer] of Object.entries(answers)) {
+      await ethicsPanel.getByRole('tab', { name: new RegExp(label) }).click()
+      await expect(ethicsPanel.getByLabel(label, { exact: true })).toHaveValue(answer)
+    }
+    await ethicsPanel.locator('.p2-textbook-collapse > summary').click()
     const textbook = ethicsPanel.getByRole('region', { name: '道法教材索引与个人标注' })
     const entry = fixture.ethics[0].entry
     await textbook.getByLabel('教材册次').selectOption(entry.book_id)

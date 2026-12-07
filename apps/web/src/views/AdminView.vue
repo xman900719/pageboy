@@ -31,6 +31,7 @@ const props = withDefaults(
     subject: Subject
     notify: Notify
     subTab?: LedgerSubTab
+    initialSourceId?: string | null
   }>(),
   {
     subTab: 'sources',
@@ -214,10 +215,17 @@ async function refresh() {
     sources.value = list
     loadError.value = ''
     const subjectList = list.filter(s => s.source.subject === props.subject)
-    selectedId.value =
-      selectedId.value !== null && subjectList.some(s => s.id === selectedId.value)
+    const preferred = props.initialSourceId && subjectList.some(s => s.id === props.initialSourceId)
+      ? props.initialSourceId
+      : null
+    selectedId.value = preferred
+      ? preferred
+      : selectedId.value !== null && subjectList.some(s => s.id === selectedId.value)
         ? selectedId.value
         : (subjectList[0]?.id ?? null)
+    if (preferred && activeSubTab.value === 'sources') {
+      sourceStep.value = 'review'
+    }
     if (subjectList.length === 0) {
       sourcePickMode.value = 'create'
     }

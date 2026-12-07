@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mergeP2Drafts, p2ElapsedLabel, p2NextStage, serverP2Draft } from './p2State'
-import type { P2SessionItem } from './api'
+import { isP2SessionResumable, mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, serverP2Draft } from './p2State'
+import type { P2Session, P2SessionItem } from './api'
 
 function item(overrides: Partial<P2SessionItem> = {}): P2SessionItem {
   return {id: 'q1', question_version_id: 'v1', stem: '虚构测试数据', draft: 'server received', budget_seconds: 900, attempt_id: null, ...overrides}
@@ -36,5 +36,18 @@ describe('P2 persisted draft boundary', () => {
   it('formats the received server duration without extending or rounding its budget', () => {
     expect(p2ElapsedLabel(1799999)).toBe('29分59秒')
     expect(p2ElapsedLabel(1800000)).toBe('30分00秒')
+    expect(p2RemainingLabel(65000, 1800)).toBe('28:55')
+  })
+  it('treats sealed sessions awaiting self-check as resumable without treating completed or correction sessions as pending', () => {
+    const base = {
+      id: 's1', specialty: 'math_function', stage: 'timed', status: 'sealed',
+      goal_id: null, source_item_id: null, predecessor_id: null, revision: 1,
+      used_ms: 1800000, budget_ms: 1800000, items: [item({rubric: [{id: 'r1', requirement: 'req', max_points: '5', omission: '', equivalent: ''}], scores: null})],
+      result: { complete: false, passed: null, earned: '0', max_points: '5', missing_steps: ['r1'], message: '' },
+    } as unknown as P2Session
+    expect(isP2SessionResumable(base)).toBe(true)
+    expect(isP2SessionResumable({ ...base, result: { complete: true, passed: true, earned: '5', max_points: '5', missing_steps: [], message: '' } })).toBe(false)
+    expect(isP2SessionResumable({ ...base, stage: 'correction' })).toBe(false)
+    expect(isP2SessionResumable({ ...base, status: 'paused' })).toBe(true)
   })
 })

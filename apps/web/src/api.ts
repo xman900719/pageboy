@@ -1436,6 +1436,10 @@ export interface Client {
   adminBatchReviewNodes(items: { node_id: string; reviewer_id: string; review_status: 'approved' | 'rejected'; review_opinion: string }[]): Promise<{ reviewed_count: number }>
   adminPublishRelease(release: { subject: Subject; release_version: string; published_by: string; summary?: string }): Promise<unknown>
   adminKnowledgeReleases(subject?: Subject): Promise<TaxonomyRelease[]>
+  adminP2Questions(params?: { specialty?: P2Specialty; pool?: 'training' | 'reserved'; status?: 'draft' | 'reviewed' | 'published' }): Promise<{ items: { id: string; question_id: string; source_document_id: string; subject: string; version: number; status: 'draft' | 'reviewed' | 'published'; stem: string; max_points: number; specialty: P2Specialty; pool: 'training' | 'reserved'; budget_seconds: number | null; reviewed_by_human: boolean; review_count: number }[] }>
+  adminP2Review(versionId: string): Promise<{ status: string }>
+  adminP2Publish(versionId: string): Promise<{ status: string }>
+  adminTextbookIndex(): Promise<TextbookIndex>
   /* 智能练习会话、AI 错题引导、成长状态与知识图谱。 */
   p2Pool(specialty: P2Specialty): Promise<P2PoolItem[]>
   p2Sessions(subject: 'math' | 'ethics'): Promise<P2Session[]>
@@ -1998,6 +2002,17 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
     studentGrowthObservations: subject =>
       call<GrowthObservationResponse>(`/api/student/growth/observations?subject=${encodeURIComponent(subject)}`),
     textbookIndex: () => call<TextbookIndex>("/api/student/textbook-index"),
+    adminTextbookIndex: () => call<TextbookIndex>("/api/admin/textbook-index"),
+    adminP2Questions: params => {
+      const qs = new URLSearchParams()
+      if (params?.specialty) qs.set('specialty', params.specialty)
+      if (params?.pool) qs.set('pool', params.pool)
+      if (params?.status) qs.set('status', params.status)
+      const q = qs.toString()
+      return call(`/api/admin/p2/questions${q ? `?${q}` : ''}`)
+    },
+    adminP2Review: versionId => call(`/api/admin/p2/questions/${encodeURIComponent(versionId)}/review`, 'POST'),
+    adminP2Publish: versionId => call(`/api/admin/p2/questions/${encodeURIComponent(versionId)}/publish`, 'POST'),
     annotations: () => call<{annotations: TextbookAnnotation[]}>("/api/student/textbook-annotations"),
     saveAnnotation: (id, input) => call<TextbookAnnotation>(`/api/student/textbook-annotations/${encodeURIComponent(id)}`, "PUT", input),
     growthStatus: subject => call<GrowthStatus>(`/api/growth/status?subject=${subject}`),

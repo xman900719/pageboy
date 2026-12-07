@@ -223,6 +223,12 @@ def textbook_index(_student: str = Depends(require_student)):
     return load_textbook_index()
 
 
+@router.get("/api/admin/textbook-index")
+def admin_textbook_index(_admin: str = Depends(require_admin)):
+    """管理端只读查看道法教材出版、索引及正式映射待审状态（不提供映射写接口）。"""
+    return load_textbook_index()
+
+
 def _reviewed_entries() -> dict:
     index = load_textbook_index()
     books = {b["id"] for b in index["books"]}

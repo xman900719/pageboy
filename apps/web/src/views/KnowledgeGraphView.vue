@@ -39,6 +39,7 @@ const onlyWeakHighlight = ref(false)
 const showLegend = ref(false)
 const viewMode = ref<'graph' | 'list' | 'alchemy' | 'expedition'>('graph')
 const selectedCode = ref<string | null>(null)
+const isCanvasFullscreen = ref(false)
 
 const currentGameConfig = computed<KnowledgeGameSubjectConfig>(
   () => gameConfigs.value[props.subject] ?? DEFAULT_GAME_CONFIG[props.subject],
@@ -421,7 +422,45 @@ watch(
             :only-weak-highlight="onlyWeakHighlight"
             :selected-code="selectedCode"
             @select="selectedCode = $event"
-          />
+            @fullscreen-change="isCanvasFullscreen = $event"
+          >
+            <template #fullscreen-detail>
+              <aside
+                v-if="selectedNode"
+                class="kg-detail-panel is-fullscreen-overlay"
+                aria-label="全屏选中知识点详情"
+              >
+                <div class="detail-head">
+                  <span :class="['legend-pill', selectedNode.mastery_status]">
+                    {{ masteryIcon(selectedNode.mastery_status) }}
+                    {{ MASTERY_LABELS[selectedNode.mastery_status] ?? selectedNode.mastery_status }}
+                  </span>
+                  <h3>{{ nodeDisplayName(selectedNode) }}</h3>
+                </div>
+                <p class="muted">{{ selectedNode.description || '教育部 2022 版课标核心知识节点。' }}</p>
+                <div class="detail-stats">
+                  <div>
+                    <small class="muted">有效独立样本</small>
+                    <b>{{ selectedNode.sample_size }} 题</b>
+                  </div>
+                  <div>
+                    <small class="muted">实测得分率</small>
+                    <b>{{ fmtPct(selectedNode.observed_rate) }}</b>
+                  </div>
+                </div>
+                <div class="actions">
+                  <button
+                    v-if="selectedNode.is_leaf"
+                    type="button"
+                    class="small"
+                    @click="isCanvasFullscreen = false; emit('goPracticeFocus', selectedNode.code)"
+                  >
+                    针对该知识点练习 →
+                  </button>
+                </div>
+              </aside>
+            </template>
+          </KnowledgeFlowCanvas>
 
           <!-- 清单模式保留作为极简辅助视图 -->
           <div v-else class="graph-list-fallback" aria-label="知识点清单视图">
@@ -449,7 +488,11 @@ watch(
           </div>
 
           <!-- 节点详情边栏 -->
-          <aside v-if="selectedNode" class="kg-detail-panel" aria-label="选中知识点详情">
+          <aside
+            v-if="selectedNode && !isCanvasFullscreen"
+            class="kg-detail-panel"
+            aria-label="选中知识点详情"
+          >
             <div class="detail-head">
               <span :class="['legend-pill', selectedNode.mastery_status]">
                 {{ masteryIcon(selectedNode.mastery_status) }}

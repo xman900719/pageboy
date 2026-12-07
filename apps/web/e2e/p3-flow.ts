@@ -130,10 +130,10 @@ export async function exerciseP3(
     await page.getByLabel('访问令牌').fill('test-admin-secret')
     await page.getByRole('button', { name: '进入', exact: true }).click()
     await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^学校考试/ }).click()
+    await page.getByRole('tab', { name: /九维可比性审核/ }).click()
 
-    const reviewDetails = page.locator('details[aria-label="校考可比性审核"]')
-    await reviewDetails.locator('summary').click()
-    await reviewDetails.getByRole('button', { name: '读取待审条目与审核记录', exact: true }).click()
+    const reviewDetails = page.locator('section[aria-label="校考可比性审核"]')
+    await reviewDetails.getByRole('button', { name: '刷新待审与审核记录', exact: true }).click()
 
     const queue = reviewDetails.getByRole('region', { name: 'P3 待人工九维审核队列', exact: true })
     await expect(queue).toBeVisible()
@@ -160,6 +160,10 @@ export async function exerciseP3(
       '试卷来源',
     ]
     for (const label of dimLabels) {
+      const dimBox = reviewDetails.locator('.cmp-dim-list details', { hasText: label })
+      if (!(await dimBox.evaluate(el => (el as HTMLDetailsElement).open))) {
+        await dimBox.locator('summary').click()
+      }
       await expect(reviewDetails.getByLabel(`${label}依据`, { exact: true })).toHaveValue('')
       await expect(reviewDetails.getByLabel(`${label}已核实可比`, { exact: true })).not.toBeChecked()
       await reviewDetails.getByLabel(`${label}依据`, { exact: true }).fill('人工逐项核实一致')
@@ -201,7 +205,8 @@ export async function exerciseP3(
     await page.goto('/')
     await page.getByLabel('访问令牌').fill('test-student-secret')
     await page.getByRole('button', { name: '进入', exact: true }).click()
-    await page.getByRole('button', { name: /成长状态/ }).first().click()
+    await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
+    await page.getByRole('button', { name: /训练记录/ }).click()
 
     const panel = page.getByRole('region', { name: 'P3 效果观察闭环', exact: true })
     await expect(panel).toBeVisible()
@@ -214,7 +219,9 @@ export async function exerciseP3(
     await expect(mathAnchor).toContainText('得分高于前次')
     await expect(mathAnchor).toContainText(`${marker}后续校考二`)
     await expect(mathAnchor).toContainText('人工判定不可比／证据不足')
-    await expect(panel).toContainText('客观未见题独立复测')
+    await page.getByRole('button', { name: /独立复测/ }).click()
+    await expect(page.getByRole('region', { name: '独立未见题复测' })).toContainText(/可观察对比：基线 → 复测|证据不足，无法比较/)
+    await page.getByRole('button', { name: /训练记录/ }).click()
 
     // 确认三类证据隔离与答案保护（观察接口绝无泄露）
     const obsMath = await p2Get(request, '/api/student/growth/observations?subject=math')

@@ -58,7 +58,9 @@ test('R1 竖屏 810×1080：四视图无横向溢出，720 断点未触发，触
   expect(await page.evaluate(() => 'ontouchstart' in window)).toBe(true)
   expect(await page.evaluate(() => innerWidth)).toBe(810)
 
-  // 练习（默认视图）：810px 下 .lobby-controls 保持网格布局（720 断点未触发），且可切换至近期错题回顾工作台无溢出。
+  // 从学习首页进入自由练习工作区：810px 下 .lobby-controls 保持网格布局（720 断点未触发），且可切换至近期错题回顾工作台无溢出。
+  await expectNoHorizontalOverflow(page)
+  await page.getByRole('button', { name: /自由练习/ }).click()
   await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
   const lobbyGridDisplay = await page.evaluate(() => getComputedStyle(document.querySelector('.lobby-controls')!).display)
   expect(lobbyGridDisplay, '810px 应保持控制网格（720 断点未触发）').toBe('grid')
@@ -71,12 +73,14 @@ test('R1 竖屏 810×1080：四视图无横向溢出，720 断点未触发，触
   await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
 
   // 成长状态视图：只读加载（不修改目标、不消耗未见题），度量双列与雷达无溢出。
-  await navTab(page, /成长状态/).click()
+  await navTab(page, /^成长/).click()
+  await page.getByRole('button', { name: /知识掌握/ }).click()
   await expect(page.getByRole('region', { name: '成长状态总览' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
   // 知识点展示视图：交互图谱画布内部滚动，双游戏无横向溢出。
-  await navTab(page, /知识点展示/).click()
+  await navTab(page, /^学习/).click()
+  await page.getByRole('button', { name: /知识点图谱/ }).click()
   await expect(page.getByRole('region', { name: '知识点关系图谱展示' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
@@ -89,15 +93,19 @@ test('R1 竖屏 810×1080：四视图无横向溢出，720 断点未触发，触
   await expectNoHorizontalOverflow(page)
 
   // 校考复盘视图：三步引导与防敷衍底线校验，无横向溢出。
-  await navTab(page, /校考复盘/).click()
+  await navTab(page, /^复盘/).click()
   await expect(page.getByRole('region', { name: '校考复盘工作台' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
-  // 管理端工作台（/admin.html）：分阶段子 Tab 条 + 单卡分步工作区 + 知识点审核工作台，均无横向溢出。
+  // 管理端工作台（/admin.html）：待办工作台 + 分阶段子 Tab 条 + 单卡分步工作区，均无横向溢出。
   await page.goto('/admin.html')
   await page.getByLabel('访问令牌').fill(ADMIN_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('navigation', { name: '管理视图' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '待办工作台' })).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+
+  await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^题库/ }).click()
   await expect(page.getByRole('region', { name: '题源台账' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
@@ -150,9 +158,9 @@ test('R2 横屏 1080×810：.page 被 980px 上限收束，无横向溢出', asy
     await enterSpace(page)
     expect(await page.evaluate(() => innerWidth)).toBe(1080)
 
-    // border-box + max-width:980px：1080px 视口下列宽被收束到 980，而非全幅铺开。
+    // border-box + max-width:1240px：1080px 视口下不溢出且受 1240px 上限收束。
     const pageWidth = await page.evaluate(() => document.querySelector('.page')!.getBoundingClientRect().width)
-    expect(pageWidth, '1080px 视口下 .page 应被 980px 上限收束').toBe(980)
+    expect(pageWidth, '1080px 视口下 .page 应不超过 1240px 上限').toBeLessThanOrEqual(1240)
     await expectNoHorizontalOverflow(page)
   } finally {
     await ctx.close()

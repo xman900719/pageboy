@@ -5492,6 +5492,67 @@ paths:
           description: Validation Error
       summary: Publish Taxonomy Release
   /api/admin/p2/questions:
+    get:
+      description: 只读列出 P2 专项训练题版本，供管理端复用既有审核与发布能力。
+      operationId: list_admin_p2_questions_api_admin_p2_questions_get
+      parameters:
+      - in: query
+        name: specialty
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - math_function
+            - ethics_open_book
+            type: string
+          - type: 'null'
+          title: Specialty
+      - in: query
+        name: pool
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - training
+            - reserved
+            type: string
+          - type: 'null'
+          title: Pool
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - draft
+            - reviewed
+            - published
+            type: string
+          - type: 'null'
+          title: Status
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Admin P2 Questions
+      tags:
+      - P2 special training
     post:
       operationId: create_question_api_admin_p2_questions_post
       parameters:
@@ -6264,6 +6325,34 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Set Source Status
+  /api/admin/textbook-index:
+    get:
+      description: 管理端只读查看道法教材出版、索引及正式映射待审状态（不提供映射写接口）。
+      operationId: admin_textbook_index_api_admin_textbook_index_get
+      parameters:
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Admin Textbook Index
+      tags:
+      - growth-index
   /api/admin/verify:
     get:
       operationId: verify_admin_api_admin_verify_get

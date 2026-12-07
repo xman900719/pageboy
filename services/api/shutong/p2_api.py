@@ -118,6 +118,48 @@ def validate_content(content, maximum, subject):
     p2.validate_rubric(content, maximum)
 
 
+@router.get('/api/admin/p2/questions')
+def list_admin_p2_questions(
+    specialty: Literal['math_function', 'ethics_open_book'] | None = None,
+    pool: Literal['training', 'reserved'] | None = None,
+    status: Literal['draft', 'reviewed', 'published'] | None = None,
+    _owner=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """只读列出 P2 专项训练题版本，供管理端复用既有审核与发布能力。"""
+    rows = db.execute(
+        select(m.QuestionVersion, m.Question)
+        .join(m.Question, m.Question.id == m.QuestionVersion.question_id)
+        .where(m.QuestionVersion.p2_content.is_not(None))
+        .order_by(m.QuestionVersion.created_at.desc())
+    ).all()
+    out = []
+    for version, question in rows:
+        content = version.p2_content if isinstance(version.p2_content, dict) else {}
+        if specialty and content.get('specialty') != specialty:
+            continue
+        if pool and content.get('pool') != pool:
+            continue
+        if status and version.status != status:
+            continue
+        out.append({
+            'id': version.id,
+            'question_id': question.id,
+            'source_document_id': question.source_document_id,
+            'subject': question.subject,
+            'version': version.version,
+            'status': version.status,
+            'stem': version.stem,
+            'max_points': version.max_points,
+            'specialty': content.get('specialty'),
+            'pool': content.get('pool'),
+            'budget_seconds': content.get('budget_seconds'),
+            'reviewed_by_human': version.reviewed_by_human,
+            'review_count': len(version.p2_reviews or []),
+        })
+    return {'items': out}
+
+
 @router.post('/api/admin/p2/sources', status_code=201)
 def create_source(payload: SourceInput, owner=Depends(require_admin), db: Session = Depends(get_db)):
     source = m.SourceDocument(**payload.model_dump(), source_class='unclassified')

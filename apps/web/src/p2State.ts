@@ -1,4 +1,4 @@
-import type { P2EthicsSteps, P2SessionItem, P2Stage } from './api'
+import type { P2EthicsSteps, P2Session, P2SessionItem, P2Stage } from './api'
 
 export interface P2Draft {
   answer: string
@@ -21,4 +21,18 @@ export function p2NextStage(stage: P2Stage): P2Stage | null {
 export function p2ElapsedLabel(milliseconds: number): string {
   const seconds = Math.floor(Math.max(0, milliseconds) / 1000)
   return `${Math.floor(seconds / 60)}分${String(seconds % 60).padStart(2, '0')}秒`
+}
+export function p2RemainingLabel(milliseconds: number, budgetSeconds = 1800): string {
+  const usedSec = Math.floor(Math.max(0, milliseconds) / 1000)
+  const rem = Math.max(0, budgetSeconds - usedSec)
+  return `${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`
+}
+/** 覆盖进行中、暂停中、以及「已封卷但尚未完成自检」的有效会话，避免遗漏必要学习步骤。 */
+export function isP2SessionResumable(session: P2Session): boolean {
+  if (session.status === 'active' || session.status === 'paused') return true
+  if (session.status === 'sealed' && session.stage !== 'correction') {
+    if (session.result) return !session.result.complete
+    return session.items.some(it => Boolean(it.rubric?.length) && !it.scores)
+  }
+  return false
 }

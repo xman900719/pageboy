@@ -15,9 +15,9 @@ test('P1 最小校考审核区：切换清空依据、三种决定与撤销历�
   await page.getByLabel('访问令牌').fill('test-admin-secret')
   await page.getByRole('button',{name:'进入',exact:true}).click()
   await page.getByRole('navigation',{name:'管理视图'}).getByRole('button',{name:/^学校考试/}).click()
-  const panel=page.locator('details[aria-label="校考可比性审核"]')
-  await panel.locator('summary').click()
-  await panel.getByRole('button',{name:'读取待审条目与审核记录'}).click()
+  await page.getByRole('tab',{name:/九维可比性审核/}).click()
+  const panel=page.locator('section[aria-label="校考可比性审核"]')
+  await panel.getByRole('button',{name:'刷新待审与审核记录'}).click()
   await panel.getByLabel('前次考试条目').selectOption('synthetic-item-1')
   await panel.getByLabel('后次考试条目').selectOption('synthetic-item-2')
   await panel.getByLabel('学科依据',{exact:true}).fill('旧配对依据')
@@ -29,11 +29,14 @@ test('P1 最小校考审核区：切换清空依据、三种决定与撤销历�
   await expect(panel.getByLabel('审核理由')).toHaveValue('')
   const keys=['学科','知识点','题型','小问及能力要求','评分规则','满分','难度依据','开闭卷条件','试卷来源']
   for(const key of keys) {
+    const dimBox=panel.locator('.cmp-dim-list details',{hasText:key})
+    if(!(await dimBox.evaluate(el=>(el as HTMLDetailsElement).open))) await dimBox.locator('summary').click()
     await panel.getByLabel(`${key}依据`,{exact:true}).fill('虚构测试数据：人工核实')
     await panel.getByLabel(`${key}已核实可比`,{exact:true}).check()
   }
   await panel.getByLabel('审核理由').fill('虚构测试数据：确认理由')
   await panel.getByRole('button',{name:'确认可比',exact:true}).click()
+  await panel.locator('.cmp-history-collapse > summary').click()
   await expect(panel).toContainText('comparable · owner')
   await panel.getByRole('button',{name:'复核／撤销此记录'}).first().click()
   await panel.getByLabel('审核理由').fill('虚构测试数据：撤销理由')

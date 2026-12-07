@@ -16,7 +16,6 @@ import {
 } from '../api'
 import { DISCIPLINE_TEXT, fmtPoints, KIND_LABELS, resolveAnswerContent, SCORING_LABELS } from '../copy'
 import QuestionCard from '../components/QuestionCard.vue'
-import SpecialTrainingPanel from '../components/SpecialTrainingPanel.vue'
 import TutorDrawer from '../components/TutorDrawer.vue'
 import Note from '../components/Note.vue'
 import type { NoticeTone } from '../components/Notice.vue'
@@ -28,11 +27,12 @@ const props = defineProps<{
   notify: (text: string, tone?: NoticeTone) => void
   focusKnowledgeCode?: string | null
   learningContext?: LearningContext | null
+  initialMode?: 'ordinary' | 'diagnostic' | 'review' | null
 }>()
 
 const emit = defineEmits<{
   (e: 'clearFocus'): void
-  (e: 'goView', view: 'practice' | 'growth' | 'knowledge'): void
+  (e: 'goView', view: 'home' | 'practice' | 'growth' | 'knowledge'): void
 }>()
 
 const purpose = ref<Purpose>('training')
@@ -114,6 +114,7 @@ async function loadContext() {
     growthBrief.value = g
     recentWrong.value = wrongs
     attempts.value = atts
+    if (lobbyMode.value === 'review') enterReviewWorkspace()
 
     // 刷新页面后如仍有未完成的同会话 ID，只读恢复进度，不重复消耗未见题曝光。
     if (!session.value && !completion.value) {
@@ -265,18 +266,32 @@ watch(
   [() => props.client, () => props.subject],
   () => {
     localFocusCode.value = null
-    lobbyMode.value = 'practice'
+    lobbyMode.value = props.initialMode === 'review' ? 'review' : 'practice'
+    purpose.value = props.initialMode === 'diagnostic' ? 'evaluation' : 'training'
     wrongFilter.value = 'all'
     resetToLobby(false)
     void loadContext()
   },
   { immediate: true }
 )
+watch(
+  () => props.initialMode,
+  mode => {
+    if (!mode) return
+    if (mode === 'review') lobbyMode.value = 'review'
+    else {
+      lobbyMode.value = 'practice'
+      purpose.value = mode === 'diagnostic' ? 'evaluation' : 'training'
+    }
+  },
+)
 </script>
 
 <template>
   <div class="view-stack">
-    <SpecialTrainingPanel v-if="subject === 'math' && !session && !completion" :client="client" subject="math" :learning-context="learningContext" />
+    <button type="button" class="back-link-btn" @click="emit('goView', 'home')">
+      ‹ 返回学习
+    </button>
     <!-- 1. 方案 A：意图分流双工作台（未开练且未刚结算时显示） -->
     <template v-if="!session && !completion">
       <div class="workspace-switcher" role="tablist" aria-label="练习页工作模式">

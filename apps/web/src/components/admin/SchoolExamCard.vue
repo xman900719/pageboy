@@ -40,7 +40,7 @@ import type { StageGroup, StepDefinition, StepFlowContext } from './stepFlow'
 import type { NoticeTone } from '../Notice.vue'
 
 type Notify = (text: string, tone?: NoticeTone) => void
-export type ExamTabId = 'scores' | 'papers' | 'items' | 'analysis'
+export type ExamTabId = 'scores' | 'papers' | 'items' | 'analysis' | 'compare'
 type ScoreStepId = 'pick' | 'upload' | 'sync'
 type PaperStepId = 'parse' | 'drafts'
 type ItemStepId = 'list' | 'add'
@@ -107,6 +107,7 @@ const props = defineProps<{
   notify: Notify
   initialExamId?: string
   initialTab?: ExamTabId
+  initialPairKey?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -400,6 +401,17 @@ const examStageGroups = computed<StageGroup[]>(() => {
           badge: analysisBadge,
           wait: analysisWait,
           done: errorAnalysis.value?.status === 'analyzed',
+        },
+      ],
+    },
+    {
+      id: 'exam-stage-5',
+      title: '第五阶段 · 可比性审核',
+      tabs: [
+        {
+          id: 'compare',
+          title: '九维可比性审核',
+          badge: '九维核实',
         },
       ],
     },
@@ -1541,7 +1553,6 @@ async function handleSyncPapersImported(examId: string) {
 
 <template>
   <section class="exam-workspace admin-workspace" aria-label="学校考试总分">
-    <ComparisonReviewPanel :client="client" />
     <!-- 顶部信息汇总卡（与知识点审核工作台同款紧凑摘要条） -->
     <div class="slim-tool-bar" role="region" aria-label="学校考试工作台总览">
       <div class="slim-tool-main">
@@ -3182,5 +3193,11 @@ async function handleSyncPapersImported(examId: string) {
         </template>
       </StepFlowWorkspace>
     </div>
+
+    <ComparisonReviewPanel
+      v-else-if="activeTab === 'compare'"
+      :client="client"
+      :initial-pair-key="initialPairKey"
+    />
   </section>
 </template>

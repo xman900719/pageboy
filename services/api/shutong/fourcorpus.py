@@ -672,6 +672,8 @@ def get_legacy_mapping(subject: Subject = "math"):
 def review_node(node_id: str, p: NodeReviewIn, db: Session = Depends(get_db)):
     """对知识点最新版本执行学科专家人工审核（批准/退回驳回），必须记录审核者、结论与意见。"""
     from datetime import datetime, timezone
+    if not p.reviewer_id.strip() or not p.review_opinion.strip():
+        raise HTTPException(422, detail="审核人与意见不能为空")
     node = db.get(m.KnowledgeNode, node_id)
     if node is None:
         raise HTTPException(404, detail="node not found")

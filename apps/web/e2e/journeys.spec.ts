@@ -32,6 +32,7 @@ async function enterAdminSpace(page: Page): Promise<void> {
   await page.getByLabel('访问令牌').fill(ADMIN_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('navigation', { name: '管理视图' })).toBeVisible()
+  await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^题库/ }).click()
 }
 
 function navTab(page: Page, label: RegExp): Locator {
@@ -78,29 +79,31 @@ async function expectHonestLanguage(page: Page): Promise<void> {
 
 test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目标经 UI 保存后反映新版本', async ({ page }) => {
   await enterSpace(page)
-  await navTab(page, /成长状态/).click()
+  await navTab(page, /^成长/).click()
 
+  const goalSection = page.getByRole('region', { name: '学科目标与真实校考' })
+  await expect(goalSection).toContainText('目标版本 v1')
+  await expect(goalSection).toContainText('每天 15 分钟')
+
+  await page.getByRole('button', { name: /独立复测/ }).click()
+  const validationBox = page.getByRole('region', { name: '独立未见题复测' }).locator('.validation')
+  await expect(validationBox).toContainText('证据不足，无法比较')
+  await expect(validationBox).toContainText('还没有可用于对比的独立验证记录。')
+  await expect(validationBox).toContainText('每个知识点需要至少 3 道独立未见题的基线记录与 3 道复测记录，才能进行可观察对比。')
+
+  await page.getByRole('button', { name: /知识掌握/ }).click()
   const overview = page.getByRole('region', { name: '成长状态总览' })
   await expect(overview).toBeVisible()
   await expect(overview.getByRole('img', { name: '各知识领域实测得分率雷达图' })).toBeVisible()
   await expect(overview.locator('[aria-label="分领域掌握进度条"]')).toBeVisible()
 
   const strengthCard = page.getByRole('region', { name: '当前优势知识点' })
-  await expect(strengthCard).toContainText('当前优势 (0)')
+  await expect(strengthCard).toContainText('已掌握 (0)')
   await expect(strengthCard).toContainText('尚未形成达到稳定阈值')
 
-  const weaknessCard = page.getByRole('region', { name: '当前不足与薄弱短板' })
-  await expect(weaknessCard).toContainText('当前不足 (0)')
+  const weaknessCard = page.getByRole('region', { name: '当前薄弱知识点' })
+  await expect(weaknessCard).toContainText('待突破 (0)')
   await expect(weaknessCard).toContainText('暂未发现已确认低于阈值的薄弱知识点')
-
-  const goalSection = page.getByRole('region', { name: '学习目标与阶段验证' })
-  await expect(goalSection).toContainText('目标版本 v1')
-  await expect(goalSection).toContainText('每天 15 分钟')
-
-  const validationBox = goalSection.locator('.validation')
-  await expect(validationBox).toContainText('证据不足，无法比较')
-  await expect(validationBox).toContainText('还没有可用于对比的独立验证记录。')
-  await expect(validationBox).toContainText('每个知识点需要至少 3 道独立未见题的基线记录与 3 道复测记录，才能进行可观察对比。')
 
   // 缺证据状态不得把未测领域/知识点渲染成 0% 或 0 分。
   const freshText = await page.evaluate(() => document.body.innerText)
@@ -111,7 +114,8 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   }
 
   // 修改并保存目标版本 v2
-  await goalSection.getByRole('button', { name: '修改目标' }).click()
+  await page.locator('.rail-btn', { hasText: '真实考试' }).click()
+  await goalSection.getByRole('button', { name: '调整学习目标' }).click()
   await expect(goalSection.locator('.goal-form')).toBeVisible()
   await goalSection.getByLabel(/科目目标分/).fill('95')
   await goalSection.getByRole('button', { name: '保存目标' }).click()
@@ -125,6 +129,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
 
 test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与多轮启发式对话不泄题', async ({ page }) => {
   await enterSpace(page)
+  await page.getByRole('button', { name: /自由练习/ }).click()
 
   const lobby = page.getByRole('region', { name: '智能综合练习编排' })
   await expect(lobby).toBeVisible()
@@ -179,7 +184,7 @@ test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与�
 
 test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测答对形成可观察改善判决', async ({ page }) => {
   await enterSpace(page)
-  await navTab(page, /知识点展示/).click()
+  await page.getByRole('button', { name: /知识点图谱/ }).click()
 
   // 通过图谱（或清单）定位到「实数与无理数概念及估算」发起阶段诊断基线测试
   const graphSection = page.getByRole('region', { name: '知识点关系图谱展示' })
@@ -211,11 +216,13 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   }
   await expect(page.getByRole('region', { name: '本轮练习结算与错题讲解' })).toContainText('待引导订正错题 3 题')
 
-  // 前往「成长状态」查看：该知识点立即进入「当前不足」，且支持一键跳转针对练习
-  await navTab(page, /成长状态/).click()
-  const weaknessCard = page.getByRole('region', { name: '当前不足与薄弱短板' })
+  // 前往「成长」查看：该知识点立即进入「待突破」，且支持一键跳转针对练习
+  await navTab(page, /^成长/).click()
+  await page.getByRole('button', { name: /独立复测/ }).click()
+  await expect(page.getByRole('region', { name: '独立未见题复测' }).locator('.validation')).toContainText('证据不足，无法比较')
+  await page.getByRole('button', { name: /知识掌握/ }).click()
+  const weaknessCard = page.getByRole('region', { name: '当前薄弱知识点' })
   await expect(weaknessCard).toContainText('实数与无理数概念及估算')
-  await expect(page.getByRole('region', { name: '学习目标与阶段验证' }).locator('.validation')).toContainText('证据不足，无法比较')
 
   const weakRow = weaknessCard.locator('li', { hasText: '实数与无理数概念及估算' })
   await weakRow.getByRole('button', { name: '针对练习' }).click()
@@ -237,10 +244,11 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   }
   await expect(page.getByRole('region', { name: '本轮练习结算与错题讲解' })).toContainText('本轮已作答的客观题全部掌握！')
 
-  // 回到「成长状态」查看同一明确候选知识点的阶段对比：基线 0% → 复测 100%
-  await navTab(page, /成长状态/).click()
+  // 回到「成长」查看同一明确候选知识点的阶段对比：基线 0% → 复测 100%
+  await navTab(page, /^成长/).click()
   await page.getByRole('button', { name: '刷新状态' }).click()
-  const verdict = page.getByRole('region', { name: '学习目标与阶段验证' }).locator('.validation')
+  await page.getByRole('button', { name: /独立复测/ }).click()
+  const verdict = page.getByRole('region', { name: '独立未见题复测' }).locator('.validation')
   await expect(verdict).toContainText('可观察对比：基线 → 复测')
   const row = comparisonRow(page, '实数与无理数概念及估算', verdict)
   await expect(row).toContainText('复测高于基线')
@@ -648,7 +656,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
 
   // 切换至学生端「校考复盘」：先看台账目录，确认不展示「日常练习错题回顾」，再钻取进入单场三步引导复盘
   await enterSpace(page)
-  await navTab(page, /校考复盘/).click()
+  await navTab(page, /^复盘/).click()
   const reflectionRegion = page.getByRole('region', { name: '校考复盘工作台' })
   await expect(reflectionRegion).toBeVisible()
   await expect(reflectionRegion.locator('h2')).toHaveText('校考复盘')
@@ -722,7 +730,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
 
   // 切回学生端确认：已确认题干显示 KaTeX 公式与「我当时的作答」，家长留言可见
   await enterSpace(page)
-  await navTab(page, /校考复盘/).click()
+  await navTab(page, /^复盘/).click()
   const stuExamTile = page.getByRole('region', { name: '校考复盘工作台' }).locator('article.reflection-exam-tile', {
     hasText: '十月数学待核明细演示',
   })
@@ -892,7 +900,7 @@ test('J6 本机记住令牌：冷启动免输入、退出即清除、失效令�
   await expect(page.getByRole('navigation', { name: '主要视图' })).toBeVisible()
   await expect(page.getByLabel('访问令牌')).toHaveCount(0)
   await expect(page.getByRole('status')).toContainText('已用本机记住的令牌自动进入')
-  await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '学习概览' })).toBeVisible()
 
   await page.getByRole('button', { name: '退出' }).click()
   await expect(page.getByLabel('访问令牌')).toBeVisible()
@@ -947,7 +955,7 @@ test('J6b 凭据门禁安全整改：废弃旧键清理、未主动勾选不持�
 
 test('J7 知识图谱交互展示：Vue Flow 关系图谱、脉络聚焦、领域筛选、选学排除与未掌握高亮', async ({ page }) => {
   await enterSpace(page)
-  await navTab(page, /知识点展示/).click()
+  await page.getByRole('button', { name: /知识点图谱/ }).click()
 
   const section = page.getByRole('region', { name: '知识点关系图谱展示' })
   await expect(section).toBeVisible()
@@ -1054,6 +1062,7 @@ test('J8 管理端知识点审核：同步候选→按课标生成审核依据�
 
 test('J9 会话续答：未完成练习刷新后自动恢复同一会话与题干，交卷后无残留', async ({ page }) => {
   await enterSpace(page)
+  await page.getByRole('button', { name: /自由练习/ }).click()
 
   const lobby = page.getByRole('region', { name: '智能综合练习编排' })
   await lobby.getByRole('radio', { name: /阶段诊断/ }).click()
@@ -1068,6 +1077,7 @@ test('J9 会话续答：未完成练习刷新后自动恢复同一会话与题�
   await page.reload()
   await page.getByLabel('访问令牌').fill(STUDENT_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
+  await page.getByRole('button', { name: /自由练习/ }).click()
 
   await expect(page.getByRole('status')).toContainText('已恢复上次未完成的练习会话')
   await expect(page.getByRole('region', { name: '本轮练习进度' })).toContainText('已完成 0 / 3 题')
@@ -1082,6 +1092,7 @@ test('J9 会话续答：未完成练习刷新后自动恢复同一会话与题�
   await page.reload()
   await page.getByLabel('访问令牌').fill(STUDENT_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
+  await page.getByRole('button', { name: /自由练习/ }).click()
   await expect(page.getByRole('status')).not.toContainText('已恢复上次未完成的练习会话')
   await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
 
@@ -2427,6 +2438,7 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
 test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一闭环', async ({ page }) => {
   // 1. 学生端练习页方案 2 错题卡显示错答与正解具体内容、统一称呼「我的书童」并回放 J2 对话
   await enterSpace(page)
+  await page.getByRole('button', { name: /自由练习/ }).click()
   await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
   await page.getByRole('tab', { name: /近期错题回顾/ }).click()
   const reviewRegion = page.getByRole('region', { name: '近期错题与引导复习' })
@@ -2458,7 +2470,7 @@ test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一
 
   // 3. 学生端重新进入「近期错题回顾」工作台，看到 Level 2 改进对策并可一键跳转定向练一轮
   await enterSpace(page)
-  await page.getByRole('tab', { name: /近期错题回顾/ }).click()
+  await page.getByRole('button', { name: /近期错题/ }).click()
   const reviewRegionAfter = page.getByRole('region', { name: '近期错题与引导复习' })
   await reviewRegionAfter.getByRole('button', { name: /继续对话/ }).first().click()
   const adoptedBox = page.getByLabel('家长或老师选定的改进对策')
@@ -2475,7 +2487,7 @@ test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一
 
 test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置联动', async ({ page }) => {
   await enterSpace(page)
-  await navTab(page, /知识点展示/).click()
+  await page.getByRole('button', { name: /知识点图谱/ }).click()
 
   const section = page.getByRole('region', { name: '知识点关系图谱展示' })
   await expect(section).toBeVisible()
@@ -2544,7 +2556,7 @@ test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置�
 
   // 4. 切回学生端验证：知识合成工坊已隐藏，迷雾探险显示 2 颗护盾
   await enterSpace(page)
-  await navTab(page, /知识点展示/).click()
+  await page.getByRole('button', { name: /知识点图谱/ }).click()
   await expect(page.getByRole('button', { name: /知识合成工坊/ })).toHaveCount(0)
   await page.getByRole('button', { name: /迷雾科技树探险/ }).click()
   await expect(page.getByLabel('当前剩余护盾 2 颗')).toBeVisible()
@@ -2675,13 +2687,10 @@ test('R2 五科方向独立于所选学科及道法空态（虚构测试数据�
     } })
   })
   await enterSpace(page)
-  await navTab(page, /成长状态/).click()
-  const overview = page.getByLabel('五科整体努力方向')
-  await expect(overview.locator('li')).toHaveCount(5)
-  await expect(overview).toContainText('虚构测试数学关注')
+  await navTab(page, /^成长/).click()
+  await page.getByRole('button', { name: /知识掌握/ }).click()
   await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '道法', exact: true }).click()
-  await expect(overview).toContainText('虚构测试数学关注')
-  await expect(page.getByText('道法知识点映射尚待审核，当前无法判断知识点掌握情况')).toBeVisible()
+  await expect(page.getByRole('region', { name: '道法教材索引与个人标注' })).toBeVisible()
   await expect(page.locator('.growth-kpis')).toHaveCount(0)
   await expect(page.getByRole('region', { name: '当前优势知识点' })).toHaveCount(0)
 })

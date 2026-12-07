@@ -595,22 +595,26 @@ export function buildKnowledgeFlowGraph(
       source: e.source,
       target: e.target,
       type: isCrossDomain ? 'default' : 'smoothstep',
+      zIndex: isActive || focusOnly ? 10 : 0,
       animated: false,
       focusable: false,
       selectable: false,
       label: isActive || focusOnly ? e.relation || '前置支撑' : undefined,
-      labelShowBg: false,
+      labelShowBg: isActive || focusOnly,
+      labelBgPadding: [6, 4],
+      labelBgBorderRadius: 5,
       labelStyle: isActive || focusOnly
         ? {
-            fill: '#000000',
+            fill: '#233c36',
             fontWeight: 700,
-            fontSize: '11px',
+            fontSize: '12px',
           }
         : undefined,
       labelBgStyle: {
-        fill: 'transparent',
-        fillOpacity: 0,
-        stroke: 'none',
+        fill: '#f9faf7',
+        fillOpacity: 1,
+        stroke: lineageRole === 'upstream' ? '#d97724' : lineageRole === 'downstream' ? '#265d75' : '#c8d4c9',
+        strokeWidth: 1,
       },
       style: {
         stroke,
@@ -632,6 +636,9 @@ export function buildKnowledgeFlowGraph(
       },
     })
   })
+
+  // 激活/带标签的边排在数组末尾，确保 SVG 绘制顺序位于普通边与跨领域虚线之上，标签不被其他连线穿过
+  edges.sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
 
   return {
     nodes,
