@@ -16,12 +16,16 @@ export async function exerciseP3(
   let later2ItemId = ''
   const marker = `P3-${Date.now()}`
 
-  await exerciseP2(page, request, step, async () => {})
+  const fixture = await exerciseP2(page, request, step, async () => {})
 
   await step('09 补录两次后续真实校考与非专项学科失分复盘', async () => {
     const obs0 = await p2Get(request, '/api/student/growth/observations?subject=math')
     expect(obs0.threads.length).toBeGreaterThanOrEqual(1)
-    const mathThread = obs0.threads[0]
+    const matchingThreads = obs0.threads.filter(
+      (thread: { anchor: { item_id: string } }) => thread.anchor.item_id === fixture.sourceItemId,
+    )
+    expect(matchingThreads).toHaveLength(1)
+    const mathThread = matchingThreads[0]
     prevItemId = mathThread.anchor.item_id
     expect(['passed', 'needs_remediation']).toContain(mathThread.latest_training_status)
 
@@ -137,8 +141,13 @@ export async function exerciseP3(
     await expect(queue).toContainText(`${marker}后续校考二`)
 
     // 载入第一组配对并核实九维与复选框已强制清空
-    const firstCard = queue.locator('article').filter({ hasText: `${marker}后续校考一` }).first()
+    const firstCard = queue.locator('article')
+      .filter({ hasText: `${fixture.marker}函数失分题` })
+      .filter({ hasText: `${marker}-L1` })
+    await expect(firstCard).toHaveCount(1)
     await firstCard.getByRole('button', { name: '载入此配对审核', exact: true }).click()
+    await expect(reviewDetails.getByLabel('前次考试条目')).toHaveValue(fixture.sourceItemId)
+    await expect(reviewDetails.getByLabel('后次考试条目')).toHaveValue(later1ItemId)
     const dimLabels = [
       '学科',
       '知识点',
@@ -161,17 +170,30 @@ export async function exerciseP3(
       r => r.url().endsWith('/api/admin/growth/comparisons') && r.request().method() === 'POST',
     )
     await reviewDetails.getByRole('button', { name: '确认可比', exact: true }).click()
-    expect((await saveRes1).ok()).toBeTruthy()
+    const saved1 = await saveRes1
+    expect(saved1.ok()).toBeTruthy()
+    expect(saved1.request().postDataJSON()).toMatchObject({
+      previous_item_id: fixture.sourceItemId, later_item_id: later1ItemId,
+    })
 
     // 载入第二组配对并判定不可比
-    const secondCard = queue.locator('article').filter({ hasText: `${marker}后续校考二` }).first()
+    const secondCard = queue.locator('article')
+      .filter({ hasText: `${fixture.marker}函数失分题` })
+      .filter({ hasText: `${marker}-L2` })
+    await expect(secondCard).toHaveCount(1)
     await secondCard.getByRole('button', { name: '载入此配对审核', exact: true }).click()
+    await expect(reviewDetails.getByLabel('前次考试条目')).toHaveValue(fixture.sourceItemId)
+    await expect(reviewDetails.getByLabel('后次考试条目')).toHaveValue(later2ItemId)
     await reviewDetails.getByLabel('审核理由', { exact: true }).fill('题干条件差异大，不可比')
     const saveRes2 = page.waitForResponse(
       r => r.url().endsWith('/api/admin/growth/comparisons') && r.request().method() === 'POST',
     )
     await reviewDetails.getByRole('button', { name: '拒绝比较／撤销', exact: true }).click()
-    expect((await saveRes2).ok()).toBeTruthy()
+    const saved2 = await saveRes2
+    expect(saved2.ok()).toBeTruthy()
+    expect(saved2.request().postDataJSON()).toMatchObject({
+      previous_item_id: fixture.sourceItemId, later_item_id: later2ItemId,
+    })
     await evidence(page, 'p3-admin-reviewed')
   })
 
@@ -183,11 +205,15 @@ export async function exerciseP3(
 
     const panel = page.getByRole('region', { name: 'P3 效果观察闭环', exact: true })
     await expect(panel).toBeVisible()
-    await expect(panel).toContainText(`${marker}后续校考一`)
-    await expect(panel).toContainText('人工核实可比（真实校考事实）')
-    await expect(panel).toContainText('得分高于前次')
-    await expect(panel).toContainText(`${marker}后续校考二`)
-    await expect(panel).toContainText('人工判定不可比／证据不足')
+    const mathAnchor = panel.getByRole('article', {
+      name: `校考失分锚点 ${fixture.marker}校考 第${fixture.marker}函数失分题题`, exact: true,
+    })
+    await expect(mathAnchor).toHaveCount(1)
+    await expect(mathAnchor).toContainText(`${marker}后续校考一`)
+    await expect(mathAnchor).toContainText('人工核实可比（真实校考事实）')
+    await expect(mathAnchor).toContainText('得分高于前次')
+    await expect(mathAnchor).toContainText(`${marker}后续校考二`)
+    await expect(mathAnchor).toContainText('人工判定不可比／证据不足')
     await expect(panel).toContainText('客观未见题独立复测')
 
     // 确认三类证据隔离与答案保护（观察接口绝无泄露）
@@ -195,7 +221,15 @@ export async function exerciseP3(
     const rawMath = JSON.stringify(obsMath)
     expect(rawMath).not.toContain('missing_steps')
     expect(rawMath).not.toContain('reference_answer')
-    expect(obsMath.threads[0].later_comparisons.length).toBe(2)
+    const matchingThreads = obsMath.threads.filter(
+      (thread: { anchor: { item_id: string } }) => thread.anchor.item_id === fixture.sourceItemId,
+    )
+    expect(matchingThreads).toHaveLength(1)
+    expect(matchingThreads[0].later_comparisons.length).toBe(2)
+    expect(matchingThreads[0].later_comparisons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ previous_item_id: fixture.sourceItemId, later_item_id: later1ItemId }),
+      expect.objectContaining({ previous_item_id: fixture.sourceItemId, later_item_id: later2ItemId }),
+    ]))
 
     await evidence(page, 'p3-student-math')
 
