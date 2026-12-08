@@ -4397,3 +4397,19 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
     grid-template-columns: 1fr;
   }
 }
+
+/* D4: 管理端 5 阶段单行紧凑排布 & 知识点目录局部滚动 */
+.stage-strip.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 960px) {
+  .stage-strip.cols-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.candidate-scroll-list {
+  max-height: clamp(320px, 52vh, 520px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+}

@@ -9,7 +9,8 @@ import {
   type SchoolSubject,
   type Subject,
 } from '../../api'
-import type { AdminViewId } from '../../copy'
+import { ATTACHMENT_STATUS_LABELS, type AdminViewId } from '../../copy'
+import { getReportMatchStateLabel, getReportStatusLabel } from '../../config/knowledge'
 import type { LedgerSubTab } from '../../views/AdminView.vue'
 import type { ExamTabId } from './SchoolExamCard.vue'
 
@@ -48,6 +49,8 @@ const emit = defineEmits<{
 }>()
 
 const filterArea = ref<'all' | 'exams' | 'diagnostics' | 'ledger' | 'knowledge'>('all')
+const filterSubject = ref<string>('all')
+const filterSubType = ref<'all' | 'report' | 'compare' | 'other'>('all')
 const items = ref<TodoItem[]>([])
 const moduleStatus = ref<Record<'exams' | 'diagnostics' | 'ledger' | 'knowledge', ModuleStatus>>({
   exams: 'loading',
@@ -61,8 +64,20 @@ const isAnyLoading = computed(() => Object.values(moduleStatus.value).some(s => 
 const failedModules = computed(() =>
   (['exams', 'diagnostics', 'ledger', 'knowledge'] as const).filter(k => moduleStatus.value[k] === 'error'),
 )
+const availableSubjects = computed(() => {
+  const set = new Set(items.value.map(it => it.subjectLabel))
+  return Array.from(set)
+})
+
 const visibleItems = computed(() =>
-  items.value.filter(it => filterArea.value === 'all' || it.area === filterArea.value),
+  items.value.filter(it => {
+    if (filterArea.value !== 'all' && it.area !== filterArea.value) return false
+    if (filterSubject.value !== 'all' && it.subjectLabel !== filterSubject.value) return false
+    if (filterSubType.value === 'report' && !it.id.startsWith('rep-')) return false
+    if (filterSubType.value === 'compare' && !it.id.startsWith('cmp-')) return false
+    if (filterSubType.value === 'other' && (it.id.startsWith('rep-') || it.id.startsWith('cmp-'))) return false
+    return true
+  }),
 )
 
 const areaLabels: Record<'exams' | 'diagnostics' | 'ledger' | 'knowledge', string> = {
@@ -137,8 +152,8 @@ async function loadAll() {
             area: 'exams',
             areaLabel: '学校考试',
             subjectLabel: '全科报告',
-            title: `核对并确认校考报告：${rep.title}`,
-            detail: `匹配状态：${rep.match_state ?? rep.status}`,
+            title: `核对并确认学校考试报告：${rep.title}`,
+            detail: `匹配状态：${rep.match_state ? getReportMatchStateLabel(rep.match_state) : getReportStatusLabel(rep.status)}`,
             target: { view: 'exams', examSubject: 'math', examTab: 'scores', scoreStep: 'reports', reportId: rep.id },
           })
         }
@@ -149,7 +164,7 @@ async function loadAll() {
           id: `cmp-${obs.previous_item_id}-${obs.later_item_id}`,
           area: 'exams',
           areaLabel: '学校考试',
-          subjectLabel: SCHOOL_SUBJECT_LABELS[subj] ?? obs.subject,
+          subjectLabel: SCHOOL_SUBJECT_LABELS[subj] ?? '未知学科',
           title: `九维可比性审核：${obs.knowledge_name}`,
           detail: `${obs.previous_exam_title} → ${obs.later_exam_title}（${obs.queue_reason === 'stale_source_snapshot' ? '源快照变化需重审' : '新后续校考待审'}）`,
           target: {
@@ -206,7 +221,7 @@ async function loadAll() {
             id: `src-${src.id}`,
             area: 'ledger',
             areaLabel: '题库',
-            subjectLabel: SUBJECT_LABELS[s] ?? src.source.subject,
+            subjectLabel: SUBJECT_LABELS[s] ?? '未知学科',
             title: `审核题源与版权：${src.source.title}`,
             detail: `当前状态：未审核（上传新附件后需重审）`,
             target: { view: 'ledger', subject: s, ledgerSubTab: 'sources', sourceId: src.id },
@@ -219,9 +234,9 @@ async function loadAll() {
             id: `att-${src.id}-${pendingAtt.id}`,
             area: 'ledger',
             areaLabel: '题库',
-            subjectLabel: SUBJECT_LABELS[s] ?? src.source.subject,
+            subjectLabel: SUBJECT_LABELS[s] ?? '未知学科',
             title: `附件解析与确认导入：${pendingAtt.filename}`,
-            detail: `题源：${src.source.title} · 状态：${pendingAtt.status}`,
+            detail: `题源：${src.source.title} · 状态：${ATTACHMENT_STATUS_LABELS[pendingAtt.status] ?? '待处理'}`,
             target: { view: 'ledger', subject: s, ledgerSubTab: 'attachments', sourceId: src.id },
           })
         }
@@ -233,8 +248,8 @@ async function loadAll() {
           area: 'ledger',
           areaLabel: '题库',
           subjectLabel: '专项训练题',
-          title: `审核或发布 P2 专项训练题（${pendingP2.length} 题待处理）`,
-          detail: `区分 training（变式/开卷）与 reserved（限时独立检验）池`,
+          title: `审核或发布专项训练题（${pendingP2.length} 题待处理）`,
+          detail: `区分训练池（变式/开卷）与保留题池（限时独立检验）`,
           target: { view: 'ledger', subject: 'math', ledgerSubTab: 'versions' },
         })
       }
@@ -370,12 +385,33 @@ onMounted(() => { void loadAll() })
             <span v-else class="chip wait">已定位 {{ visibleItems.length }} 项</span>
           </div>
 
+          <div v-if="items.length > 0" class="todo-filter-strip">
+            <div class="filter-pills" role="group" aria-label="按待办类型筛选">
+              <button type="button" :class="['chip-btn', filterSubType === 'all' ? 'selected' : '']" @click="filterSubType = 'all'">全部类型</button>
+              <button type="button" :class="['chip-btn', filterSubType === 'report' ? 'selected' : '']" @click="filterSubType = 'report'">报告核对</button>
+              <button type="button" :class="['chip-btn', filterSubType === 'compare' ? 'selected' : '']" @click="filterSubType = 'compare'">九维可比</button>
+              <button type="button" :class="['chip-btn', filterSubType === 'other' ? 'selected' : '']" @click="filterSubType = 'other'">其他事项</button>
+            </div>
+            <div v-if="availableSubjects.length > 1" class="filter-pills" role="group" aria-label="按学科筛选待办">
+              <button type="button" :class="['chip-btn', filterSubject === 'all' ? 'selected' : '']" @click="filterSubject = 'all'">全部学科</button>
+              <button
+                v-for="s in availableSubjects"
+                :key="s"
+                type="button"
+                :class="['chip-btn', filterSubject === s ? 'selected' : '']"
+                @click="filterSubject = s"
+              >
+                {{ s }}
+              </button>
+            </div>
+          </div>
+
           <p v-if="isAnyLoading" class="muted" role="status">正在读取各业务模块待办状态…</p>
           <p v-else-if="failedModules.length === 0 && visibleItems.length === 0" class="muted">
             当前筛选范围内可自动统计的事项为零待办。下方「无法自动统计」入口仍需按需进入模块核查。
           </p>
 
-          <div v-if="visibleItems.length > 0" class="todo-queue-list">
+          <div v-if="visibleItems.length > 0" class="todo-queue-list wb-scroll-col">
             <button
               v-for="it in visibleItems"
               :key="it.id"
@@ -429,5 +465,7 @@ onMounted(() => { void loadAll() })
 
 <style scoped>
 .todo-error-card { border-color: #d97724; background: #fff8f3; }
+.todo-filter-strip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
 .todo-queue-list { display: grid; }
+.todo-queue-list.wb-scroll-col { max-height: clamp(320px, 50vh, 500px); }
 </style>

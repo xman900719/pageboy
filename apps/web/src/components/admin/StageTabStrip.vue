@@ -19,7 +19,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', id: string): void
 }>()
 
-const colsClass = props.groups.length <= 3 ? 'cols-3' : 'cols-4'
+const colsClass = props.groups.length <= 3 ? 'cols-3' : props.groups.length === 4 ? 'cols-4' : 'cols-5'
 
 function resolvedPanelPrefix(): string {
   return props.panelIdPrefix || `${props.idPrefix}-panel-`

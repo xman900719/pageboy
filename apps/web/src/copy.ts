@@ -147,8 +147,61 @@ export function fmtBytes(size: number): string {
   return `${size} B`
 }
 
+const BEIJING_TZ = 'Asia/Shanghai'
+
+function parseIsoDate(iso: string): Date | null {
+  if (!iso || !iso.trim()) return null
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(iso.trim()) ? `${iso.trim()}T00:00:00+08:00` : iso.trim()
+  const d = new Date(normalized)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** 统一北京时间完整格式（YYYY-MM-DD HH:mm），确保跨日/跨月按东八区准确展示 */
+export function formatBeijingDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = parseIsoDate(iso)
+  if (!d) return iso
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: BEIJING_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d)
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`
+}
+
+/** 统一北京时间日期格式（YYYY-MM-DD） */
+export function formatBeijingDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = parseIsoDate(iso)
+  if (!d) return iso
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: BEIJING_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d)
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+/** 返回当前北京时间日期（YYYY-MM-DD），避免 UTC 00:00-08:00 跨日偏差 */
+export function todayBeijingDate(now: Date = new Date()): string {
+  return formatBeijingDate(now.toISOString())
+}
+
+/** 返回当前北京时间年月（YYYY-MM），避免 UTC 跨月偏差 */
+export function todayBeijingMonth(now: Date = new Date()): string {
+  return todayBeijingDate(now).slice(0, 7)
+}
+
 export function shortTime(iso: string): string {
-  return iso.slice(5, 16).replace('T', ' ')
+  const full = formatBeijingDateTime(iso)
+  return full.length >= 16 ? full.slice(5, 16) : full
 }
 
 export function excerpt(text: string, length = 26): string {
