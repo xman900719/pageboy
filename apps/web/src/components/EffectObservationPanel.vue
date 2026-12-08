@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   describeError,
   type ApiClient,
@@ -15,7 +15,7 @@ import {
   formatTimingRelation,
   formatTrainingStatus,
 } from '../p3State'
-import { P2_STAGE_LABELS, P2_STATUS_LABELS, VALIDATION_HEADLINES } from '../copy'
+import { P2_STAGE_LABELS, P2_STATUS_LABELS, SCORING_LABELS, VALIDATION_HEADLINES } from '../copy'
 import Note from './Note.vue'
 
 const props = defineProps<{
@@ -30,9 +30,27 @@ const emit = defineEmits<{
 }>()
 
 const observation = ref<GrowthObservationResponse | null>(null)
+const selectedAnchorId = ref<string | null>(null)
 const loading = ref(false)
 const error = ref('')
 let loadVersion = 0
+
+const VERDICT_LABELS: Record<string, string> = {
+  comparable: '确认可比',
+  cannot_compare: '不可比',
+  evidence_insufficient: '证据不足',
+}
+
+function formatVerdict(v: string | null | undefined): string {
+  if (!v) return '未判定'
+  return VERDICT_LABELS[v] ?? '历史审核结论'
+}
+
+const selectedThread = computed<P3ObservationThread | null>(() => {
+  const list = observation.value?.threads ?? []
+  if (list.length === 0) return null
+  return list.find(t => t.anchor.item_id === selectedAnchorId.value) ?? list[0] ?? null
+})
 
 async function loadObservations() {
   const version = ++loadVersion
@@ -40,10 +58,12 @@ async function loadObservations() {
   loading.value = true
   error.value = ''
   observation.value = null
+  selectedAnchorId.value = null
   try {
     const res = await props.client.studentGrowthObservations(subject)
     if (version === loadVersion) {
       observation.value = res
+      selectedAnchorId.value = res.threads[0]?.anchor.item_id ?? null
     }
   } catch (e) {
     if (version === loadVersion) {
@@ -81,12 +101,12 @@ function goReflection(thread: P3ObservationThread) {
 </script>
 
 <template>
-  <section class="card p3-observation-card" aria-label="P3 效果观察闭环">
+  <section class="card p3-observation-card" aria-label="学习效果观察闭环">
     <div class="card-head">
       <div>
         <h2>效果观察闭环</h2>
         <p class="card-sub">
-          严格区分真实校考表现（权威）、独立未见题复测与 P2 训练过程记录，不做分数预测或因果归因。
+          严格区分学校考试表现（权威）、独立未见题复测与专项训练过程记录，不做分数预测或因果归因。
         </p>
       </div>
       <button type="button" class="secondary small" :disabled="loading" @click="loadObservations">
@@ -98,16 +118,9 @@ function goReflection(thread: P3ObservationThread) {
       效果观察加载受限（不影响上方既有成长档案）：{{ error }}
     </Note>
 
-    <p v-else-if="loading && !observation" class="muted">正在整理真实校考、训练链与复测观察记录…</p>
+    <p v-else-if="loading && !observation" class="muted">正在整理学校考试、训练链与复测观察记录…</p>
 
     <template v-else-if="observation">
-      <Note tone="neutral">
-        {{ observation.disclaimer }}
-        <span v-if="observation.knowledge_mapping_status === 'mapping_pending'">
-          · 道法知识点映射当前处于人工待审核状态（不使用 85% 数学自检门槛）。
-        </span>
-      </Note>
-
       <div class="p3-summary-grid" aria-label="双维度观察统计">
         <div class="p3-stat-box">
           <span class="muted">锚点失分题</span>
@@ -124,67 +137,91 @@ function goReflection(thread: P3ObservationThread) {
           <strong>{{ observation.comparison_status_counts.awaiting_comparison_review ?? 0 }}</strong>
         </div>
         <div class="p3-stat-box">
-          <span class="muted">已核实可比校考</span>
+          <span class="muted">已核实可比学校考试</span>
           <strong>{{ observation.comparison_status_counts.verified_comparable ?? 0 }}</strong>
         </div>
       </div>
 
-      <!-- 1. 真实校考失分锚点 → 训练链 → 后续校考配对 -->
+      <!-- 1. 左锚点摘要列表 + 右当前锚点详情（消除长列表垂直平铺） -->
       <div v-if="observation.threads.length === 0" class="p3-empty muted">
-        当前学科暂无已确认校考失分锚点；完成校考录分与知识点确认后将自动形成观察链。
+        当前学科暂无已确认学校考试失分锚点；完成学校考试录分与知识点确认后将自动形成观察链。
       </div>
 
-      <div v-else class="p3-thread-list">
+      <div v-else class="wb-split-panel">
+        <div class="wb-list-col" role="tablist" aria-label="学校考试失分锚点列表">
+          <button
+            v-for="th in observation.threads"
+            :key="th.anchor.item_id"
+            type="button"
+            role="tab"
+            :aria-selected="selectedThread?.anchor.item_id === th.anchor.item_id"
+            :class="['wb-list-item', selectedThread?.anchor.item_id === th.anchor.item_id ? 'active' : '']"
+            @click="selectedAnchorId = th.anchor.item_id"
+          >
+            <div class="wb-list-item-top">
+              <b>第 {{ th.anchor.question_label }} 题 · {{ th.anchor.knowledge_name }}</b>
+              <span class="bad-txt">{{ th.anchor.earned_points }}/{{ th.anchor.max_points }}</span>
+            </div>
+            <div class="wb-list-item-sub">
+              <span>{{ th.anchor.exam_title }}（{{ th.anchor.exam_date }}）</span>
+            </div>
+            <div class="p3-badges">
+              <span class="chip tiny">{{ formatTrainingStatus(th.latest_training_status) }}</span>
+              <span v-if="th.later_comparisons.length > 0" class="chip tiny">后续配对 {{ th.later_comparisons.length }}</span>
+            </div>
+          </button>
+        </div>
+
         <article
-          v-for="thread in observation.threads"
-          :key="thread.anchor.item_id"
-          class="p3-thread-item"
-          :aria-label="`校考失分锚点 ${thread.anchor.exam_title} 第${thread.anchor.question_label}题`"
+          v-if="selectedThread"
+          :key="selectedThread.anchor.item_id"
+          class="p3-thread-item wb-detail-col"
+          :aria-label="`校考失分锚点 ${selectedThread.anchor.exam_title} 第${selectedThread.anchor.question_label}题`"
         >
           <header class="p3-thread-head">
             <div>
-              <strong>{{ thread.anchor.exam_title }} · 第 {{ thread.anchor.question_label }} 题</strong>
+              <strong>{{ selectedThread.anchor.exam_title }} · 第 {{ selectedThread.anchor.question_label }} 题</strong>
               <span class="muted">
-                （{{ thread.anchor.exam_date }} · {{ thread.anchor.knowledge_name }} · 得分 {{ thread.anchor.earned_points }} / {{ thread.anchor.max_points }}）
+                （{{ selectedThread.anchor.exam_date }} · {{ selectedThread.anchor.knowledge_name }} · 得分 {{ selectedThread.anchor.earned_points }} / {{ selectedThread.anchor.max_points }}）
               </span>
             </div>
             <div class="p3-badges">
-              <span class="chip">{{ formatTrainingStatus(thread.latest_training_status) }}</span>
-              <span class="chip">{{ formatReflectionStatus(thread.anchor.reflection_status) }}</span>
+              <span class="chip">{{ formatTrainingStatus(selectedThread.latest_training_status) }}</span>
+              <span class="chip">{{ formatReflectionStatus(selectedThread.anchor.reflection_status) }}</span>
             </div>
           </header>
 
           <!-- 维度 A：训练过程区 -->
           <div class="p3-subpanel">
             <div class="p3-subpanel-head">
-              <strong>P2 训练过程记录</strong>
+              <strong>专项训练过程记录</strong>
               <button
                 v-if="subject === 'math' || subject === 'ethics'"
                 type="button"
                 class="secondary small"
-                @click="goTraining(thread)"
+                @click="goTraining(selectedThread)"
               >
                 {{
-                  thread.latest_training_status === 'needs_remediation'
+                  selectedThread.latest_training_status === 'needs_remediation'
                     ? '开启新训练链'
-                    : thread.training_chains.length === 0
+                    : selectedThread.training_chains.length === 0
                       ? '开始针对性训练'
                       : '查看／新开训练'
                 }}
               </button>
-              <button v-else type="button" class="secondary small" @click="goReflection(thread)">
-                前往校考复盘
+              <button v-else type="button" class="secondary small" @click="goReflection(selectedThread)">
+                前往学校考试复盘
               </button>
             </div>
 
             <p v-if="subject !== 'math' && subject !== 'ethics'" class="muted">
-              本学科以校考逐题复盘与客观独立复测为主（复盘状态：{{ formatReflectionStatus(thread.anchor.reflection_status) }}）。
+              本学科以学校考试逐题复盘与客观独立复测为主（复盘状态：{{ formatReflectionStatus(selectedThread.anchor.reflection_status) }}）。
             </p>
-            <p v-else-if="thread.training_chains.length === 0" class="muted">
+            <p v-else-if="selectedThread.training_chains.length === 0" class="muted">
               尚未关联针对性训练链。
             </p>
             <ul v-else class="p3-chain-list">
-              <li v-for="(chain, chainIdx) in thread.training_chains" :key="chain.chain_id" class="p3-chain-row">
+              <li v-for="(chain, chainIdx) in selectedThread.training_chains" :key="chain.chain_id" class="p3-chain-row">
                 <div>
                   <strong>第 {{ chainIdx + 1 }} 轮训练</strong>
                   · {{ formatTrainingStatus(chain.training_status) }}
@@ -193,7 +230,7 @@ function goReflection(thread: P3ObservationThread) {
                   </span>
                 </div>
                 <div v-if="chain.self_check_summary" class="muted">
-                  {{ chain.self_check_summary.scoring_origin }}：
+                  {{ SCORING_LABELS[chain.self_check_summary.scoring_origin] ?? '训练自检记录' }}：
                   <template v-if="chain.self_check_summary.complete">
                     {{ chain.self_check_summary.earned }} / {{ chain.self_check_summary.max_points }} 分
                     · 缺失步骤 {{ chain.self_check_summary.missing_step_count }} 项
@@ -201,36 +238,36 @@ function goReflection(thread: P3ObservationThread) {
                   <template v-else>尚未完成逐采分点自检</template>
                 </div>
                 <div v-if="chain.training_status === 'assessment_unavailable'" class="muted">
-                  提示：该已封卷限时会话缺少有效 Rubric 或作答快照，仅保留只读记录，不可恢复作答。
+                  提示：该已封卷限时会话缺少有效采分细则或作答快照，仅保留只读记录，不可恢复作答。
                 </div>
                 <div v-if="chain.training_status === 'data_integrity_issue'" class="muted">
                   提示：该已封卷道法会话存在环节缺失异常，仅保留只读记录，不可恢复作答。
                 </div>
                 <div v-for="st in chain.stages" :key="st.session_id" class="muted">
-                  {{ P2_STAGE_LABELS[st.stage] ?? st.stage }}（{{ P2_STATUS_LABELS[st.status] ?? st.status }}）
+                  {{ P2_STAGE_LABELS[st.stage] ?? '专项训练' }}（{{ P2_STATUS_LABELS[st.status] ?? '状态未知' }}）
                   <template v-if="st.textbook_locations.length > 0">
-                    · 教材：{{ st.textbook_locations.map(l => `${l.chapter ?? '未标注'} P${l.printed_page ?? '?'}`).join('；') }}
+                    · 教材：{{ st.textbook_locations.map(l => `${l.chapter ?? '未标注'} 第${l.printed_page ?? '?'}页`).join('；') }}
                   </template>
                 </div>
               </li>
             </ul>
           </div>
 
-          <!-- 维度 B：后续真实校考观察区 -->
+          <!-- 维度 B：后续学校考试观察区 -->
           <div class="p3-subpanel">
-            <strong>后续真实校考观察（{{ thread.later_comparisons.length }}）</strong>
-            <p v-if="thread.later_comparisons.length === 0" class="muted">
-              尚无后续已确认同考点校考记录，等待后续校考验证。
+            <strong>后续学校考试观察（{{ selectedThread.later_comparisons.length }}）</strong>
+            <p v-if="selectedThread.later_comparisons.length === 0" class="muted">
+              尚无后续已确认同考点学校考试记录，等待后续学校考试验证。
             </p>
             <ul v-else class="p3-comp-list">
               <li
-                v-for="cmp in thread.later_comparisons"
+                v-for="cmp in selectedThread.later_comparisons"
                 :key="`${cmp.previous_item_id}-${cmp.later_item_id}`"
                 class="p3-comp-row"
               >
                 <div class="p3-comp-main">
                   <strong>
-                    {{ cmp.later_exam_title ?? '后续校考' }} · 第 {{ cmp.later_question_label ?? '?' }} 题
+                    {{ cmp.later_exam_title ?? '后续学校考试' }} · 第 {{ cmp.later_question_label ?? '?' }} 题
                   </strong>
                   <span v-if="cmp.later_exam_date" class="muted">
                     （{{ cmp.later_exam_date }} · 得分 {{ cmp.later_earned_points }} / {{ cmp.later_max_points }}）
@@ -250,7 +287,7 @@ function goReflection(thread: P3ObservationThread) {
                   不可比／证据不足理由：{{ cmp.reason }}
                 </p>
                 <p v-if="cmp.comparison_status === 'source_unavailable'" class="muted">
-                  历史审核（{{ cmp.verdict ?? '未知' }}）因原校考或后续校考事实不再可用，已转为只读留存。
+                  历史审核（{{ formatVerdict(cmp.verdict) }}）因原学校考试或后续学校考试事实不再可用，已转为只读留存。
                 </p>
                 <div v-if="cmp.chain_timings.length > 0" class="muted">
                   训练时序：
@@ -266,7 +303,7 @@ function goReflection(thread: P3ObservationThread) {
 
       <!-- 2. 道法独立开卷训练 -->
       <div v-if="observation.standalone_ethics_sessions.length > 0" class="p3-subpanel">
-        <strong>道法独立开卷训练（未绑定校考失分题，{{ observation.standalone_ethics_sessions.length }}）</strong>
+        <strong>道法独立开卷训练（未绑定学校考试失分题，{{ observation.standalone_ethics_sessions.length }}）</strong>
         <ul class="p3-chain-list">
           <li v-for="(es, esIdx) in observation.standalone_ethics_sessions" :key="es.session_id" class="p3-chain-row">
             <span>第 {{ esIdx + 1 }} 轮开卷 · {{ formatTrainingStatus(es.training_status) }}</span>
@@ -279,21 +316,27 @@ function goReflection(thread: P3ObservationThread) {
 
       <!-- 3. 客观独立复测（非道法学科） -->
       <div v-if="!hideObjectiveValidation && observation.objective_validation" class="p3-subpanel">
-        <strong>客观未见题独立复测（小样本观察，与校考及训练隔离）</strong>
+        <strong>客观未见题独立复测（小样本观察，与学校考试及训练隔离）</strong>
         <p class="muted">
-          结论：{{ VALIDATION_HEADLINES[observation.objective_validation.verdict] ?? observation.objective_validation.verdict }} · {{ observation.objective_validation.disclaimer }}
+          结论：{{ VALIDATION_HEADLINES[observation.objective_validation.verdict] ?? '暂无法给出对比结论' }} · {{ observation.objective_validation.disclaimer }}
         </p>
       </div>
+
+      <Note tone="neutral">
+        {{ observation.disclaimer }}
+        <span v-if="observation.knowledge_mapping_status === 'mapping_pending'">
+          · 道法知识点映射当前处于人工待审核状态（不使用 85% 数学自检门槛）。
+        </span>
+      </Note>
     </template>
   </section>
 </template>
 
 <style scoped>
-.p3-observation-card { display: grid; gap: 14px; }
+.p3-observation-card { display: grid; gap: 12px; }
 .p3-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.p3-stat-box { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
-.p3-thread-list { display: grid; gap: 12px; }
-.p3-thread-item { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.p3-stat-box { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 8px 12px; display: grid; gap: 2px; }
+.p3-thread-item { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 12px; display: grid; gap: 10px; align-content: start; background: #fff; }
 .p3-thread-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .p3-badges, .p3-comp-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .p3-subpanel { border-top: 1px dashed var(--border, #e2e8f0); padding-top: 8px; display: grid; gap: 6px; }

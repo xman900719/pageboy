@@ -2157,7 +2157,33 @@ export interface GrowthOpportunity { practice_knowledge_code?: string | null; kn
 export interface GrowthComparison { id: string; previous: {exam_date: string; earned_points: number; max_points: number}; later: {exam_date: string; earned_points: number; max_points: number}; basis: Record<string, {evidence: string; confirmed: boolean}>; change: string }
 export interface LearningContext { subject: LearningSubject; knowledgeCode?: string | null; examId?: string | null; itemId?: string | null; goalId?: string | null; sourceItemIds?: string[]; specialty?: P2Specialty }
 
-export interface TextbookIndex { books: {id: string; grade: number; volume: string; volume_label: string; title?: string; index_status?: string; review_status?: string; source_completeness?: string; missing_source_parts?: string[]}[]; entries: {id: string; book_id: string; page: number; chapter: string; knowledge_codes: string[]; review_status: string; source?: string; pdf_page?: number; verification?: {owner_manual_acceptance?: string}}[] }
+export interface TextbookIndex {
+  books: {
+    id: string
+    grade: number
+    volume: string
+    volume_label: string
+    title?: string
+    publisher?: string
+    approval?: string
+    index_status?: string
+    review_status?: string
+    source_completeness?: string
+    missing_source_parts?: string[]
+    source_review?: { owner_manual_acceptance?: string }
+  }[]
+  entries: {
+    id: string
+    book_id: string
+    page: number
+    chapter: string
+    knowledge_codes: string[]
+    review_status: string
+    source?: string
+    pdf_page?: number
+    verification?: { owner_manual_acceptance?: string }
+  }[]
+}
 export interface TextbookAnnotation {updated_at?: string; association_status?: string; chapter?: string; index_entry_id: string; search_terms: string[]; confusion: string; reminder: string}
 
 export interface ComparisonReview { previous_item_id: string; later_item_id: string; goal_id?: string | null; basis: Record<string, string>; confirmed_dimensions: Record<string, boolean>; verdict: 'comparable' | 'cannot_compare' | 'evidence_insufficient'; reason: string; previous_review_id?: string }

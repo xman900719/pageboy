@@ -1,5 +1,9 @@
 import type { P2EthicsSteps, P2Session, P2SessionItem, P2Stage } from './api'
 
+/** 数学限时独立检验累计有效作答预算唯一真值常量（30 分钟 = 1800 秒） */
+export const P2_TIMED_BUDGET_SECONDS = 1800
+export const P2_TIMED_BUDGET_MINUTES = P2_TIMED_BUDGET_SECONDS / 60
+
 export interface P2Draft {
   answer: string
   errorReason: string
@@ -22,7 +26,7 @@ export function p2ElapsedLabel(milliseconds: number): string {
   const seconds = Math.floor(Math.max(0, milliseconds) / 1000)
   return `${Math.floor(seconds / 60)}分${String(seconds % 60).padStart(2, '0')}秒`
 }
-export function p2RemainingLabel(milliseconds: number, budgetSeconds = 1800): string {
+export function p2RemainingLabel(milliseconds: number, budgetSeconds = P2_TIMED_BUDGET_SECONDS): string {
   const usedSec = Math.floor(Math.max(0, milliseconds) / 1000)
   const rem = Math.max(0, budgetSeconds - usedSec)
   return `${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`
