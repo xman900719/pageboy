@@ -295,6 +295,7 @@ onMounted(() => { void load() })
 .cmp-check-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 @media (max-width: 960px) {
   .cmp-split-layout, .cmp-select-grid, .cmp-evidence-grid { grid-template-columns: 1fr; }
-  .cmp-queue-scroll, .cmp-detail-col { max-height: none; overflow-y: visible; }
+  .cmp-queue-scroll { max-height: 40vh; overflow-y: auto; }
+  .cmp-detail-col { max-height: none; overflow-y: visible; }
 }
 </style>
