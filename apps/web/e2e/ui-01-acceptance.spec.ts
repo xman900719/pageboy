@@ -110,6 +110,10 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await page.unroute('**/api/student/school-exam-reflections?subject=math')
 
   // 2. 数学无函数失分前置条件时，不得无条件推荐「数学函数专项训练」
+  await page.route('**/api/practice/p2/sessions?subject=math', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.route('**/api/practice/resume?subject=math', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{"item":null}' }))
   await page.route('**/api/student/school-exam-reflections?subject=math', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
   await page.route('**/api/growth/status?subject=math', route =>
@@ -124,6 +128,8 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await page.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /数学/ }).click()
   await expect(page.getByRole('region', { name: '学习概览' })).toContainText('当前学习证据不足')
   await expect(page.getByRole('region', { name: '学习概览' })).not.toContainText('数学函数专项训练')
+  await page.unroute('**/api/practice/p2/sessions?subject=math')
+  await page.unroute('**/api/practice/resume?subject=math')
   await page.unroute('**/api/student/school-exam-reflections?subject=math')
   await page.unroute('**/api/growth/status?subject=math')
 
