@@ -448,9 +448,9 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   })
   await scoresPanel.getByRole('button', { name: '上传原卷', exact: true }).click()
 
-  await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+  await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
   await expect(scoresPanel).toContainText('mock-ethics-paper.pdf')
-  await expect(scoresPanel).toContainText('exam-paper')
+  await expect(scoresPanel).toContainText('已存原卷')
   await expect(scoresPanel.locator('a[download]')).toHaveCount(0)
 
   // 推进至第 3 步「全科校考同步」，确认可见同步中心后回第 1 步确认台账
@@ -536,7 +536,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
     ]),
   })
   await scoresPanel.getByRole('button', { name: '上传原卷', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+  await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
 
   await scoresPanel.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
   await scoresPanel.getByRole('button', { name: /^核对入档/ }).click()
