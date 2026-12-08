@@ -14,7 +14,7 @@ import {
   type Subject,
 } from '../api'
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, type ViewId } from '../copy'
-import { isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
+import { getKnowledgeLabel, isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
 import { isP2SessionResumable } from '../p2State'
 import type { NoticeTone } from '../components/Notice.vue'
 
@@ -567,7 +567,7 @@ watch([() => props.client, () => props.subject], () => {
               <div class="home-gap-main">
                 <div class="home-gap-title">
                   <span class="home-rank-badge">{{ idx + 1 }}</span>
-                  <b>{{ op.knowledge_name }}</b>
+                  <b>{{ getKnowledgeLabel(op.knowledge_name) }}</b>
                 </div>
                 <p class="tiny muted home-gap-evidence">
                   {{ op.exam_count }} 场学校考试 · {{ op.sample_count }} 条已确认失分 · {{ op.reason }}
