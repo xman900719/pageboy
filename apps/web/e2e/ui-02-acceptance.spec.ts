@@ -89,7 +89,12 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   expect(await page.locator('main').innerText()).not.toContain('ethics.general')
 
   // R05 边界：未知内部知识点编码如实显示「待确认知识点」，不裸露英文编码
-  await page.route('**/api/growth/status?subject=ethics', async route => {
+  let mockUnknownEthics = true
+  const ethicsMockHandler = async (route: import('@playwright/test').Route) => {
+    if (!mockUnknownEthics) {
+      await route.fallback().catch(() => {})
+      return
+    }
     const resp = await route.fetch()
     const json = await resp.json()
     json.opportunities = [{
@@ -101,13 +106,19 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
       reason: '本次校考存在已确认失分，可先核查问题',
       records: [],
     }]
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json) })
-  })
+    if (!mockUnknownEthics) {
+      await route.fallback().catch(() => {})
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json) }).catch(() => {})
+  }
+  await page.route('**/api/growth/status?subject=ethics', ethicsMockHandler)
   await overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /数学/ }).click()
   await ethicsChip.click()
   await expect(overview).toContainText('待确认知识点')
   expect(await page.locator('main').innerText()).not.toContain('ethics.unknown_mock_code')
-  await page.unroute('**/api/growth/status?subject=ethics')
+  mockUnknownEthics = false
+  await page.unroute('**/api/growth/status?subject=ethics', ethicsMockHandler)
 
   await overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /数学/ }).click()
   await expect(overview).toContainText('优先突破短板（前 3 项）')
