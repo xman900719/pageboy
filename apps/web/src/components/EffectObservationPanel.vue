@@ -322,12 +322,12 @@ function goReflection(thread: P3ObservationThread) {
         </p>
       </div>
 
-      <Note tone="neutral">
+      <p class="tiny muted" style="margin: 0;">
         {{ observation.disclaimer }}
         <span v-if="observation.knowledge_mapping_status === 'mapping_pending'">
           · 道法知识点映射当前处于人工待审核状态（不使用 85% 数学自检门槛）。
         </span>
-      </Note>
+      </p>
     </template>
   </section>
 </template>

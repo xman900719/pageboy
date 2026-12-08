@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 const ADMIN_AUTH = { Authorization: 'Bearer test-admin-secret' }
+const STUDENT_AUTH = { Authorization: 'Bearer test-student-secret' }
 
 test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、局部滚动与本地化验收', async ({ page, request }) => {
   // 1. 构造多场学校考试与多条失分记录（代表性多记录数据，避免空数据验收）
@@ -28,7 +29,20 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
     expect(itemsRes.status()).toBe(201)
   }
 
-  // 2. 登录学生端，核验首页单屏工作台核心信息（成绩/目标、知识掌握、Top-3 短板、优先任务、快捷入口）
+  // R01：构造物理不同满分学校考试（55/70）与目标（80/100），验证五科概览不得以相同口径误导比较
+  const physGoalRes = await request.post('/api/goals', {
+    headers: STUDENT_AUTH,
+    data: { subject: 'physics', target_points: 80, max_points: 100, minutes_per_day: 20 },
+  })
+  expect(physGoalRes.ok()).toBeTruthy()
+  const physExamRes = await request.post('/api/school-exams', {
+    headers: ADMIN_AUTH,
+    data: { subject: 'physics', title: '虚构测试 · 物理70分制测验', exam_date: '2026-11-15', max_points: 70, earned_points: 55, confirmed_by_user: true },
+  })
+  expect(physExamRes.status()).toBe(201)
+
+  // 2. 登录学生端，核验首页单屏工作台核心信息与 R01/R02
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await page.getByLabel('访问令牌').fill('test-student-secret')
   await page.getByRole('button', { name: '进入', exact: true }).click()
@@ -42,6 +56,43 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   await expect(overview).toContainText('待突破')
   await expect(overview).toContainText('学习路径')
   await expect(overview.getByRole('navigation', { name: '学习快捷入口' })).toBeVisible()
+
+  // R01 校验：五科概览显示实际成绩/对应满分与目标/对应满分，不同满分明确标记且不误导比较
+  const physChip = overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /物理/ })
+  await expect(physChip).toContainText('55/70')
+  await expect(physChip).toContainText('80/100')
+  await expect(physChip).toContainText('满分不同')
+  await physChip.click()
+  await expect(overview).toContainText('最近学校考试满分与目标满分不同，暂不可直接比较')
+  await overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /数学/ }).click()
+  await expect(overview).toContainText('优先突破短板（前 3 项）')
+
+  // R02 真实视口首屏验证（桌面 1440×900 与 iPad 横屏 1024×768 均不以 toBeVisible 代替首屏几何位置验证）
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(vp)
+    const rectCheck = await page.evaluate(() => {
+      const vpH = window.innerHeight
+      const sel = (q: string) => {
+        const el = document.querySelector(q)
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), inViewport: r.top >= 0 && r.bottom <= vpH }
+      }
+      return {
+        vpH,
+        horizOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        status: sel('.home-status-strip'),
+        gaps: sel('[aria-label="最需突破的能力短板"]'),
+        task: sel('[aria-label="当前优先学习任务"]'),
+        shortcuts: sel('.home-shortcuts-bar'),
+      }
+    })
+    expect(rectCheck.horizOverflow).toBe(false)
+    expect(rectCheck.status?.inViewport, `${vp.width}x${vp.height} status`).toBe(true)
+    expect(rectCheck.gaps?.inViewport, `${vp.width}x${vp.height} gaps`).toBe(true)
+    expect(rectCheck.task?.inViewport, `${vp.width}x${vp.height} task`).toBe(true)
+    expect(rectCheck.shortcuts?.inViewport, `${vp.width}x${vp.height} shortcuts`).toBe(true)
+  }
 
   // F05：学生端首页无未本地化英文编码与旧称谓（排除跨用例共享测试库中的虚构考试标题）
   const homeText = await page.locator('main').innerText()

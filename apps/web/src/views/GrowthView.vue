@@ -311,7 +311,7 @@ watch(
               </button>
             </div>
             <p v-if="!growth?.opportunities?.length" class="muted">尚无已确认的知识点失分依据。</p>
-            <div v-else class="wb-scroll-col" style="max-height: 230px; margin-top: 8px;">
+            <div v-else class="wb-scroll-col" style="max-height: 155px; margin-top: 6px;">
               <article v-for="op in growth.opportunities" :key="op.knowledge_id" class="home-gap-item" :aria-label="`关注问题：${op.knowledge_name}`">
                 <div class="home-gap-main">
                   <p v-if="learningContext?.subject === subject && op.records.some(row => row.item_id === learningContext?.itemId)" role="status" class="tiny">从校考复盘返回的对应关注问题</p>
@@ -374,7 +374,7 @@ watch(
                 <div v-if="growth.knowledge_status !== 'mapping_pending'" class="domain-visual-grid">
                   <div v-if="radarGeom" class="radar-box" aria-label="领域能力分布雷达图">
                     <h3>知识领域能力雷达</h3>
-                    <svg viewBox="-34 -10 348 300" class="radar-svg" role="img" aria-label="各知识领域实测得分率雷达图">
+                    <svg viewBox="-34 -10 348 300" class="radar-svg" style="max-height: 205px;" role="img" aria-label="各知识领域实测得分率雷达图">
                       <polygon v-for="(pts, idx) in radarGeom.ringPolygons" :key="idx" :points="pts" class="radar-ring" />
                       <line v-for="ax in radarGeom.axes" :key="`axis-${ax.code}`" :x1="radarGeom.cx" :y1="radarGeom.cy" :x2="ax.xEnd" :y2="ax.yEnd" class="radar-axis" />
                       <polygon :points="radarGeom.dataPolygon" class="radar-area" />
@@ -401,7 +401,7 @@ watch(
               <section class="card strength-card" aria-label="当前优势知识点">
                 <div class="card-head"><h2>已掌握 ({{ growth.strengths.length }})</h2><span class="chip good">稳固保持</span></div>
                 <p v-if="growth.strengths.length === 0" class="muted">尚未形成达到稳定阈值（{{ Math.round(growth.planning_threshold * 100) }}% 且 ≥3 题独立样本）的知识点。</p>
-                <ul v-else class="growth-topic-list wb-scroll-col" style="max-height: 240px;">
+                <ul v-else class="growth-topic-list wb-scroll-col" style="max-height: 165px;">
                   <li v-for="item in growth.strengths" :key="item.code" class="growth-topic-row ok">
                     <div class="topic-row-main"><b>{{ item.name }}</b><small class="muted">已验 {{ item.sample_size }} 题 · 得分率 {{ fmtPct(item.observed_rate) }}</small></div>
                   </li>
@@ -410,7 +410,7 @@ watch(
               <section class="card weakness-card" aria-label="当前薄弱知识点">
                 <div class="card-head"><h2>待突破 ({{ growth.weaknesses.length }})</h2><span class="chip bad">重点巩固</span></div>
                 <p v-if="growth.weaknesses.length === 0" class="muted">暂未发现已确认低于阈值的薄弱知识点。</p>
-                <ul v-else class="growth-topic-list wb-scroll-col" style="max-height: 240px;">
+                <ul v-else class="growth-topic-list wb-scroll-col" style="max-height: 165px;">
                   <li v-for="item in growth.weaknesses" :key="item.code" class="growth-topic-row bad">
                     <div class="topic-row-main"><b>{{ item.name }}</b><small class="muted">已验 {{ item.sample_size }} 题 · 得分率 {{ fmtPct(item.observed_rate) }}</small></div>
                     <button type="button" class="primary small" @click="emit('goPracticeFocus', item.code)">针对练习</button>

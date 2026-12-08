@@ -15,6 +15,7 @@ import {
 } from '../api'
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, type ViewId } from '../copy'
 import { getKnowledgeLabel, isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
+import { areExamAndGoalComparable, formatSubjectOverviewSummary } from '../homeSummary'
 import { isP2SessionResumable } from '../p2State'
 import type { NoticeTone } from '../components/Notice.vue'
 
@@ -50,13 +51,12 @@ const confirmedLatestExam = computed(() => {
 })
 
 function subjectSummaryText(s: LearningSubject): string {
-  const g = allGrowth.value[s]
-  if (!g) return '加载中'
-  const exam = (g.school_exams ?? []).find(e => e.earned_points !== null && e.max_points !== null)
-  const scoreTxt = exam ? `${exam.earned_points}` : '待核对'
-  const goalTxt = g.current_goal ? `${g.current_goal.target_points}` : '未设目标'
-  return `${scoreTxt} → ${goalTxt}`
+  return formatSubjectOverviewSummary(allGrowth.value[s])
 }
+
+const isCurrentExamGoalComparable = computed(() =>
+  areExamAndGoalComparable(confirmedLatestExam.value, currentGrowth.value?.current_goal),
+)
 
 /** F01 纪律：满分不同严禁直接比较分差。 */
 const goalGapText = computed(() => {
@@ -455,7 +455,7 @@ watch([() => props.client, () => props.subject], () => {
     <!-- 上方：五科切换 + 学习状态、目标差距、知识掌握与已核实成效 -->
     <section class="card home-top-panel" aria-label="学习概览" :aria-busy="loading">
       <div class="home-top-head">
-        <span class="small muted">五科概览 · 最近已确认学校考试 → 我的目标</span>
+        <span class="small muted">五科概览 · 实际成绩/满分与目标/满分</span>
         <div class="subject-summary home-subject-strip" role="group" aria-label="五科学习概览">
           <button
             v-for="s in SCHOOL_SUBJECTS"
@@ -489,7 +489,7 @@ watch([() => props.client, () => props.subject], () => {
               <strong class="home-score-num">{{ confirmedLatestExam.earned_points }}<small class="muted">/{{ confirmedLatestExam.max_points }}</small></strong>
             </template>
             <strong v-else class="home-score-num muted">待核对</strong>
-            <span class="home-score-arrow" aria-hidden="true">→</span>
+            <span class="home-score-arrow" aria-hidden="true">{{ (!confirmedLatestExam || !currentGrowth?.current_goal || isCurrentExamGoalComparable) ? '→' : '｜' }}</span>
             <template v-if="currentGrowth?.current_goal">
               <strong class="home-score-num sub">{{ currentGrowth.current_goal.target_points }}<small class="muted">/{{ currentGrowth.current_goal.max_points }}</small></strong>
             </template>

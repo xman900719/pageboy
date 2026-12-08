@@ -467,5 +467,5 @@ onMounted(() => { void loadAll() })
 .todo-error-card { border-color: #d97724; background: #fff8f3; }
 .todo-filter-strip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
 .todo-queue-list { display: grid; }
-.todo-queue-list.wb-scroll-col { max-height: clamp(320px, 50vh, 500px); }
+.todo-queue-list.wb-scroll-col { max-height: clamp(220px, 34vh, 360px); }
 </style>

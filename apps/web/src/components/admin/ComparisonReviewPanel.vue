@@ -285,8 +285,8 @@ onMounted(() => { void load() })
 .cmp-queue-col { display: grid; gap: 8px; align-content: start; }
 .cmp-queue-head { display: grid; gap: 6px; }
 .cmp-queue-head h3 { margin: 0; font-size: 0.96rem; }
-.cmp-queue-scroll { max-height: clamp(360px, 56vh, 560px); }
-.cmp-detail-col { display: grid; gap: 10px; align-content: start; max-height: clamp(400px, 60vh, 620px); }
+.cmp-queue-scroll { max-height: clamp(260px, 42vh, 430px); }
+.cmp-detail-col { display: grid; gap: 10px; align-content: start; max-height: clamp(280px, 44vh, 450px); }
 .cmp-select-grid, .cmp-evidence-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cmp-ev-card { padding: 10px 12px; }
 .cmp-dim-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }

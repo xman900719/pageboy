@@ -216,7 +216,11 @@ watch(() => props.client, load, { immediate: true })
 </template>
 
 <style scoped>
-.tb-workbench { display: grid; gap: 10px; }
+.tb-workbench { display: grid; gap: 8px; }
+.tb-workbench :deep(.wb-list-col),
+.tb-workbench :deep(.wb-detail-col),
+.tb-workbench .wb-list-col,
+.tb-workbench .wb-detail-col { max-height: clamp(220px, 34vh, 340px); }
 .tb-update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
 .tb-detail-form { margin-top: 0; padding: 12px; border: 1px solid var(--line, #e5dfd5); border-radius: 10px; background: #fff; }
 .tb-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
