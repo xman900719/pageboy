@@ -14,7 +14,7 @@ import {
   type Subject,
 } from '../api'
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, type ViewId } from '../copy'
-import { getKnowledgeLabel, isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
+import { formatStudentKnowledgeLabel, isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
 import { areExamAndGoalComparable, formatSubjectOverviewSummary } from '../homeSummary'
 import { isP2SessionResumable } from '../p2State'
 import type { NoticeTone } from '../components/Notice.vue'
@@ -208,7 +208,7 @@ const recommendation = computed(() => {
     return {
       tier: 3,
       eyebrow: '当前优先任务 · 道法',
-      title: op ? op.knowledge_name : '道法开卷专项训练',
+      title: op ? formatStudentKnowledgeLabel(op.knowledge_name) : '道法开卷专项训练',
       desc: '围绕知识检索、知识匹配及理由、材料运用与规范答题四个环节练习。',
       cta: '开始开卷训练 →',
       disabled: false,
@@ -224,7 +224,7 @@ const recommendation = computed(() => {
     return {
       tier: 3,
       eyebrow: `当前优先任务 · ${SCHOOL_SUBJECT_LABELS[props.subject]}`,
-      title: op.knowledge_name,
+      title: formatStudentKnowledgeLabel(op.knowledge_name),
       desc: `${op.reason}，先围绕该薄弱点进行定向练习与独立复测。`,
       cta: '开始定向练习 →',
       disabled: false,
@@ -289,7 +289,7 @@ const followUpTasks = computed(() => {
   if (secondOp && list.length < 3) {
     list.push({
       id: `op-${secondOp.knowledge_id}`,
-      title: `定向巩固：${secondOp.knowledge_name}`,
+      title: `定向巩固：${formatStudentKnowledgeLabel(secondOp.knowledge_name)}`,
       meta: `${secondOp.exam_count} 场学校考试 · ${secondOp.sample_count} 条失分记录`,
       cta: '去练习',
       run: () => emit('navigate', 'practice', {
@@ -567,7 +567,7 @@ watch([() => props.client, () => props.subject], () => {
               <div class="home-gap-main">
                 <div class="home-gap-title">
                   <span class="home-rank-badge">{{ idx + 1 }}</span>
-                  <b>{{ getKnowledgeLabel(op.knowledge_name) }}</b>
+                  <b>{{ formatStudentKnowledgeLabel(op.knowledge_name) }}</b>
                 </div>
                 <p class="tiny muted home-gap-evidence">
                   {{ op.exam_count }} 场学校考试 · {{ op.sample_count }} 条已确认失分 · {{ op.reason }}

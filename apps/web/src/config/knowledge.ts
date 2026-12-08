@@ -33,6 +33,25 @@ export function formatKnowledgeTitle(id: string): string {
 }
 
 /**
+ * 学生端安全知识点名称格式化：
+ * - 优先从本地化字典解析正式中文名称（含 ethics.general -> 道法综合主题 等）；
+ * - 若本身已包含中文（如后端已解析好的中文考点名），直接保留；
+ * - 若为未映射的纯英文内部技术编码（如 math.unknown.node），如实返回「待确认知识点」，绝不向学生裸露内部编码。
+ */
+export function formatStudentKnowledgeLabel(
+  nameOrCode: string | null | undefined,
+  fallback = '待确认知识点',
+): string {
+  const raw = (nameOrCode ?? '').trim()
+  if (!raw) return fallback
+  const mapped = LABELS[raw]
+  if (mapped) return mapped
+  if (/[\u4e00-\u9fa5]/.test(raw)) return raw
+  if (/^[a-z0-9_]+(?:[.:_-][a-z0-9_]+)+$/i.test(raw)) return fallback
+  return raw
+}
+
+/**
  * 将 MIME 媒体类型映射为中文文件类型名称
  */
 export function getMediaTypeLabel(mediaType: string): string {

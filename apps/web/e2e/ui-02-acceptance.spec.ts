@@ -41,6 +41,23 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   })
   expect(physExamRes.status()).toBe(201)
 
+  // R05：构造道法学校考试失分（ethics.general），验证道法首页中文显示而不裸露 ethics.general
+  const ethicsExamRes = await request.post('/api/school-exams', {
+    headers: ADMIN_AUTH,
+    data: { subject: 'ethics', title: '虚构测试 · 道法综合测验', exam_date: '2026-12-21', max_points: 70, earned_points: 48, confirmed_by_user: true },
+  })
+  expect(ethicsExamRes.status()).toBe(201)
+  const ethicsExamId = (await ethicsExamRes.json()).id as string
+  const ethicsItemRes = await request.post(`/api/school-exams/${ethicsExamId}/items`, {
+    headers: ADMIN_AUTH,
+    data: {
+      items: [
+        { question_label: '19', knowledge_id: 'ethics.general', max_points: 6, earned_points: 2, scoring_origin: 'manual_entry', confirmed_by_user: true },
+      ],
+    },
+  })
+  expect(ethicsItemRes.status()).toBe(201)
+
   // 2. 登录学生端，核验首页单屏工作台核心信息与 R01/R02
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
@@ -64,6 +81,34 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   await expect(physChip).toContainText('满分不同')
   await physChip.click()
   await expect(overview).toContainText('最近学校考试满分与目标满分不同，暂不可直接比较')
+
+  // R05 校验：道法首页正确显示「道法综合主题」，且不暴露 ethics.general 等内部编码
+  const ethicsChip = overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /道法/ })
+  await ethicsChip.click()
+  await expect(overview).toContainText('道法综合主题')
+  expect(await page.locator('main').innerText()).not.toContain('ethics.general')
+
+  // R05 边界：未知内部知识点编码如实显示「待确认知识点」，不裸露英文编码
+  await page.route('**/api/growth/status?subject=ethics', async route => {
+    const resp = await route.fetch()
+    const json = await resp.json()
+    json.opportunities = [{
+      knowledge_id: 'ethics.unknown_mock_code',
+      practice_knowledge_code: null,
+      knowledge_name: 'ethics.unknown_mock_code',
+      exam_count: 1,
+      sample_count: 1,
+      reason: '本次校考存在已确认失分，可先核查问题',
+      records: [],
+    }]
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json) })
+  })
+  await overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /数学/ }).click()
+  await ethicsChip.click()
+  await expect(overview).toContainText('待确认知识点')
+  expect(await page.locator('main').innerText()).not.toContain('ethics.unknown_mock_code')
+  await page.unroute('**/api/growth/status?subject=ethics')
+
   await overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /数学/ }).click()
   await expect(overview).toContainText('优先突破短板（前 3 项）')
 

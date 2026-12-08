@@ -16,6 +16,7 @@ import {
   formatTrainingStatus,
 } from '../p3State'
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, SCORING_LABELS, VALIDATION_HEADLINES } from '../copy'
+import { formatStudentKnowledgeLabel } from '../config/knowledge'
 import Note from './Note.vue'
 
 const props = defineProps<{
@@ -159,7 +160,7 @@ function goReflection(thread: P3ObservationThread) {
             @click="selectedAnchorId = th.anchor.item_id"
           >
             <div class="wb-list-item-top">
-              <b>第 {{ th.anchor.question_label }} 题 · {{ th.anchor.knowledge_name }}</b>
+              <b>第 {{ th.anchor.question_label }} 题 · {{ formatStudentKnowledgeLabel(th.anchor.knowledge_name) }}</b>
               <span class="bad-txt">{{ th.anchor.earned_points }}/{{ th.anchor.max_points }}</span>
             </div>
             <div class="wb-list-item-sub">
@@ -182,7 +183,7 @@ function goReflection(thread: P3ObservationThread) {
             <div>
               <strong>{{ selectedThread.anchor.exam_title }} · 第 {{ selectedThread.anchor.question_label }} 题</strong>
               <span class="muted">
-                （{{ selectedThread.anchor.exam_date }} · {{ selectedThread.anchor.knowledge_name }} · 得分 {{ selectedThread.anchor.earned_points }} / {{ selectedThread.anchor.max_points }}）
+                （{{ selectedThread.anchor.exam_date }} · {{ formatStudentKnowledgeLabel(selectedThread.anchor.knowledge_name) }} · 得分 {{ selectedThread.anchor.earned_points }} / {{ selectedThread.anchor.max_points }}）
               </span>
             </div>
             <div class="p3-badges">

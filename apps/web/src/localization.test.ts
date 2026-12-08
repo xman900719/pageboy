@@ -9,6 +9,7 @@ import {
   VIEWS,
 } from './copy'
 import {
+  formatStudentKnowledgeLabel,
   getK12ScoreStatusLabel,
   getParserModeLabel,
   getReleaseStatusLabel,
@@ -74,5 +75,15 @@ describe('PLAN-UI-02 localization, timezone, and hardcoding governance', () => {
     expect(p2RemainingLabel(0)).toBe('30:00')
     expect(VIEWS.map(v => v.hint).join(' ')).toContain('学校考试')
     expect(VIEWS.map(v => v.hint).join(' ')).not.toMatch(/真实考试|真实校考/)
+  })
+
+  it('localizes ethics.general and hides unknown internal knowledge codes honestly on student views', () => {
+    expect(formatStudentKnowledgeLabel('ethics.general')).toBe('道法综合主题')
+    expect(formatStudentKnowledgeLabel('ethics.law_citizenship')).toBe('法治与公民权利义务')
+    expect(formatStudentKnowledgeLabel('ethics.national_values')).toBe('家国情怀与核心价值观')
+    expect(formatStudentKnowledgeLabel('ethics.unmapped_demo')).toBe('待确认知识点')
+    expect(formatStudentKnowledgeLabel('math.unknown.node')).toBe('待确认知识点')
+    expect(formatStudentKnowledgeLabel('')).toBe('待确认知识点')
+    expect(formatStudentKnowledgeLabel('二次函数综合')).toBe('二次函数综合')
   })
 })

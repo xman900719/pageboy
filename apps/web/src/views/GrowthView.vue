@@ -10,7 +10,7 @@ import {
   SCHOOL_SUBJECT_LABELS,
   type Validation,
 } from '../api'
-import { getKnowledgeLabel, isMathFunctionKnowledgeCode } from '../config/knowledge'
+import { formatStudentKnowledgeLabel, isMathFunctionKnowledgeCode } from '../config/knowledge'
 import TextbookIndexPanel from '../components/TextbookIndexPanel.vue'
 import ValidationPanel from '../components/ValidationPanel.vue'
 import EffectObservationPanel from '../components/EffectObservationPanel.vue'
@@ -315,7 +315,7 @@ watch(
               <article v-for="op in growth.opportunities" :key="op.knowledge_id" class="home-gap-item" :aria-label="`关注问题：${op.knowledge_name}`">
                 <div class="home-gap-main">
                   <p v-if="learningContext?.subject === subject && op.records.some(row => row.item_id === learningContext?.itemId)" role="status" class="tiny">从校考复盘返回的对应关注问题</p>
-                  <b>{{ getKnowledgeLabel(op.knowledge_name) }}</b>
+                  <b>{{ formatStudentKnowledgeLabel(op.knowledge_name) }}</b>
                   <p class="tiny muted" style="margin: 0;">{{ op.exam_count }} 场学校考试 · {{ op.sample_count }} 条已确认失分 · {{ op.reason }}</p>
                 </div>
                 <div class="home-gap-actions" style="flex-wrap: wrap;">
