@@ -37,7 +37,7 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   expect(physGoalRes.ok()).toBeTruthy()
   const physExamRes = await request.post('/api/school-exams', {
     headers: ADMIN_AUTH,
-    data: { subject: 'physics', title: '虚构测试 · 物理70分制测验', exam_date: '2026-11-15', max_points: 70, earned_points: 55, confirmed_by_user: true },
+    data: { subject: 'physics', title: '虚构测试 · 物理70分制测验', exam_date: '2026-12-20', max_points: 70, earned_points: 55, confirmed_by_user: true },
   })
   expect(physExamRes.status()).toBe(201)
 
