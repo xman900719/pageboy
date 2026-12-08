@@ -1,6 +1,6 @@
 # 书童 V1.6 工程交接：从 ST-004 继续
 
-交接日期：2026-10-18。用户要求后续所有实施任务由其他接手 agent 完成；本次只交付 handoff 和启动 prompt，不实施 ST-004 或后续功能。可直接复制的指令在 仓库根目录 `PROMPT_FOR_CODEX.md`。
+交接日期：2026-10-18。用户要求后续所有实施任务由其他接手 agent 完成；本次只交付 handoff 和启动 prompt，不实施 ST-004 或后续功能。历史启动指令已归档至 [codex-st004-prompt.md](codex-st004-prompt.md)（历史归档参考，非当前实施指令）。
 
 > **状态更新（2026-10-19，接手 agent）**：ST-004 已实施并通过本地验收（AC-PRC-01/AC-VAL-01，含隔离 PostgreSQL 迁移往返与 19 项真并发），证据见 [ST-004 验证记录](../quality/st-004-practice-session.md)；本轮仅本地提交未推送。
 > **状态更新（2026-10-21，接手 agent）**：ST-005 已实施并通过本地验收（AC-GAP-01/02/03、AC-VAL-02，compare_validation + /api/guidance/validation、纯度静态锁定、历史回放），证据见 [ST-005 验证记录](../quality/st-005-math-loop.md)；仅本地提交未推送。同日 **ST-006** 已实施并通过本地验收（AC-EVI-01/02、AC-SEC-01，school_exam_items 人工确认门禁 + 校卷附件结构性隔离，迁移 0004），证据见 [ST-006 验证记录](../quality/st-006-school-papers.md)；仅本地提交未推送。

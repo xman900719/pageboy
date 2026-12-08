@@ -1,3 +1,5 @@
+> **[历史归档参考，非当前实施指令]** 本文档为 2026-10-18 ST-003→ST-004 单次历史交接提示词，已归档至 `docs/handoff/` 仅供历史追溯。
+
 # 可直接交给下一位 agent 的执行 prompt
 
 请接手「书童（Pageboy / ShuTong）」V1.6 工程。用户已要求：**后续所有实施任务由接手 agent 完成**；上一位 agent 只完成交接，不再继续功能开发。请实际推进实现和验证，不停留在建议或计划。
@@ -5,7 +7,7 @@
 工作目录：`/media/xc/backup_ext4/code/pageboy`。先阅读：
 
 1. `AGENTS.md`、`CODEX_START_HERE.md`。
-2. [当前工程 handoff](docs/handoff/st-004-and-remaining.md)。
+2. [当前工程 handoff](st-004-and-remaining.md)。
 3. `PROJECT_STATUS.md`、`IMPLEMENTATION_PLAN.md`、`docs/quality/acceptance.md`。
 4. 当前任务对应的 `docs/design/`、`contracts/` 与现有代码/测试；`.agent/policies/` 若存在则按需加载，不能声称读过不存在的文件。
 

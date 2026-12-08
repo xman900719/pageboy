@@ -18,11 +18,11 @@ from .content import create_question_draft
 from .ingestion import router as ingestion_router, require_import_integrity
 from .fourcorpus import router as corpus_router
 from .learning_api import router as learning_router, build_student_validation, get_evidence, _load_effective_knowledge_nodes, _get_mapped_evidence, serialize_school_coach_session
-from .p1_growth import subject_score
-from . import p2_training as p2
-from .p2_api import router as p2_router
-from .p1_storage_api import router as p1_storage_router
-from .p3_observation_api import router as p3_observation_router
+from .learning_growth import subject_score
+from . import special_training as p2
+from .special_training_api import router as p2_router
+from .growth_index_api import router as p1_storage_router
+from .effect_observation_api import router as p3_observation_router
 from .research import official_reject_reason
 from .database import get_db
 from .home import HomeIdentityError, build_school_exam_archive_dir_name

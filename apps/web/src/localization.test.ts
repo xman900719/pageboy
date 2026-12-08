@@ -21,8 +21,8 @@ import {
   isMathFunctionKnowledgeCode,
   isMathFunctionTopic,
 } from './config/knowledge'
-import { P2_TIMED_BUDGET_MINUTES, P2_TIMED_BUDGET_SECONDS, p2RemainingLabel } from './p2State'
-import { formatComparisonStatus, formatTrainingStatus } from './p3State'
+import { P2_TIMED_BUDGET_MINUTES, P2_TIMED_BUDGET_SECONDS, p2RemainingLabel } from './specialTrainingState'
+import { formatComparisonStatus, formatTrainingStatus } from './effectObservationState'
 
 describe('PLAN-UI-02 localization, timezone, and hardcoding governance', () => {
   it('returns safe Chinese fallbacks for unknown status/enum codes instead of raw English', () => {

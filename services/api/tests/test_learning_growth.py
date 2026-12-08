@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from shutong import models as m
 from shutong.database import Base, get_db
 from shutong.main import app
-from shutong.p1_growth import subject_score, school_facts
+from shutong.learning_growth import subject_score, school_facts
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ def test_session_context_rejects_other_goal_before_question_selection(client,stu
 
 
 def test_context_persists_across_sessions_and_goal_versions(client, student_auth, admin_auth):
-    from test_v2_learning_and_tutor import _publish_mapped_questions
+    from test_learning_loop_and_tutor import _publish_mapped_questions
     from shutong.learning_api import _load_effective_knowledge_nodes
     with next(app.dependency_overrides[get_db]()) as session:
         code = _load_effective_knowledge_nodes(session, 'math')[0][0]['code']
@@ -127,7 +127,7 @@ def test_opportunity_practice_requires_unique_reviewed_node(db, code, expected):
 
 
 def test_legacy_opportunity_starts_persisted_focused_practice(client, student_auth, admin_auth):
-    from test_v2_learning_and_tutor import _publish_mapped_questions
+    from test_learning_loop_and_tutor import _publish_mapped_questions
     current = 'math_cand.ineq.linear'
     _publish_mapped_questions(client, admin_auth, [
         {'stem': '虚构测试数据：旧码失分后的专项练习', 'knowledge_ids': [current]},

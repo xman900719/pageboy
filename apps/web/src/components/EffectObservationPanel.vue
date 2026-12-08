@@ -14,7 +14,7 @@ import {
   formatReflectionStatus,
   formatTimingRelation,
   formatTrainingStatus,
-} from '../p3State'
+} from '../effectObservationState'
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, SCORING_LABELS, VALIDATION_HEADLINES } from '../copy'
 import { formatStudentKnowledgeLabel } from '../config/knowledge'
 import Note from './Note.vue'

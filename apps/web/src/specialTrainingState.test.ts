@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getMathRailStep, isP2SessionResumable, mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, serverP2Draft } from './p2State'
+import { getMathRailStep, isP2SessionResumable, mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, serverP2Draft } from './specialTrainingState'
 import type { P2Session, P2SessionItem } from './api'
 
 function item(overrides: Partial<P2SessionItem> = {}): P2SessionItem {

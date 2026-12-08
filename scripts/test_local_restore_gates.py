@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
-import st024c_local as c
+import local_backup_restore_drill as c
 
 
 class BundleGate(unittest.TestCase):

@@ -10,4 +10,4 @@ if [[ $# -eq 5 && "${1:-}" == --exam-bank-only && "$2" == --backup-dir && "$4" =
 fi
 [[ $# -eq 3 && "${1:-}" == --local-drill ]] || { echo 'REFUSED: arbitrary database URL, --force and legacy restore disabled; use approved local drill' >&2; exit 1; }
 root="$(cd "$(dirname "$0")/.." && pwd)"
-exec python3 "$root/scripts/st024c_local.py" restore "$2" "$3"
+exec python3 "$root/scripts/local_backup_restore_drill.py" restore "$2" "$3"

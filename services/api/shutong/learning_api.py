@@ -16,8 +16,8 @@ from sqlalchemy.orm import Session
 
 from . import ai_tutor
 from . import models as m
-from . import p2_training as p2
-from .p1_growth import school_facts, item_matches_subject
+from . import special_training as p2
+from .learning_growth import school_facts, item_matches_subject
 from . import private_files as files
 from .auth import require_admin, require_student
 from .database import get_db
@@ -1176,7 +1176,7 @@ def growth_status(
     )
 
     facts, opportunities = school_facts(db, student, subject, {n["code"]: n["name"] for n in nodes})
-    from .p1_storage_api import list_verified_progress
+    from .growth_index_api import list_verified_progress
     comparisons = list_verified_progress(db, student, subject)
     return GrowthStatusOut(
         subject=subject,

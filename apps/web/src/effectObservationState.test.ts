@@ -11,7 +11,7 @@ import {
   formatReflectionStatus,
   formatTimingRelation,
   formatTrainingStatus,
-} from './p3State'
+} from './effectObservationState'
 
 describe('p3State honest labels', () => {
   it('covers all 9 training statuses, 4 comparison statuses, and 5 timing relations without dishonest claims', () => {

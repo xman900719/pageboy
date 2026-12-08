@@ -3,7 +3,7 @@ import copy
 from decimal import Decimal
 import pytest
 from sqlalchemy import select
-from shutong import models as m, p2_training as p2
+from shutong import models as m, special_training as p2
 from shutong.database import get_db
 from shutong.main import app
 from fastapi import HTTPException
@@ -264,7 +264,7 @@ def test_exact_1800_continuous_leases_and_stale_tab(client,student_auth,monkeypa
 
 
 def test_ethics_four_steps_index_annotations_and_resume(client,auth,student_auth):
-    from shutong.p1_storage_api import load_textbook_index
+    from shutong.growth_index_api import load_textbook_index
     index=load_textbook_index();entry=next(e for e in index['entries'] if e['book_id']=='ethics-pep-approved2024-g9-upper')
     source=client.post('/api/admin/p2/sources',headers=auth,json=dict(title='虚构测试原创道法',subject='ethics',verified=True,rights_status='personal_use_reviewed')).json()['id']
     c=content(budget=0);c.update(specialty='ethics_open_book',index_entry_id=entry['id'],

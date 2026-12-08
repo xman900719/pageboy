@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 from .auth import require_admin, require_student
 from .database import get_db
 from . import models as m
-from . import p2_training as p2
+from . import special_training as p2
 from .ingestion import require_import_integrity
-from .p1_growth import item_matches_subject, valid_score
+from .learning_growth import item_matches_subject, valid_score
 
 router = APIRouter(tags=['P2 special training'])
 Specialty = Literal['math_function', 'ethics_open_book']
@@ -104,7 +104,7 @@ def validate_content(content, maximum, subject):
     if specialty == 'math_function' and budget <= 0:
         raise HTTPException(422, detail='P2_INVALID_BUDGET')
     if specialty == 'ethics_open_book':
-        from .p1_storage_api import load_textbook_index
+        from .growth_index_api import load_textbook_index
         index = load_textbook_index()
         entry = next((e for e in index['entries'] if e['id'] == content.get('index_entry_id')
                       and e['book_id'] == 'ethics-pep-approved2024-g9-upper'), None)

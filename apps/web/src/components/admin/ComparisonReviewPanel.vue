@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { describeError, type ApiClient, type ComparisonWorkspace, type ComparisonReview, type P3PendingObservation } from '../../api'
-import { formatTimingRelation, formatTrainingStatus } from '../../p3State'
+import { formatTimingRelation, formatTrainingStatus } from '../../effectObservationState'
 import { getKnowledgeLabel, getSubjectLabel } from '../../config/knowledge'
 import { SCORING_LABELS, formatBeijingDateTime } from '../../copy'
 
