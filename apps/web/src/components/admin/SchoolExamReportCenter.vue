@@ -127,7 +127,7 @@ const steps = computed<StepDefinition[]>(() => [
   {
     id: 'discover',
     title: '1. 发现文件',
-    subtitle: reports.value ? `${reports.value.length} 份报告册` : '扫描 inbox PDF',
+    subtitle: reports.value ? `${reports.value.length} 份报告册` : '扫描私有收件箱 PDF',
     badge: reports.value ? `${reports.value.length} 份` : undefined,
     done: selected.value !== null,
     prereqMet: true,
@@ -382,7 +382,7 @@ onMounted(() => void load(props.initialReportId ?? undefined))
             <div>
               <h3>第一步 · 发现分析报告册</h3>
               <p class="card-sub">
-                扫描当前私有 inbox 中的分析报告册；不访问外部平台，不伪造缺失数据。
+                扫描当前私有收件箱中的分析报告册；不访问外部平台，不伪造缺失数据。
               </p>
             </div>
             <div class="report-actions">
@@ -397,7 +397,7 @@ onMounted(() => void load(props.initialReportId ?? undefined))
 
           <div v-if="reports === null" class="muted">报告加载中…</div>
           <div v-else-if="reports.length === 0" class="muted">
-            当前环境还没有已登记的分析报告册。请先将报告 PDF 放入私有 inbox，再点击“扫描报告册”。
+            当前环境还没有已登记的分析报告册。请先将报告 PDF 放入私有收件箱，再点击“扫描报告册”。
           </div>
           <template v-else>
             <ul class="exam-list report-list" aria-label="分析报告册列表">

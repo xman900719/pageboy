@@ -2135,21 +2135,60 @@ const API_CODE_TEXT: Record<string, string> = {
   AWAITING_EXAM_DATE: '平台未提供可验证考试日期，已停止自动建档，不能用当前日期替代。',
 }
 
-export function describeError(error: unknown): string {
+export interface ErrorDisplay {
+  message: string
+  diagnostic: string | null
+}
+
+/** 将异常分离为中文业务提示与可选技术诊断信息（学生端默认仅展示 message，管理端可按需展开 diagnostic） */
+export function describeErrorDetail(error: unknown): ErrorDisplay {
   if (error instanceof ApiError) {
-    if (error.status === 401) return '访问令牌无效或已过期，请重新输入。'
-    if (error.status === 403) return '凭据权限不足或使用了错误的角色凭据（如学生凭据访问管理端）。'
+    if (error.status === 401) {
+      return { message: '访问令牌无效或已过期，请重新输入。', diagnostic: `HTTP ${error.status} · ${error.code}` }
+    }
+    if (error.status === 403) {
+      return { message: '凭据权限不足或使用了错误的角色凭据（如学生凭据访问管理端）。', diagnostic: `HTTP ${error.status} · ${error.code}` }
+    }
     const httpMatch = /^VISION_PARSER_HTTP_(\d+)$/.exec(error.code)
     if (httpMatch) {
-      return `上游 AI 视觉接口返回 HTTP ${httpMatch[1]} 错误（请检查模型名称、API Key 额度或服务状态）。`
+      return {
+        message: `上游 AI 视觉接口返回异常（状态码 ${httpMatch[1]}），请检查模型配置或稍后重试。`,
+        diagnostic: `HTTP ${error.status} · ${error.code}`,
+      }
     }
     if (error.code.startsWith('COACH_UNAVAILABLE:')) {
-      return error.code.replace(/^COACH_UNAVAILABLE:\s*/i, '') || '我的书童暂时连不上，可以先切回三步卡片完成复盘。'
+      const detail = error.code.replace(/^COACH_UNAVAILABLE:\s*/i, '').trim()
+      const hasChinese = /[\u4e00-\u9fa5]/.test(detail)
+      return {
+        message: hasChinese ? detail : '我的书童暂时连不上，可以先切回三步卡片完成复盘。',
+        diagnostic: `HTTP ${error.status} · ${error.code}`,
+      }
     }
-    return API_CODE_TEXT[error.code] ?? error.code
+    const mapped = API_CODE_TEXT[error.code]
+    if (mapped) {
+      return { message: mapped, diagnostic: `HTTP ${error.status} · ${error.code}` }
+    }
+    // 含中文的业务退回提示保留（如 AI 复盘引导退回），纯英文技术码统一中文回退
+    if (/[\u4e00-\u9fa5]/.test(error.code) && !/^[A-Z0-9_]+$/.test(error.code)) {
+      return { message: error.code, diagnostic: `HTTP ${error.status}` }
+    }
+    const fallback = error.status >= 500
+      ? '服务暂时不可用，请稍后重试。'
+      : '当前操作未能完成，请核对信息或稍后重试。'
+    return { message: fallback, diagnostic: `HTTP ${error.status} · ${error.code}` }
   }
-  if (error instanceof TypeError) return '无法连接服务器，请检查网络连接后重试。'
-  return String(error)
+  if (error instanceof TypeError) {
+    return { message: '无法连接服务器，请检查网络连接后重试。', diagnostic: error.message || 'TypeError' }
+  }
+  return { message: '操作未能完成，请稍后重试。', diagnostic: String(error) }
+}
+
+export function describeError(error: unknown, options?: { includeDiagnostic?: boolean }): string {
+  const { message, diagnostic } = describeErrorDetail(error)
+  if (options?.includeDiagnostic && diagnostic) {
+    return `${message}（诊断：${diagnostic}）`
+  }
+  return message
 }
 
 export interface GrowthExam { exam_id: string; title: string; exam_date: string; earned_points: number | null; max_points: number | null; confirmed_by_user: boolean; missing_reason: string | null }

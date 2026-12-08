@@ -437,7 +437,7 @@ watch(
                   </span>
                   <h3>{{ nodeDisplayName(selectedNode) }}</h3>
                 </div>
-                <p class="muted">{{ selectedNode.description || '教育部 2022 版课标核心知识节点。' }}</p>
+                <p class="muted">{{ selectedNode.description || '暂未补充该知识点的详细说明。' }}</p>
                 <div class="detail-stats">
                   <div>
                     <small class="muted">有效独立样本</small>
@@ -500,7 +500,7 @@ watch(
               </span>
               <h3>{{ nodeDisplayName(selectedNode) }}</h3>
             </div>
-            <p class="muted">{{ selectedNode.description || '教育部 2022 版课标核心知识节点。' }}</p>
+            <p class="muted">{{ selectedNode.description || '暂未补充该知识点的详细说明。' }}</p>
 
             <div v-if="hasWeakUpstream(selectedNode.code)" class="prereq-alert-box">
               <strong>学习路径建议：</strong>检测到该知识点依赖的前置基础尚未掌握，建议先巩固下方红色前置节点后再突破本专题。

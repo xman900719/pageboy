@@ -14,7 +14,7 @@ import {
   type SchoolExamRanksPayload,
   type SchoolSubject,
 } from '../../api'
-import { EXAM_NOTE, fmtBytes, fmtPoints, shortTime } from '../../copy'
+import { EXAM_NOTE, fmtBytes, fmtPoints, shortTime, todayBeijingMonth } from '../../copy'
 import {
   getKnowledgeLabel,
   getMediaTypeLabel,
@@ -145,7 +145,7 @@ const subjectKnowledgeOptions = computed(() => {
 
 // 新建校考表单状态（不分科目、面向全科）
 const examTitle = ref('')
-const examDate = ref(new Date().toISOString().slice(0, 7))
+const examDate = ref(todayBeijingMonth())
 const savingExam = ref(false)
 
 // 私有原卷上传状态
@@ -455,7 +455,7 @@ const scoreSteps = computed<StepDefinition[]>(() => {
     {
       id: 'upload',
       title: '2. 上传原卷',
-      subtitle: examPaperCount > 0 ? `已归档 ${examPaperCount} 份` : '存放于档案 exam-paper 目录',
+      subtitle: examPaperCount > 0 ? `已归档 ${examPaperCount} 份` : '存放于原卷私有目录',
       badge: `${examPaperCount} 份`,
       done: examPaperCount > 0,
       prereqMet: hasExam,
@@ -464,7 +464,7 @@ const scoreSteps = computed<StepDefinition[]>(() => {
     {
       id: 'sync',
       title: '3. 全科校考同步',
-      subtitle: '同步全科成绩与答题卡至 answer-sheet 目录',
+      subtitle: '同步全科成绩与答题卡至答题卡私有目录',
       done: false,
       prereqMet: true,
     },
@@ -884,7 +884,7 @@ async function uploadPaper() {
     const named = new File([paperFile.value], paperFile.value.name, { type: mime })
     const saved = await props.client.uploadSchoolPaper(selectedDetail.value.id, named)
     clearPaperFile()
-    props.notify(`原卷「${saved.filename}」已存入档案 exam-paper 目录。`, 'success')
+    props.notify(`原卷「${saved.filename}」已存入原卷私有目录。`, 'success')
     await loadDetail(selectedDetail.value.id)
   } catch (e) {
     uploadError.value = describeError(e)
@@ -1797,10 +1797,10 @@ async function handleSyncPapersImported(examId: string) {
             <div class="card-head">
               <div>
                 <h3>上传原卷</h3>
-                <p class="card-sub">支持 PDF / DOCX / PNG / JPG 格式（单份不超过 35 MiB），保存至档案目录下 exam-paper/</p>
+                <p class="card-sub">支持 PDF / DOCX / PNG / JPG 格式（单份不超过 35 MiB），保存至原卷私有目录</p>
               </div>
               <HelpBubble compact title="原卷加密与隐私隔离" label="隔离说明">
-                <p>私人校卷原卷保存在对应档案的 exam-paper 私有目录中，不提供公开下载入口，绝不进入公共题库。</p>
+                <p>私人校卷原卷保存在对应档案的原卷私有目录中，不提供公开下载入口，绝不进入公共题库。</p>
               </HelpBubble>
             </div>
             <label for="school-paper-input">
@@ -1849,7 +1849,7 @@ async function handleSyncPapersImported(examId: string) {
                 <li v-for="att in examPaperAttachments" :key="att.id" class="attachment-row">
                   <div class="attachment-main">
                     <b>{{ att.filename }}</b>
-                    <span class="chip good">exam-paper</span>
+                    <span class="chip good">已存原卷</span>
                     <span class="muted tiny">
                       {{ fmtBytes(att.byte_size) }} · {{ getMediaTypeLabel(att.media_type) }}
                     </span>
@@ -1877,7 +1877,7 @@ async function handleSyncPapersImported(examId: string) {
             <div class="card-head">
               <div>
                 <h3>全科校考同步</h3>
-                <p class="card-sub">从 k12100 或本地收件箱同步全科成绩与明细，答题卡自动存放于档案目录 answer-sheet/</p>
+                <p class="card-sub">从平台或本地收件箱同步全科成绩与明细，答题卡自动存放于答题卡私有目录</p>
               </div>
             </div>
             <SchoolExamSyncCenter
