@@ -14,7 +14,7 @@ import {
   p2RemainingLabel,
   isP2SessionResumable,
   type P2Draft,
-} from '../p2State'
+} from '../specialTrainingState'
 import { P2_STAGE_LABELS } from '../copy'
 import { RichText } from '../rich'
 import TextbookIndexPanel from './TextbookIndexPanel.vue'

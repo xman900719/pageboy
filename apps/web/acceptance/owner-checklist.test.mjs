@@ -6,7 +6,7 @@ import os from 'node:os'
 import { buildChecklist, plans, writeChecklist } from './owner-checklist.mjs'
 
 const plan = plans.find(p => p.file === 'cases/school-exam.spec.ts')
-const p1Plan = plans.find(p => p.file === 'cases/p1-growth.spec.ts')
+const p1Plan = plans.find(p => p.file === 'cases/learning-growth.spec.ts')
 function fixture(t, selectedPlan = plan) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pageboy-checklist-unit-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -147,7 +147,7 @@ test('P1 failed step halts subsequent steps and keeps Owner unconfirmed', t => {
 })
 
 test('P2 complete automation leaves exactly four Owner choices unselected for every item', t => {
-  const p2 = plans.find(p => p.file === 'cases/p2-special-training.spec.ts')
+  const p2 = plans.find(p => p.file === 'cases/special-training.spec.ts')
   assert.ok(p2)
   assert.equal(p2.steps.length, 8)
   const f = fixture(t, p2)
@@ -164,7 +164,7 @@ test('P2 complete automation leaves exactly four Owner choices unselected for ev
 })
 
 test('P2 missing evidence or changed candidate blocks automated pass without Owner sign-off', t => {
-  const p2 = plans.find(p => p.file === 'cases/p2-special-training.spec.ts')
+  const p2 = plans.find(p => p.file === 'cases/special-training.spec.ts')
   const f = fixture(t, p2)
   fs.unlinkSync(path.join(f.root, 'p2-answer-guard'))
   assert.equal(buildChecklist(f.root, f.meta, f.exit, f.report).items[2].suggested, 'review')
@@ -172,4 +172,20 @@ test('P2 missing evidence or changed candidate blocks automated pass without Own
   const checklist = buildChecklist(f.root, f.meta, f.exit, f.report)
   assert.deepEqual(checklist.items.slice(0, 8).map(i => i.suggested), Array(8).fill('blocked'))
   assert.equal(checklist.owner_confirmed, false)
+})
+
+test('registered acceptance plan titles and step labels match actual spec/flow sources', () => {
+  const acceptanceRoot = path.dirname(new URL(import.meta.url).pathname)
+  const sharedSources = [
+    fs.readFileSync(path.resolve(acceptanceRoot, '../e2e/special-training-flow.ts'), 'utf8'),
+    fs.readFileSync(path.resolve(acceptanceRoot, '../e2e/effect-observation-flow.ts'), 'utf8'),
+  ].join('\n')
+  for (const plan of plans) {
+    const specText = fs.readFileSync(path.join(acceptanceRoot, plan.file), 'utf8') + '\n' + sharedSources
+    assert.ok(specText.includes(plan.title), `${plan.file}: registered title not found in source: ${plan.title}`)
+    for (const [stepTitle, shotName] of plan.steps) {
+      assert.ok(specText.includes(stepTitle), `${plan.file}: registered step not found in source: ${stepTitle}`)
+      assert.ok(specText.includes(shotName), `${plan.file}: registered screenshot not found in source: ${shotName}`)
+    }
+  }
 })

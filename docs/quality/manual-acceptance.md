@@ -188,7 +188,7 @@ flowchart TD
 git status
 
 # 2. 将修改与新增文件暂存
-git add apps/web docs/ task.md
+git add apps/web docs/
 
 # 3. 提交至本地 Git 分支（符合 Conventional Commits 规范）
 git commit -m "refactor(web): migrate frontend from React 19 to Vue 3.5

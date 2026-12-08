@@ -28,7 +28,7 @@ def check_markdown(path: Path, allowed_root: Path = ROOT) -> list[str]:
     return problems
 
 def check():
-    paths=list((ROOT/'docs').rglob('*.md')) + [ROOT/name for name in ['README.md','AGENTS.md','CONTRIBUTING.md','CODEX_START_HERE.md','IMPLEMENTATION_PLAN.md','PROJECT_STATUS.md','PROMPT_FOR_CODEX.md']]
+    paths=list((ROOT/'docs').rglob('*.md')) + [ROOT/name for name in ['README.md','AGENTS.md','CONTRIBUTING.md','CODEX_START_HERE.md','IMPLEMENTATION_PLAN.md','PROJECT_STATUS.md']]
     errors=[]
     for path in paths:
         errors += check_markdown(path)

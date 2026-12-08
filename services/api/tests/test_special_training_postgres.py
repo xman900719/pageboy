@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 import uvicorn
 
 from shutong import models as m
-from shutong import p2_training as p2
+from shutong import special_training as p2
 from shutong.database import Base, get_db
 from shutong.main import app
 

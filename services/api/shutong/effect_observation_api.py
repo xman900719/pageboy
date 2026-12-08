@@ -9,13 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as m
-from . import p2_training as p2
-from . import p3_observation as obs
+from . import special_training as p2
+from . import effect_observation as obs
 from .auth import require_student
 from .database import get_db
 from .learning_api import build_student_validation
-from .p1_growth import item_matches_subject, valid_score
-from .p1_storage_api import BASIS_KEYS, _all_entries, _comparison_record, _facts, list_verified_progress
+from .learning_growth import item_matches_subject, valid_score
+from .growth_index_api import BASIS_KEYS, _all_entries, _comparison_record, _facts, list_verified_progress
 from .school_exam_pipeline import infer_school_item_subject
 from .school_paper_parser import parse_structured_reflection_note
 from .schemas import P3ObservationOut

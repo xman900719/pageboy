@@ -24,7 +24,7 @@ cd "$here"
 repo_root="$(cd .. && pwd)"
 if [[ "${1:-}" == --local-drill ]]; then
   [[ $# -eq 3 ]] || { echo 'REFUSED: invalid local-drill arguments' >&2; exit 1; }
-  exec python3 "$repo_root/scripts/st024c_local.py" backup "$2" "$3"
+  exec python3 "$repo_root/scripts/local_backup_restore_drill.py" backup "$2" "$3"
 fi
 [[ $# -eq 0 && -z "${BACKUP_OUTPUT_DIR:-}" ]] || { echo 'REFUSED: legacy local backup or invalid arguments' >&2; exit 1; }
 ENV_FILE="${ENV_FILE:-.env}"

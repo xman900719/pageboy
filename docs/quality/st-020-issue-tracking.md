@@ -45,7 +45,7 @@
   - `services/api/tests/test_three_subjects_taxonomy_st019c.py`（新增 `test_chinese_st020_rm03_classical_vocab_accuracy_and_schema` 定点测试与 ISS-EN-01A 误报保护断言）。
 - **文档与追踪**：
   - `docs/quality/st-020-issue-tracking.md`（新建追踪专卷，纳入 Review 包）。
-  - `PROJECT_STATUS.md` 与 `task.md`（状态同步）。
+  - `PROJECT_STATUS.md` 与 `docs/handoff/four-corpus-rebuild-task-checklist.md`（历史归档参考）。
 - **验收依据**：GPT 第三轮最终定点复核通过，最终验收依据归档于 `/media/xc/backup_ext4/code/ShuTong_ST-020-RM-03_Review_R3.zip`（SHA256: `06d5a36ed95a3104f92509dbfd54ad06a63a5dd9b1a0d75e9e74bc3b81f1b021`）。
 
 ---

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from shutong import models as m
 from shutong.database import get_db
 from shutong.main import app
-from shutong import p1_storage_api as storage
+from shutong import growth_index_api as storage
 
 
 def session():
@@ -195,7 +195,7 @@ def test_annotation_unique_race_returns_conflict(client, student_auth, monkeypat
 def test_textbook_index_resolves_container_layout(tmp_path, monkeypatch):
     """虚构测试数据：容器 /app/shutong 与 /app/contracts 为同级目录。"""
     app_root = tmp_path / 'app'
-    module = app_root / 'shutong' / 'p1_storage_api.py'
+    module = app_root / 'shutong' / 'growth_index_api.py'
     module.parent.mkdir(parents=True)
     module.touch()
     contracts = app_root / 'contracts'

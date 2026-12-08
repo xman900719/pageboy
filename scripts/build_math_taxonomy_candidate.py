@@ -11,7 +11,7 @@
 5. 纠正一元二次方程根与系数关系非选学星号；分式方程补齐化一次方程条款依据；
 6. 函数与几何拓展明确教学引申属性，综合实践与中考新定义题型严格界定；
 7. 旧 24 考点中几何综合动点与新定义两项改标 pending_human_review；三元一次方程组选学隔离；
-8. 动态生成与数据 100% 一一对应的 MATH_CURRICULUM_COVERAGE_MATRIX.md。
+8. 动态生成与数据 100% 一一对应的 docs/quality/math-curriculum-coverage-matrix.md。
 """
 
 import json
@@ -20,7 +20,7 @@ from pathlib import Path
 CLAUSES_PATH = Path("contracts/curriculum_clauses_math.json")
 CANDIDATE_PATH = Path("contracts/math_knowledge_taxonomy_candidate.json")
 MAPPING_PATH = Path("contracts/math_legacy_taxonomy_mapping.json")
-COVERAGE_MATRIX_PATH = Path("MATH_CURRICULUM_COVERAGE_MATRIX.md")
+COVERAGE_MATRIX_PATH = Path("docs/quality/math-curriculum-coverage-matrix.md")
 
 
 def load_clauses():

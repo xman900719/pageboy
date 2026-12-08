@@ -29,8 +29,35 @@ const standardsDir = process.env.SHUTONG_STANDARDS_DIR ?? `${tmpRoot}/st008-e2e-
  */
 const ipad = process.env.E2E_DEVICE === 'ipad'
 
+const e2eUse = {
+  baseURL: `http://127.0.0.1:${webPort}`,
+  serviceWorkers: 'block' as const,
+  ...(ipad ? { ...devices['iPad (gen 7)'], browserName: 'webkit' as const } : {}),
+}
+
 export default defineConfig({
   testDir: './e2e',
+  ...(!process.env.ACCEPTANCE_ROOT ? {
+    projects: [
+      {
+        name: 'core-journeys',
+        use: e2eUse,
+        testIgnore: [
+          '**/effect-observation.spec.ts',
+          '**/home-layout-and-localization.spec.ts',
+        ],
+      },
+      {
+        name: 'observation-and-workflows',
+        dependencies: ['core-journeys'],
+        use: e2eUse,
+        testMatch: [
+          '**/effect-observation.spec.ts',
+          '**/home-layout-and-localization.spec.ts',
+        ],
+      },
+    ],
+  } : {}),
   timeout: 90_000,
   fullyParallel: false,
   workers: 1,

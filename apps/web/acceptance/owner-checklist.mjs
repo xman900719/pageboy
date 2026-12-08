@@ -3,6 +3,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
+const p2Steps = [
+  ['01 准备隔离虚构题源并从 P1 目标进入专项', 'p2-entry'],
+  ['02 完成纠错与同类变式并核对持久关联', 'p2-stages'],
+  ['03 开始未曝光保留题检验并核验答案隔离', 'p2-answer-guard'],
+  ['04 保存草稿、暂停及刷新后主动恢复计时', 'p2-restored'],
+  ['05 手动封卷冻结草稿并拒绝迟到覆盖', 'p2-sealed'],
+  ['06 逐采分点自检并核对真实校考未被改写', 'p2-self-check'],
+  ['07 道法四环节保存恢复且个人标注不覆盖索引', 'p2-ethics-restored'],
+  ['08 检查专项页面无障碍及横竖屏布局', 'p2-layout'],
+]
+
 export const plans = [{
   file: 'cases/school-exam.spec.ts',
   title: 'A01 校考：建档、上传、生成待核明细及未确认隔离',
@@ -25,10 +36,10 @@ export const plans = [{
   ],
   manual: ['竖横屏视觉及触控可用性（Owner 现场确认）'],
 }, {
-  file: 'cases/p1-growth.spec.ts',
+  file: 'cases/learning-growth.spec.ts',
   title: 'P1 五科目标保存与已核实教材标注（虚构测试标注，真实 API 隔离临时库）',
   steps: [
-    ['01 登录并进入成长状态', 'p1-growth-open'],
+    ['01 登录并进入成长', 'p1-growth-open'],
     ['02 保存五科学习目标并核验 API', 'p1-goals-saved'],
     ['03 获取正式教材索引并打开已核实条目', 'p1-textbook-index-open'],
     ['04 保存道法个人标注', 'p1-annotation-saved'],
@@ -39,18 +50,9 @@ export const plans = [{
     '页面布局、文字可读性及触控可用性（Owner 现场确认；iPad 模拟不等于真实 iPad 硬件验收）',
   ],
 }, {
-  file: 'cases/p2-special-training.spec.ts',
+  file: 'cases/special-training.spec.ts',
   title: 'P2 数学三阶段与道法四环节持续训练（虚构测试数据，真实 API 隔离临时库）',
-  steps: [
-    ['01 准备隔离虚构题源并从 P1 目标进入专项', 'p2-entry'],
-    ['02 完成纠错与同类变式并核对持久关联', 'p2-stages'],
-    ['03 开始未曝光保留题检验并核验答案隔离', 'p2-answer-guard'],
-    ['04 保存草稿、暂停及刷新后主动恢复计时', 'p2-restored'],
-    ['05 手动封卷冻结草稿并拒绝迟到覆盖', 'p2-sealed'],
-    ['06 逐采分点自检并核对真实校考未被改写', 'p2-self-check'],
-    ['07 道法四环节保存恢复且个人标注不覆盖索引', 'p2-ethics-restored'],
-    ['08 检查专项页面无障碍及横竖屏布局', 'p2-layout'],
-  ],
+  steps: p2Steps,
   manual: [
     '核对真实函数题内容、图表、答案及项目训练 Rubric；虚构自动化数据不替代真实内容验收',
     '核对真实九上教材章节及双页码、四环节答题体验；知识点映射待审核提示应清楚',
@@ -58,9 +60,10 @@ export const plans = [{
     '核对页面文字、触控与可读性；WebKit iPad 仿真不等同原生 iPadOS 实测',
   ],
 }, {
-  file: 'cases/p3-effect-observation.spec.ts',
-  title: 'P3 效果观察闭环：数学三阶段、两次后续校考、九维审核、道法与非专项复盘（虚构测试数据，真实 API 隔离临时库）',
+  file: 'cases/effect-observation.spec.ts',
+  title: 'P3 效果观察闭环：数学训练、两次后续校考、九维审核、道法与非专项复盘（虚构测试数据，真实 API 隔离临时库）',
   steps: [
+    ...p2Steps,
     ['09 补录两次后续真实校考与非专项学科失分复盘', 'p3-exams-created'],
     ['10 管理端待审核队列载入并完成九维审核（可比与不可比）', 'p3-admin-reviewed'],
     ['11 学生成长页核验五科效果观察闭环、三类证据隔离与无障碍', 'p3-student-math'],
@@ -195,7 +198,7 @@ export function writeChecklist(root, meta, exit) {
   for (const item of checklist.items) {
     lines.push('## ' + item.title, '', item.reason,
       '截图：' + link(item.screenshot, '查看截图') + '；轨迹：' + link(item.trace, '下载轨迹'), '')
-    const p2 = meta.args.includes('cases/p2-special-training.spec.ts')
+    const p2 = meta.args.includes('cases/special-training.spec.ts')
     if (p2) {
       lines.push('自动化建议：' + options[item.suggested] + '；以下仅由 Owner 逐项选择。', '')
       for (const label of ['通过', '不通过', '暂时中断，先修Bug', '前置阻塞，未启动']) {

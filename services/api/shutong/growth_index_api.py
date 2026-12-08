@@ -114,7 +114,7 @@ def _comparison_record(db, row):
 
 @router.get("/api/admin/growth/comparisons")
 def admin_comparisons(admin: str = Depends(require_admin), db: Session = Depends(get_db)):
-    from .p3_observation_api import build_admin_pending_observations, resolve_item_subject
+    from .effect_observation_api import build_admin_pending_observations, resolve_item_subject
 
     rows = db.scalars(select(m.SchoolItemComparison).where(m.SchoolItemComparison.learner_id == admin)
         .order_by(m.SchoolItemComparison.reviewed_at.desc(), m.SchoolItemComparison.id.desc())).all()

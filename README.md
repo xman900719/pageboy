@@ -5,7 +5,7 @@
 
 ## 从这里开始
 
-1. 先读 [CODEX_START_HERE.md](CODEX_START_HERE.md)，然后遵守根目录 [AGENTS.md](AGENTS.md)。如果使用 Codex Chat，可直接粘贴 [PROMPT_FOR_CODEX.md](PROMPT_FOR_CODEX.md)。
+1. 先读 [CODEX_START_HERE.md](CODEX_START_HERE.md)，然后遵守根目录 [AGENTS.md](AGENTS.md)。2026-10 ST-004 历史启动 prompt 归档见 [codex-st004-prompt.md](docs/handoff/codex-st004-prompt.md)（历史归档参考，非当前实施指令）。
 2. 按 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) 任务单逐个实现，不能跳过验收测试。
 3. 业务规则权威依据：[docs/design](docs/design)；契约：[contracts](contracts)；验收：[docs/quality/acceptance.md](docs/quality/acceptance.md)。
 4. 环境汇总指引：开发规范见 [docs/engineering/development-environment.md](docs/engineering/development-environment.md)；生产运维见 [docs/operations/production-environment.md](docs/operations/production-environment.md)。

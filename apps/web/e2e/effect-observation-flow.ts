@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
-import { adminHeaders, p2Get, p2Post, studentHeaders } from './p2-fixtures'
-import { exerciseP2 } from './p2-flow'
+import { adminHeaders, p2Get, p2Post, studentHeaders } from './special-training-fixtures'
+import { exerciseP2 } from './special-training-flow'
 
 type Step = (name: string, body: () => Promise<void>) => Promise<void>
 

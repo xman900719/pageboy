@@ -10,7 +10,7 @@ import sys
 
 from sqlalchemy import select
 from shutong import models as m
-from shutong import p3_observation as obs
+from shutong import effect_observation as obs
 from shutong.database import get_db
 
 IMPORT_ALLOWLIST = {"__future__", "dataclasses", "collections", "typing", "datetime", "zoneinfo"}
@@ -19,8 +19,8 @@ FORBIDDEN_SOURCE_SYMBOLS = [
     "fastapi",
     "httpx",
     "pydantic",
-    "p2_training",
-    "p1_storage_api",
+    "special_training",
+    "growth_index_api",
     "open(",
     "__import__",
     "importlib",
@@ -55,11 +55,11 @@ def test_p3_observation_ast_purity_and_zero_infrastructure():
             roots.add((node.module or "").split(".")[0])
     assert roots <= IMPORT_ALLOWLIST, f"非法顶层导入：{roots - IMPORT_ALLOWLIST}"
     for symbol in FORBIDDEN_SOURCE_SYMBOLS:
-        assert symbol not in source, f"p3_observation.py 不得出现基础设施符号：{symbol}"
+        assert symbol not in source, f"effect_observation.py 不得出现基础设施符号：{symbol}"
 
     api_root = path.resolve().parent.parent
     code = (
-        "from shutong.p3_observation import build_observation_threads, TRAINING_STATUSES, COMPARISON_STATUSES\n"
+        "from shutong.effect_observation import build_observation_threads, TRAINING_STATUSES, COMPARISON_STATUSES\n"
         "assert len(TRAINING_STATUSES) == 9\n"
         "assert len(COMPARISON_STATUSES) == 4\n"
         "threads, t_counts, c_counts = build_observation_threads('math', [], [], {}, {})\n"
@@ -201,7 +201,7 @@ def test_ethics_open_book_source_validation_and_dirty_exclusion(client, admin_au
         )
         db.add(qv)
         db.flush()
-        from shutong.p2_training import content_hash
+        from shutong.special_training import content_hash
         qv.p2_reviews = [{"content_hash": content_hash(qv), "scope": "content", "conclusion": "approved", "method": "human"}]
         # 插入一条历史脏关联 open_book 会话（指向数学题）
         dirty_sess = m.PracticeSession(
@@ -275,7 +275,7 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
         )
         db.add(qv)
         db.flush()
-        from shutong.p2_training import content_hash
+        from shutong.special_training import content_hash
         qv.p2_reviews = [{"content_hash": content_hash(qv), "scope": "content", "conclusion": "approved", "method": "human"}]
         exp = m.Exposure(learner_id="owner", question_id=q.id, question_version_id=qv.id, purpose="training", is_unseen_at_exposure=True)
         db.add(exp)
@@ -292,7 +292,7 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
         att = m.AnswerAttempt(learner_id="owner", client_attempt_id="att-1", exposure_id=exp.id, question_version_id=qv.id, answer="SECRET_DRAFT_TEXT", max_points=10, scoring_origin="student_self_check")
         db.add_all([psi, att])
         db.flush()
-        from shutong.p2_training import content_hash
+        from shutong.special_training import content_hash
         sa = m.SelfAssessment(attempt_id=att.id, learner_id="owner", self_earned_points=8, max_points=10, p2_step_scores={"s1": "8"}, p2_rubric_hash=content_hash(qv))
         db.add(sa)
         db.commit()
@@ -372,7 +372,7 @@ def test_d1_1_comparable_must_rely_on_list_verified_progress(client, admin_auth,
         it2 = m.SchoolExamItem(school_exam_id=e2.id, question_label="1", knowledge_id="math.function", earned_points=9, max_points=10, scoring_origin="manual_entry", confirmed_by_user=True)
         db.add_all([it1, it2])
         db.flush()
-        from shutong.p1_storage_api import BASIS_KEYS, _facts, list_verified_progress
+        from shutong.growth_index_api import BASIS_KEYS, _facts, list_verified_progress
         facts = _facts(db, "owner", it1.id, it2.id, True)
         # 构造一条直接入库但九维未确认且 goal_id 跨学科的脏 comparable 记录
         bad_basis = {k: {"evidence": "未核实", "confirmed": False} for k in BASIS_KEYS}
@@ -460,7 +460,7 @@ def test_d1_3_self_assessment_created_at_after_later_exam_not_in_window(client, 
         )
         db.add(qv)
         db.flush()
-        from shutong.p2_training import content_hash
+        from shutong.special_training import content_hash
         qv.p2_reviews = [{"content_hash": content_hash(qv), "scope": "content", "conclusion": "approved", "method": "human"}]
         exp = m.Exposure(learner_id="owner", question_id=q.id, question_version_id=qv.id, purpose="training", is_unseen_at_exposure=True)
         db.add(exp)

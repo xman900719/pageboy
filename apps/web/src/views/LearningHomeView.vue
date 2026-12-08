@@ -16,7 +16,7 @@ import {
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, type ViewId } from '../copy'
 import { formatStudentKnowledgeLabel, isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
 import { areExamAndGoalComparable, formatSubjectOverviewSummary } from '../homeSummary'
-import { isP2SessionResumable } from '../p2State'
+import { isP2SessionResumable } from '../specialTrainingState'
 import type { NoticeTone } from '../components/Notice.vue'
 
 const props = defineProps<{
