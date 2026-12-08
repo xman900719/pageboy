@@ -81,7 +81,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   await enterSpace(page)
   await navTab(page, /^成长/).click()
 
-  const goalSection = page.getByRole('region', { name: '学科目标与真实校考' })
+  const goalSection = page.getByRole('region', { name: '学科目标与学校考试' })
   await expect(goalSection).toContainText('目标版本 v1')
   await expect(goalSection).toContainText('每天 15 分钟')
 
@@ -114,7 +114,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   }
 
   // 修改并保存目标版本 v2
-  await page.locator('.rail-btn', { hasText: '真实考试' }).click()
+  await page.locator('.rail-btn', { hasText: '学校考试' }).click()
   await goalSection.getByRole('button', { name: '调整学习目标' }).click()
   await expect(goalSection.locator('.goal-form')).toBeVisible()
   await goalSection.getByLabel(/科目目标分/).fill('95')
@@ -659,7 +659,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await navTab(page, /^复盘/).click()
   const reflectionRegion = page.getByRole('region', { name: '校考复盘工作台' })
   await expect(reflectionRegion).toBeVisible()
-  await expect(reflectionRegion.locator('h2')).toHaveText('校考复盘')
+  await expect(reflectionRegion.locator('h2')).toHaveText('学校考试复盘')
   await expect(reflectionRegion).not.toContainText('防敷衍')
   await expect(reflectionRegion).not.toContainText('系统会拦截敷衍套话')
   await expect(page.locator('main')).not.toContainText('日常练习错题回顾')
@@ -2436,10 +2436,9 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
 /* ---------- J10 方案 A 错题工作台 + 管理端 AI 错因三选一 + Level 2 闭环 ---------- */
 
 test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一闭环', async ({ page }) => {
-  // 1. 学生端练习页方案 2 错题卡显示错答与正解具体内容、统一称呼「我的书童」并回放 J2 对话
+  // 1. 学生端复盘模块「近期错题回顾」工作台显示错答与正解具体内容、统一称呼「我的书童」并回放 J2 对话
   await enterSpace(page)
-  await page.getByRole('button', { name: /自由练习/ }).click()
-  await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
+  await navTab(page, /^复盘/).click()
   await page.getByRole('tab', { name: /近期错题回顾/ }).click()
   const reviewRegion = page.getByRole('region', { name: '近期错题与引导复习' })
   await expect(reviewRegion).toBeVisible()

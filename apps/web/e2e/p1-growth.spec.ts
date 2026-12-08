@@ -35,7 +35,7 @@ test('P1 五科目标、真实校考导航与跨次练习关联（虚构测试�
   await enter(page)
   for (const [i, subject] of subjects.entries()) {
     await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: labels[i], exact: true }).click()
-    const form = page.getByRole('region', { name: '学科目标与真实校考' })
+    const form = page.getByRole('region', { name: '学科目标与学校考试' })
     await form.getByRole('button', { name: /设定学习目标|调整学习目标/ }).click()
     await form.getByLabel('科目目标分').fill(String(71 + i))
     await form.getByLabel('科目满分').fill('100')
@@ -82,7 +82,7 @@ test('P1 五科目标、真实校考导航与跨次练习关联（虚构测试�
   // 导入发生在另一个管理端会话；重新进入成长页读取最新事实。
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^复盘/ }).click()
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
-  await expect(page.getByRole('region', { name: '学科目标与真实校考' })).toContainText('70 / 100 分')
+  await expect(page.getByRole('region', { name: '学科目标与学校考试' })).toContainText('70 / 100 分')
   await page.getByRole('button', { name: /训练记录/ }).click()
   const opportunity = page.getByRole('region', { name: '当前关注重点' }).getByRole('article', { name: `关注问题：${ownOpportunity.knowledge_name}`, exact: true })
   await expect(opportunity).toContainText(`${ownOpportunity.exam_count} 场有失分记录的考试 · ${ownOpportunity.sample_count} 条已确认失分记录`)
@@ -117,7 +117,7 @@ test('P1 五科目标、真实校考导航与跨次练习关联（虚构测试�
   await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '英语', exact: true }).click()
   await expect(page.getByRole('region', { name: '校考复盘工作台' })).not.toContainText('虚构测试数据：P1数学校考')
   await page.getByRole('button', { name: '对应成长问题', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '英语真实校考记录', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '英语学校考试记录', exact: true })).toBeVisible()
   await page.getByRole('button', { name: /训练记录/ }).click()
   await expect(page.getByRole('region', { name: '当前关注重点' })).not.toContainText('虚构测试数据第1题')
 })

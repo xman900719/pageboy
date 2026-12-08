@@ -110,7 +110,7 @@ test('A2 成长状态：优势不足与阶段验证面板 WCAG A/AA 扫描', asy
   await enterSpace(page)
   await navTab(page, /^成长/).click()
 
-  await expect(page.getByRole('region', { name: '学科目标与真实校考' })).toContainText('目标版本 v1')
+  await expect(page.getByRole('region', { name: '学科目标与学校考试' })).toContainText('目标版本 v1')
   await page.getByRole('button', { name: /独立复测/ }).click()
   await expect(page.getByRole('region', { name: '独立未见题复测' })).toContainText('证据不足，无法比较')
   await page.getByRole('button', { name: /知识掌握/ }).click()

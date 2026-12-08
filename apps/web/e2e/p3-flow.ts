@@ -215,7 +215,7 @@ export async function exerciseP3(
     })
     await expect(mathAnchor).toHaveCount(1)
     await expect(mathAnchor).toContainText(`${marker}后续校考一`)
-    await expect(mathAnchor).toContainText('人工核实可比（真实校考事实）')
+    await expect(mathAnchor).toContainText('人工核实可比（学校考试事实）')
     await expect(mathAnchor).toContainText('得分高于前次')
     await expect(mathAnchor).toContainText(`${marker}后续校考二`)
     await expect(mathAnchor).toContainText('人工判定不可比／证据不足')
