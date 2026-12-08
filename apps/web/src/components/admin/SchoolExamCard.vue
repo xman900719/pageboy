@@ -820,7 +820,7 @@ async function saveExam() {
       confirmedByUser: false,
     })
     props.notify(
-      `全科校考档案已创建（已在 data/school-exams 下建立档案目录）。${EXAM_NOTE}`,
+      `全科学校考试档案已创建（已建立私有学校考试档案目录）。${EXAM_NOTE}`,
       'success'
     )
     examTitle.value = ''
@@ -1659,7 +1659,7 @@ async function handleSyncPapersImported(examId: string) {
                 <p class="card-sub">
                   {{
                     scorePickMode === 'create'
-                      ? '新建档案不分科目、面向全科，并在 data/school-exams 下新建档案目录'
+                      ? '新建档案不分科目、面向全科，并自动建立私有学校考试档案目录'
                       : '先选定一场学校考试或新建档案，再进入第 2 步上传原卷'
                   }}
                 </p>
@@ -1682,7 +1682,7 @@ async function handleSyncPapersImported(examId: string) {
                   </button>
                 </div>
                 <HelpBubble v-if="scorePickMode === 'create'" compact title="校考建档口径" label="建档说明">
-                  <p>{{ EXAM_NOTE }} 新建档案不分科目面向全科，自动在 data/school-exams 下建立专属档案目录。</p>
+                  <p>{{ EXAM_NOTE }} 新建档案不分科目面向全科，自动建立专属私有学校考试档案目录。</p>
                 </HelpBubble>
               </div>
             </div>

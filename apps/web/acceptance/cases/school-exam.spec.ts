@@ -40,7 +40,7 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
         name: 'synthetic-math-paper.pdf', mimeType: 'application/pdf', buffer: syntheticPaper(),
       })
       await scores.getByRole('button', { name: '上传原卷', exact: true }).click()
-      await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+      await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
       await scores.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
       await scores.getByRole('button', { name: /^核对入档/ }).click()
       await scores.getByRole('button', { name: /下一步：进入第二阶段 · 明细提取与核对/ }).click()

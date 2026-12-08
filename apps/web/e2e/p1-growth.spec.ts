@@ -85,7 +85,7 @@ test('P1 五科目标、真实校考导航与跨次练习关联（虚构测试�
   await expect(page.getByRole('region', { name: '学科目标与学校考试' })).toContainText('70 / 100 分')
   await page.getByRole('button', { name: /训练记录/ }).click()
   const opportunity = page.getByRole('region', { name: '当前关注重点' }).getByRole('article', { name: `关注问题：${ownOpportunity.knowledge_name}`, exact: true })
-  await expect(opportunity).toContainText(`${ownOpportunity.exam_count} 场有失分记录的考试 · ${ownOpportunity.sample_count} 条已确认失分记录`)
+  await expect(opportunity).toContainText(`${ownOpportunity.exam_count} 场学校考试 · ${ownOpportunity.sample_count} 条已确认失分`)
   await opportunity.getByRole('button', { name: '对应校考复盘', exact: true }).click()
   await expect(page.getByRole('region', { name: '校考复盘工作台' })).toContainText('虚构测试数据：P1数学校考')
   await page.getByRole('button', { name: '对应成长问题', exact: true }).click()

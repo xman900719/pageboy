@@ -339,7 +339,7 @@ test('F04 管理端待办：子接口故障注入不误报零待办、不误导�
       ]),
     }))
   await page.getByRole('button', { name: '刷新待办' }).click()
-  await page.getByRole('button', { name: /核对并确认校考报告：2026年11月期中总分报告/ }).click()
+  await page.getByRole('button', { name: /核对并确认学校考试报告：2026年11月期中总分报告/ }).click()
   const reportList = page.getByRole('list', { name: '分析报告册列表' })
   await expect(reportList).toBeVisible()
   await expect(reportList.locator('button.source-pick', { hasText: '2026年11月期中总分报告' })).toHaveAttribute('aria-pressed', 'true')
