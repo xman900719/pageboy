@@ -30,7 +30,7 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
       await title.fill('虚构测试数据：仿人工验收数学月考')
       await exam.getByLabel('考试日期').fill('2026-10')
       await exam.getByRole('button', { name: '提交考试信息并建档' }).click()
-      await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+      await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
       await evidence(page, '02-created')
     })
     const scores = exam.locator('#exam-panel-scores')
