@@ -187,8 +187,8 @@ onMounted(() => { void load() })
                 <span class="chip subtle tiny">{{ item.queue_reason === 'stale_source_snapshot' ? '需重审' : '新待审' }}</span>
               </div>
               <div class="tiny muted">
-                前：{{ item.previous_exam_date }} 第{{ item.previous_question_label }}题 ({{ item.previous_earned_points }}/{{ item.previous_max_points }})
-                → 后：{{ item.later_exam_date }} 第{{ item.later_question_label }}题 ({{ item.later_earned_points }}/{{ item.later_max_points }})
+                前：{{ item.previous_exam_title }}（{{ item.previous_exam_date }}）第{{ item.previous_question_label }}题 ({{ item.previous_earned_points }}/{{ item.previous_max_points }})
+                → 后：{{ item.later_exam_title }}（{{ item.later_exam_date }}）第{{ item.later_question_label }}题 ({{ item.later_earned_points }}/{{ item.later_max_points }})
               </div>
               <div class="tiny muted">
                 {{ formatTimingRelation(item.timing_relation) }} · {{ formatTrainingStatus(item.latest_training_status) }}

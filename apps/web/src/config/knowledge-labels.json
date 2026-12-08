@@ -17,6 +17,7 @@
   "math.func.linear": "一次函数与正比例函数",
   "math.func.inverse": "反比例函数",
   "math.func.quad": "二次函数综合",
+  "math.func.quadratic": "二次函数综合",
   "math.geo": "图形与几何",
   "math.geo.lines": "相交线、平行线与角",
   "math.geo.triangle": "三角形与全等三角形",

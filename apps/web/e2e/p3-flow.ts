@@ -135,17 +135,17 @@ export async function exerciseP3(
     const reviewDetails = page.locator('section[aria-label="校考可比性审核"]')
     await reviewDetails.getByRole('button', { name: '刷新待审与审核记录', exact: true }).click()
 
-    const queue = reviewDetails.getByRole('region', { name: 'P3 待人工九维审核队列', exact: true })
+    const queue = reviewDetails.getByRole('region', { name: '待人工九维审核队列', exact: true })
     await expect(queue).toBeVisible()
     await expect(queue).toContainText(`${marker}后续校考一`)
     await expect(queue).toContainText(`${marker}后续校考二`)
 
     // 载入第一组配对并核实九维与复选框已强制清空
-    const firstCard = queue.locator('article')
+    const firstCard = queue.locator('button.wb-list-item')
       .filter({ hasText: `${fixture.marker}函数失分题` })
       .filter({ hasText: `${marker}-L1` })
     await expect(firstCard).toHaveCount(1)
-    await firstCard.getByRole('button', { name: '载入此配对审核', exact: true }).click()
+    await firstCard.click()
     await expect(reviewDetails.getByLabel('前次考试条目')).toHaveValue(fixture.sourceItemId)
     await expect(reviewDetails.getByLabel('后次考试条目')).toHaveValue(later1ItemId)
     const dimLabels = [
@@ -181,11 +181,11 @@ export async function exerciseP3(
     })
 
     // 载入第二组配对并判定不可比
-    const secondCard = queue.locator('article')
+    const secondCard = queue.locator('button.wb-list-item')
       .filter({ hasText: `${fixture.marker}函数失分题` })
       .filter({ hasText: `${marker}-L2` })
     await expect(secondCard).toHaveCount(1)
-    await secondCard.getByRole('button', { name: '载入此配对审核', exact: true }).click()
+    await secondCard.click()
     await expect(reviewDetails.getByLabel('前次考试条目')).toHaveValue(fixture.sourceItemId)
     await expect(reviewDetails.getByLabel('后次考试条目')).toHaveValue(later2ItemId)
     await reviewDetails.getByLabel('审核理由', { exact: true }).fill('题干条件差异大，不可比')
@@ -208,7 +208,7 @@ export async function exerciseP3(
     await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
     await page.getByRole('button', { name: /训练记录/ }).click()
 
-    const panel = page.getByRole('region', { name: 'P3 效果观察闭环', exact: true })
+    const panel = page.getByRole('region', { name: '学习效果观察闭环', exact: true })
     await expect(panel).toBeVisible()
     const mathAnchor = panel.getByRole('article', {
       name: `校考失分锚点 ${fixture.marker}校考 第${fixture.marker}函数失分题题`, exact: true,
