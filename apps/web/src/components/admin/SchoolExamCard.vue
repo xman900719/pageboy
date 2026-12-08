@@ -107,6 +107,7 @@ const props = defineProps<{
   notify: Notify
   initialExamId?: string
   initialTab?: ExamTabId
+  initialScoreStep?: ScoreStepId
   initialPairKey?: string | null
 }>()
 
@@ -744,7 +745,7 @@ function resetTransientSubjectState() {
 watch(
   () => props.client,
   () => {
-    scoreStep.value = 'pick'
+    scoreStep.value = props.initialScoreStep ?? 'pick'
     scorePickMode.value = 'list'
     paperStep.value = 'parse'
     itemStep.value = 'list'

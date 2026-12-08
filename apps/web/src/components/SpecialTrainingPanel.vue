@@ -4,7 +4,7 @@ import {
   ApiError, describeError, type ApiClient, type LearningContext, type P2PoolItem,
   type P2Session, type P2SessionItem, type P2Stage, type StudentSchoolReflectionItem, type TextbookIndex,
 } from '../api'
-import { mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, isP2SessionResumable, type P2Draft } from '../p2State'
+import { getMathRailStep, mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, isP2SessionResumable, type P2Draft } from '../p2State'
 import { RichText } from '../rich'
 import TextbookIndexPanel from './TextbookIndexPanel.vue'
 
@@ -262,16 +262,12 @@ watch(
 watch(
   session,
   s => {
-    const locked = Boolean(s && s.stage === 'timed' && (s.status === 'active' || isP2SessionResumable(s)))
+    const locked = Boolean(s && s.stage === 'timed' && s.status === 'active')
     emit('sessionLockChange', locked)
   },
   { immediate: true, deep: true },
 )
-const mathRailStep = computed(() => {
-  if (!session.value) return stage.value === 'correction' ? 0 : stage.value === 'variation' ? 1 : 2
-  if (session.value.status === 'sealed' && (session.value.stage === 'correction' || session.value.result?.complete)) return 3
-  return session.value.stage === 'correction' ? 0 : session.value.stage === 'variation' ? 1 : 2
-})
+const mathRailStep = computed(() => getMathRailStep(stage.value, session.value))
 const railSteps = computed(() => props.subject === 'math'
   ? [
       { label: '原题纠错', desc: '理解原来的错误' },

@@ -72,11 +72,23 @@ function handleGoView(
   nextView: ViewId,
   extra?: { workMode?: 'special' | 'ordinary' | 'diagnostic' | 'review'; growthTab?: GrowthTabId; openGoal?: boolean; autoRestoreP2Id?: string | null },
 ) {
+  if (p2SessionLocked.value && nextView !== 'practice') {
+    notify('请先完成或暂停当前限时检验，再切换页面。', 'error')
+    return
+  }
   if (extra?.workMode) workMode.value = extra.workMode
   if (extra?.autoRestoreP2Id !== undefined) autoRestoreP2Id.value = extra.autoRestoreP2Id
   if (extra?.growthTab) growthTab.value = extra.growthTab
   openGoalForm.value = Boolean(extra?.openGoal)
   view.value = nextView
+}
+
+function handleBackHome() {
+  if (p2SessionLocked.value) {
+    notify('请先完成或暂停当前限时检验，再返回学习首页。', 'error')
+    return
+  }
+  view.value = 'home'
 }
 
 function switchTopTab(tabId: ViewId) {
@@ -256,7 +268,7 @@ function signOut() {
         :learning-context="learningContext"
         :auto-restore-session-id="autoRestoreP2Id"
         embedded-in-workspace
-        @back-home="view = 'home'"
+        @back-home="handleBackHome"
         @session-lock-change="p2SessionLocked = $event"
       />
       <PracticeView

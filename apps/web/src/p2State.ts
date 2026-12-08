@@ -36,3 +36,21 @@ export function isP2SessionResumable(session: P2Session): boolean {
   }
   return false
 }
+
+/** 数学三阶段流程进度步序（0: 原题纠错, 1: 同类变式, 2: 限时检验, 3: 完成本轮）。
+ *  不得将尚未执行的阶段提前标记为已完成。 */
+export function getMathRailStep(stage: P2Stage, session: P2Session | null): number {
+  if (!session) {
+    return stage === 'correction' ? 0 : stage === 'variation' ? 1 : 2
+  }
+  if (session.stage === 'correction') {
+    return session.status === 'sealed' ? 1 : 0
+  }
+  if (session.stage === 'variation') {
+    return session.status === 'sealed' ? 2 : 1
+  }
+  if (session.stage === 'timed') {
+    return session.status === 'sealed' && Boolean(session.result?.complete) ? 3 : 2
+  }
+  return 2
+}

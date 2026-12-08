@@ -26,6 +26,7 @@ const subject = ref<Subject>('math')
 const examSubject = ref<SchoolSubject>('math')
 const pendingExamId = ref<string | undefined>(undefined)
 const pendingExamTab = ref<ExamTabId>('scores')
+const pendingScoreStep = ref<'pick' | 'upload' | 'sync'>('pick')
 const pendingPairKey = ref<string | null>(null)
 const pendingAttemptId = ref<string | null>(null)
 const pendingSourceId = ref<string | null>(null)
@@ -44,6 +45,7 @@ function navigateFromTodo(target: AdminRouteTarget) {
   }
   pendingExamId.value = target.examId
   pendingExamTab.value = target.examTab ?? 'scores'
+  pendingScoreStep.value = target.scoreStep ?? 'pick'
   pendingPairKey.value = target.pairKey ?? null
   pendingAttemptId.value = target.attemptId ?? null
   pendingSourceId.value = target.sourceId ?? null
@@ -202,6 +204,7 @@ function signOut() {
           :notify="notify"
           :initial-exam-id="pendingExamId"
           :initial-tab="pendingExamTab"
+          :initial-score-step="pendingScoreStep"
           :initial-pair-key="pendingPairKey"
           @select-subject="
             (nextSubj, targetExamId, targetTab = 'items') => {

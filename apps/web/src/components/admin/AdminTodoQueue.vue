@@ -19,6 +19,7 @@ export interface AdminRouteTarget {
   examSubject?: SchoolSubject
   examId?: string
   examTab?: ExamTabId
+  scoreStep?: 'pick' | 'upload' | 'sync'
   pairKey?: string
   attemptId?: string
   sourceId?: string
@@ -71,7 +72,7 @@ const areaLabels: Record<'exams' | 'diagnostics' | 'ledger' | 'knowledge', strin
 }
 
 /** 现有 main 接口暂无法跨对象自动计数的项目，必须如实标明「无法统计」，严禁误报为 0。 */
-const uncountableNotices: { id: string; area: 'exams' | 'ledger'; title: string; detail: string; target: AdminRouteTarget }[] = [
+const uncountableNotices = ref<{ id: string; area: 'exams' | 'ledger' | 'knowledge'; title: string; detail: string; target?: AdminRouteTarget }[]>([
   {
     id: 'unc-exam-drafts',
     area: 'exams',
@@ -86,10 +87,10 @@ const uncountableNotices: { id: string; area: 'exams' | 'ledger'; title: string;
     detail: '当前常规题源列表暂未汇总跨题源待审题目数，暂无法自动统计，请进入题库逐源核查。',
     target: { view: 'ledger', subject: 'math', ledgerSubTab: 'versions' },
   },
-]
+])
 
 const visibleUncountable = computed(() =>
-  uncountableNotices.filter(u => filterArea.value === 'all' || u.area === filterArea.value),
+  uncountableNotices.value.filter(u => filterArea.value === 'all' || u.area === filterArea.value),
 )
 
 function areaBadge(area: 'exams' | 'diagnostics' | 'ledger' | 'knowledge'): string {
@@ -105,12 +106,14 @@ async function loadAll() {
   moduleErrors.value = {}
   const collected: TodoItem[] = []
 
+  uncountableNotices.value = uncountableNotices.value.filter(u => u.id !== 'kg-ethics-readonly')
+
   const pExams = (async () => {
     try {
       const [exams, cmp, reports] = await Promise.all([
         props.client.schoolExams('all'),
         props.client.adminComparisons(),
-        props.client.schoolExamReports().catch(() => []),
+        props.client.schoolExamReports(),
       ])
       for (const ex of exams) {
         if (!ex.confirmed_by_user) {
@@ -135,7 +138,7 @@ async function loadAll() {
             subjectLabel: '全科报告',
             title: `核对并确认校考报告：${rep.title}`,
             detail: `匹配状态：${rep.match_state ?? rep.status}`,
-            target: { view: 'exams', examSubject: 'math', examTab: 'scores' },
+            target: { view: 'exams', examSubject: 'math', examTab: 'scores', scoreStep: 'sync' },
           })
         }
       }
@@ -193,7 +196,7 @@ async function loadAll() {
     try {
       const [sources, p2Res] = await Promise.all([
         props.client.adminSources(),
-        props.client.adminP2Questions().catch(() => ({ items: [] })),
+        props.client.adminP2Questions(),
       ])
       for (const src of sources) {
         if (!src.source.verified) {
@@ -248,12 +251,12 @@ async function loadAll() {
           SUBJECTS.map(async s => {
             const [cands, legacy] = await Promise.all([
               props.client.adminKnowledgeCandidates(s),
-              props.client.adminKnowledgeLegacyMapping(s).catch(() => null),
+              props.client.adminKnowledgeLegacyMapping(s),
             ])
             return { s, cands, legacy }
           }),
         ),
-        props.client.adminTextbookIndex().catch(() => null),
+        props.client.adminTextbookIndex(),
       ])
       for (const { s, cands, legacy } of results) {
         const pendingNodes = cands.filter(n => n.review_status !== 'approved')
@@ -285,14 +288,11 @@ async function loadAll() {
         const unmappedEntries = textbook.entries.filter(e => !e.knowledge_codes?.length).length
         const unpublishedBooks = textbook.books.filter(b => b.review_status === 'not_published_owner_reported').length
         if (unmappedEntries > 0 || unpublishedBooks > 0) {
-          collected.push({
+          uncountableNotices.value.push({
             id: 'kg-ethics-readonly',
             area: 'knowledge',
-            areaLabel: '知识点库',
-            subjectLabel: '道德与法治',
-            title: `道法教材索引只读状态（${unmappedEntries} 条目正式映射待审）`,
-            detail: `共 ${textbook.books.length} 册（${unpublishedBooks} 册待出版）；本轮仅作只读状态展示`,
-            target: { view: 'knowledge', subject: 'math' },
+            title: `道德与法治教材索引只读状态（${unmappedEntries} 条目正式映射待审）`,
+            detail: `共 ${textbook.books.length} 册（${unpublishedBooks} 册待出版）；本轮仅作只读状态展示，不接入四科数学知识点库。`,
           })
         }
       }
@@ -398,19 +398,27 @@ onMounted(() => { void loadAll() })
             <span class="chip">无法统计</span>
           </div>
           <div class="todo-queue-list">
-            <button
-              v-for="u in visibleUncountable"
-              :key="u.id"
-              type="button"
-              class="queue-btn"
-              @click="emit('navigate', u.target)"
-            >
-              <span>
-                <b>{{ u.title }}</b>
-                <small>{{ u.detail }}</small>
-              </span>
-              <span class="arr" aria-hidden="true">›</span>
-            </button>
+            <template v-for="u in visibleUncountable" :key="u.id">
+              <button
+                v-if="u.target"
+                type="button"
+                class="queue-btn"
+                @click="emit('navigate', u.target)"
+              >
+                <span>
+                  <b>{{ u.title }}</b>
+                  <small>{{ u.detail }}</small>
+                </span>
+                <span class="arr" aria-hidden="true">›</span>
+              </button>
+              <div v-else class="queue-btn" aria-label="只读状态说明">
+                <span>
+                  <b>{{ u.title }}</b>
+                  <small>{{ u.detail }}</small>
+                </span>
+                <span class="chip">只读</span>
+              </div>
+            </template>
           </div>
         </section>
       </div>

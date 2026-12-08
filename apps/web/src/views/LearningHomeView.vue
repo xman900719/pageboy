@@ -31,11 +31,13 @@ const emit = defineEmits<{
 
 const loading = ref(false)
 const error = ref('')
+let loadSeq = 0
 const allGrowth = ref<Partial<Record<LearningSubject, GrowthStatus>>>({})
 const p2List = ref<P2Session[]>([])
 const reflectionItems = ref<StudentSchoolReflectionItem[]>([])
 const observations = ref<GrowthObservationResponse | null>(null)
 const hasPendingDiagnostic = ref(false)
+const mathTrainingPoolCount = ref(0)
 
 const currentGrowth = computed(() => allGrowth.value[props.subject] ?? null)
 const isMath = computed(() => props.subject === 'math')
@@ -83,6 +85,28 @@ const primaryOpportunity = computed(() => (currentGrowth.value?.opportunities ??
  *  3. 对应专项训练或独立检验
  *  4. 证据不足时引导复盘或诊断 */
 const recommendation = computed(() => {
+  if (loading.value) {
+    return {
+      tier: 0,
+      eyebrow: `学习状态同步中 · ${SCHOOL_SUBJECT_LABELS[props.subject]}`,
+      title: '正在读取当前学科学习状态…',
+      desc: '正在核对校考记录、学习目标与未完成会话，请稍候。',
+      cta: '加载中…',
+      disabled: true,
+      run: () => undefined,
+    }
+  }
+  if (error.value) {
+    return {
+      tier: 0,
+      eyebrow: `加载失败 · ${SCHOOL_SUBJECT_LABELS[props.subject]}`,
+      title: '暂未能读取该科学习数据',
+      desc: error.value,
+      cta: '重新加载',
+      disabled: false,
+      run: () => { void loadHome() },
+    }
+  }
   const g = currentGrowth.value
   if (resumableP2.value) {
     const s = resumableP2.value
@@ -96,6 +120,7 @@ const recommendation = computed(() => {
         ? '本轮作答已封卷，还差逐采分点自检即可完成本轮闭环。'
         : '继续上次尚未完成的学习会话，自动衔接已有进度与草稿。',
       cta: awaitingSelfCheck ? '继续自检 →' : '继续学习 →',
+      disabled: false,
       run: () => {
         emit('navigate', 'practice', {
           subject: props.subject,
@@ -113,6 +138,7 @@ const recommendation = computed(() => {
       title: '未完成的独立诊断题',
       desc: '你有一道尚未作答的未见题诊断会话，可直接继续作答。',
       cta: '继续诊断 →',
+      disabled: false,
       run: () => emit('goView', 'practice', { workMode: 'diagnostic' }),
     }
   }
@@ -124,56 +150,74 @@ const recommendation = computed(() => {
       title: `${first.exam_title} · ${first.question_label}`,
       desc: `已确认失分（${first.earned_points}/${first.max_points} 分），先完成错因复盘，再衔接对应练习。`,
       cta: '去复盘这一题 →',
+      disabled: false,
       run: () => emit('navigate', 'reflection', { subject: props.subject, examId: first.exam_id, itemId: first.item_id }),
     }
   }
-  if (isMath.value || isEthics.value || primaryOpportunity.value) {
-    const op = primaryOpportunity.value
-    if (isMath.value) {
+  const op = primaryOpportunity.value
+  if (isMath.value) {
+    const mathLostSources = reflectionItems.value.filter(it => it.subject === 'math' && it.lost_points > 0)
+    const mathFuncMatched = Boolean(op?.knowledge_id?.startsWith('math.func.')) ||
+      mathLostSources.some(it => /函数|一次函数|二次函数|反比例|math\.func/i.test(it.topic))
+    if (mathLostSources.length > 0 && mathFuncMatched && mathTrainingPoolCount.value > 0) {
       return {
         tier: 3,
         eyebrow: '当前学习重点 · 数学',
         title: op ? op.knowledge_name : '数学函数专项训练',
-        desc: op ? `${op.reason}，可通过原题纠错 → 同类变式 → 限时检验逐步巩固。` : '按纠错、同类变式与限时独立检验三步推进。',
+        desc: op ? `${op.reason}，可通过原题纠错 → 同类变式 → 限时检验逐步巩固。` : '已确认函数相关校考失分，按纠错、同类变式与限时独立检验三步推进。',
         cta: '进入专项训练 →',
+        disabled: false,
         run: () => emit('navigate', 'practice', {
           subject: 'math',
           goalId: g?.current_goal?.id,
-          itemId: op?.records[0]?.item_id,
-          sourceItemIds: op?.records.map(r => r.item_id),
+          itemId: op?.records[0]?.item_id ?? mathLostSources[0]?.item_id,
+          sourceItemIds: op?.records.map(r => r.item_id) ?? mathLostSources.map(r => r.item_id),
           specialty: 'math_function',
         }),
       }
     }
-    if (isEthics.value) {
-      return {
-        tier: 3,
-        eyebrow: '当前学习重点 · 道法',
-        title: op ? op.knowledge_name : '道法九上开卷专项训练',
-        desc: '围绕知识检索、知识匹配及理由、材料运用与规范答题四个环节练习。',
-        cta: '开始开卷训练 →',
-        run: () => emit('navigate', 'practice', {
-          subject: 'ethics',
-          goalId: g?.current_goal?.id,
-          itemId: op?.records[0]?.item_id,
-          specialty: 'ethics_open_book',
-        }),
-      }
+  }
+  if (isEthics.value) {
+    return {
+      tier: 3,
+      eyebrow: '当前学习重点 · 道法',
+      title: op ? op.knowledge_name : '道法九上开卷专项训练',
+      desc: '围绕知识检索、知识匹配及理由、材料运用与规范答题四个环节练习。',
+      cta: '开始开卷训练 →',
+      disabled: false,
+      run: () => emit('navigate', 'practice', {
+        subject: 'ethics',
+        goalId: g?.current_goal?.id,
+        itemId: op?.records[0]?.item_id,
+        specialty: 'ethics_open_book',
+      }),
     }
-    if (op && op.practice_knowledge_code) {
-      return {
-        tier: 3,
-        eyebrow: `当前学习重点 · ${SCHOOL_SUBJECT_LABELS[props.subject]}`,
-        title: op.knowledge_name,
-        desc: `${op.reason}，先围绕该薄弱点进行定向练习与独立复测。`,
-        cta: '开始定向练习 →',
-        run: () => emit('navigate', 'practice', {
-          subject: props.subject,
-          goalId: g?.current_goal?.id,
-          knowledgeCode: op.practice_knowledge_code ?? undefined,
-          sourceItemIds: op.records.map(r => r.item_id),
-        }),
-      }
+  }
+  if (op && op.practice_knowledge_code) {
+    return {
+      tier: 3,
+      eyebrow: `当前学习重点 · ${SCHOOL_SUBJECT_LABELS[props.subject]}`,
+      title: op.knowledge_name,
+      desc: `${op.reason}，先围绕该薄弱点进行定向练习与独立复测。`,
+      cta: '开始定向练习 →',
+      disabled: false,
+      run: () => emit('navigate', 'practice', {
+        subject: props.subject,
+        goalId: g?.current_goal?.id,
+        knowledgeCode: op.practice_knowledge_code ?? undefined,
+        sourceItemIds: op.records.map(r => r.item_id),
+      }),
+    }
+  }
+  if (g?.school_exams?.some(e => e.earned_points === null)) {
+    return {
+      tier: 4,
+      eyebrow: `当前学习重点 · ${SCHOOL_SUBJECT_LABELS[props.subject]}`,
+      title: '校考档案待核实',
+      desc: '存在尚未确认总分的校考记录，核实后即可形成更准确的学习重点建议。',
+      cta: '查看真实校考 →',
+      disabled: false,
+      run: () => emit('goView', 'growth', { growthTab: 'exam' }),
     }
   }
   return {
@@ -182,8 +226,9 @@ const recommendation = computed(() => {
     title: isEthics.value ? '查阅教材索引与开卷训练' : '当前学习证据不足',
     desc: isEthics.value
       ? '可先查阅九年级上册教材索引并记录个人标注，或开始一轮开卷训练。'
-      : '尚无足够已确认的校考或独立练习记录，建议先做一次未见题诊断或查看复盘。',
+      : '尚无满足专项条件的已确认校考失分记录，建议先做一次未见题诊断或查看复盘。',
     cta: isEthics.value ? '打开教材索引 →' : '开始独立诊断 →',
+    disabled: false,
     run: () => emit('goView', isEthics.value ? 'knowledge' : 'practice', isEthics.value ? undefined : { workMode: 'diagnostic' }),
   }
 })
@@ -237,39 +282,54 @@ const pathSteps = computed(() => {
 })
 
 async function loadHome() {
+  const seq = ++loadSeq
+  const s = props.subject
   loading.value = true
   error.value = ''
+  reflectionItems.value = []
+  observations.value = null
+  p2List.value = []
+  hasPendingDiagnostic.value = false
+  mathTrainingPoolCount.value = 0
   try {
-    const growthPairs = await Promise.all(
-      SCHOOL_SUBJECTS.map(async s => [s, await props.client.growthStatus(s).catch(() => null)] as const),
-    )
-    const nextGrowth: Partial<Record<LearningSubject, GrowthStatus>> = {}
-    for (const [s, val] of growthPairs) {
-      if (val) nextGrowth[s] = val
-    }
-    allGrowth.value = nextGrowth
-
-    const s = props.subject
     const p2Promise = (s === 'math' || s === 'ethics')
-      ? props.client.p2Sessions(s).catch(() => [])
+      ? props.client.p2Sessions(s)
       : Promise.resolve([])
     const resumePromise = s !== 'ethics'
-      ? props.client.resume(s as Subject).catch(() => ({ item: null }))
+      ? props.client.resume(s as Subject)
       : Promise.resolve({ item: null })
-    const [refl, obs, p2Rows, resumeRes] = await Promise.all([
-      props.client.schoolExamReflections(s).catch(() => null),
-      props.client.studentGrowthObservations(s).catch(() => null),
+    const mathPoolPromise = s === 'math'
+      ? props.client.p2Pool('math_function')
+      : Promise.resolve([])
+    const [curGrowth, refl, obs, p2Rows, resumeRes, mathPool, otherGrowthPairs] = await Promise.all([
+      props.client.growthStatus(s),
+      props.client.schoolExamReflections(s),
+      props.client.studentGrowthObservations(s),
       p2Promise,
       resumePromise,
+      mathPoolPromise,
+      Promise.all(
+        SCHOOL_SUBJECTS
+          .filter(subj => subj !== s)
+          .map(async subj => [subj, await props.client.growthStatus(subj).catch(() => null)] as const),
+      ),
     ])
-    reflectionItems.value = refl?.items ?? []
+    if (seq !== loadSeq) return
+    const nextGrowth: Partial<Record<LearningSubject, GrowthStatus>> = { [s]: curGrowth }
+    for (const [subj, val] of otherGrowthPairs) {
+      if (val) nextGrowth[subj] = val
+    }
+    allGrowth.value = nextGrowth
+    reflectionItems.value = refl.items
     observations.value = obs
     p2List.value = p2Rows
     hasPendingDiagnostic.value = Boolean(resumeRes?.item)
+    mathTrainingPoolCount.value = mathPool.filter(q => q.pool === 'training').length
   } catch (err) {
+    if (seq !== loadSeq) return
     error.value = describeError(err)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -310,7 +370,7 @@ watch([() => props.client, () => props.subject], () => {
           <div class="eyebrow">{{ recommendation.eyebrow }}</div>
           <h2>{{ recommendation.title }}</h2>
           <p class="muted">{{ recommendation.desc }}</p>
-          <button type="button" class="primary" @click="recommendation.run">
+          <button type="button" class="primary" :disabled="recommendation.disabled" @click="recommendation.run">
             {{ recommendation.cta }}
           </button>
         </div>
