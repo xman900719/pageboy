@@ -91,8 +91,9 @@ async function scanAndReport(page: Page, view: string): Promise<void> {
 
 test('A1 练习：智能练习大厅与题目卡 WCAG A/AA 扫描', async ({ page }) => {
   await enterSpace(page)
+  await page.getByRole('button', { name: /自由练习/ }).click()
 
-  // 练习即默认视图：开始一轮 3 题练习后扫描题卡与会话条
+  // 进入自由练习工作区：开始一轮 3 题练习后扫描题卡与会话条
   const lobby = page.getByRole('region', { name: '智能综合练习编排' })
   await expect(lobby).toBeVisible()
   await lobby.getByRole('button', { name: '3 题' }).click()
@@ -107,18 +108,20 @@ test('A1 练习：智能练习大厅与题目卡 WCAG A/AA 扫描', async ({ pag
 
 test('A2 成长状态：优势不足与阶段验证面板 WCAG A/AA 扫描', async ({ page }) => {
   await enterSpace(page)
-  await navTab(page, /成长状态/).click()
+  await navTab(page, /^成长/).click()
 
+  await expect(page.getByRole('region', { name: '学科目标与真实校考' })).toContainText('目标版本 v1')
+  await page.getByRole('button', { name: /独立复测/ }).click()
+  await expect(page.getByRole('region', { name: '独立未见题复测' })).toContainText('证据不足，无法比较')
+  await page.getByRole('button', { name: /知识掌握/ }).click()
   await expect(page.getByRole('region', { name: '成长状态总览' })).toBeVisible()
-  await expect(page.getByRole('region', { name: '学习目标与阶段验证' })).toContainText('目标版本 v1')
-  await expect(page.getByRole('region', { name: '学习目标与阶段验证' })).toContainText('证据不足，无法比较')
 
   await scanAndReport(page, 'growth')
 })
 
 test('A3 知识点展示：图谱画布、知识合成工坊与迷雾科技树探险 WCAG A/AA 扫描', async ({ page }) => {
   await enterSpace(page)
-  await navTab(page, /知识点展示/).click()
+  await page.getByRole('button', { name: /知识点图谱/ }).click()
 
   await expect(page.getByRole('region', { name: '知识点关系图谱展示' })).toBeVisible()
   await expect(page.getByRole('complementary', { name: '选中知识点详情' })).toBeVisible()
@@ -136,6 +139,7 @@ test('A3 知识点展示：图谱画布、知识合成工坊与迷雾科技树�
 
 test('A4 审核台：题源台账与人工审核工作流的 WCAG A/AA 扫描', async ({ page }) => {
   await enterAdminSpace(page)
+  await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^题库/ }).click()
 
   // 种子含两个已发布题源：默认落在第一阶段第 1 步「题源台账」（单卡聚焦），逐步推进并扫描各阶段工作台。
   // 本扫描只读：不创建题源、不上传、不提交审核（state 边界与 a11y 文件头一致）。

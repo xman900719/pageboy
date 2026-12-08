@@ -80,6 +80,7 @@ async function enterSpace(page: Page): Promise<void> {
   await page.getByLabel('访问令牌').fill(STUDENT_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('navigation', { name: '主要视图' })).toBeVisible()
+  await page.getByRole('button', { name: /自由练习/ }).click()
 }
 
 async function enterAdminSpace(page: Page): Promise<void> {
@@ -87,6 +88,7 @@ async function enterAdminSpace(page: Page): Promise<void> {
   await page.getByLabel('访问令牌').fill(ADMIN_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('navigation', { name: '管理视图' })).toBeVisible()
+  await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^题库/ }).click()
 }
 
 test('J8 扫描件摄取：图像型 PDF 上传→OCR 解析草稿→人工确认导入→审核发布→练习渲染公式', async ({ page }) => {
@@ -161,7 +163,6 @@ test('J8 扫描件摄取：图像型 PDF 上传→OCR 解析草稿→人工确�
   // ⑥ 进入学生练习区按语文科目取题：扫描件誊写的题干公式渲染为 KaTeX（ST-013 链路复用）。
   await enterSpace(page)
   await page.getByRole('group', { name: '科目' }).getByRole('button', { name: '语文' }).click()
-  await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /练习/ }).click()
   const lobby = page.getByRole('region', { name: '智能综合练习编排' })
   await lobby.getByRole('button', { name: /开始本轮智能练习/ }).click()
   const card = page.getByRole('region', { name: '题目' })

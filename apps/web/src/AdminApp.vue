@@ -14,7 +14,8 @@ import { ADMIN_VIEWS, type AdminViewId } from './copy'
 import Notice, { type NoticeData, type NoticeTone } from './components/Notice.vue'
 import Gate from './components/Gate.vue'
 import AdminView, { type LedgerSubTab } from './views/AdminView.vue'
-import SchoolExamCard from './components/admin/SchoolExamCard.vue'
+import AdminTodoQueue, { type AdminRouteTarget } from './components/admin/AdminTodoQueue.vue'
+import SchoolExamCard, { type ExamTabId } from './components/admin/SchoolExamCard.vue'
 import KnowledgeReviewCard from './components/admin/KnowledgeReviewCard.vue'
 import WrongDiagnosisCenter from './components/admin/WrongDiagnosisCenter.vue'
 
@@ -24,10 +25,35 @@ const subject = ref<Subject>('math')
 // 学校考试支持额外的「道法（ethics）」科目，与核心四科隔离管理
 const examSubject = ref<SchoolSubject>('math')
 const pendingExamId = ref<string | undefined>(undefined)
-const pendingExamTab = ref<'scores' | 'papers' | 'items'>('scores')
+const pendingExamTab = ref<ExamTabId>('scores')
+const pendingScoreStep = ref<'pick' | 'upload' | 'sync' | 'reports'>('pick')
+const pendingReportId = ref<string | null>(null)
+const pendingPairKey = ref<string | null>(null)
+const pendingAttemptId = ref<string | null>(null)
+const pendingSourceId = ref<string | null>(null)
 const ledgerSubTab = ref<LedgerSubTab>('sources')
-const view = ref<AdminViewId>('ledger')
+const view = ref<AdminViewId>('queue')
 const notice = ref<NoticeData | null>(null)
+
+function navigateFromTodo(target: AdminRouteTarget) {
+  if (target.subject) {
+    subject.value = target.subject
+    examSubject.value = target.subject
+  }
+  if (target.examSubject) {
+    examSubject.value = target.examSubject
+    if (target.examSubject !== 'ethics') subject.value = target.examSubject
+  }
+  pendingExamId.value = target.examId
+  pendingExamTab.value = target.examTab ?? 'scores'
+  pendingScoreStep.value = target.scoreStep ?? 'pick'
+  pendingReportId.value = target.reportId ?? null
+  pendingPairKey.value = target.pairKey ?? null
+  pendingAttemptId.value = target.attemptId ?? null
+  pendingSourceId.value = target.sourceId ?? null
+  if (target.ledgerSubTab) ledgerSubTab.value = target.ledgerSubTab
+  view.value = target.view
+}
 
 const client = computed(() => (token.value === '' ? null : createClient(token.value, 'admin')))
 
@@ -143,7 +169,7 @@ function signOut() {
             {{ SCHOOL_SUBJECT_LABELS[id] }}
           </button>
         </div>
-        <div v-else class="subject-row" role="group" aria-label="科目">
+        <div v-else-if="view !== 'queue'" class="subject-row" role="group" aria-label="科目">
           <button
             v-for="id in SUBJECTS"
             :key="id"
@@ -157,12 +183,19 @@ function signOut() {
       </nav>
     </header>
 
-    <main v-if="client" class="view" :key="view === 'exams' ? 'exams' : `${view}:${subject}`">
+    <main v-if="client" class="view" :key="view === 'exams' || view === 'queue' ? view : `${view}:${subject}`">
+      <AdminTodoQueue
+        v-if="view === 'queue'"
+        :client="client"
+        @navigate="navigateFromTodo"
+      />
+
       <AdminView
-        v-if="view === 'ledger'"
+        v-else-if="view === 'ledger'"
         v-model:sub-tab="ledgerSubTab"
         :client="client"
         :subject="subject"
+        :initial-source-id="pendingSourceId"
         :notify="notify"
       />
 
@@ -173,6 +206,9 @@ function signOut() {
           :notify="notify"
           :initial-exam-id="pendingExamId"
           :initial-tab="pendingExamTab"
+          :initial-score-step="pendingScoreStep"
+          :initial-report-id="pendingReportId"
+          :initial-pair-key="pendingPairKey"
           @select-subject="
             (nextSubj, targetExamId, targetTab = 'items') => {
               pendingExamId = targetExamId
@@ -196,6 +232,7 @@ function signOut() {
         <WrongDiagnosisCenter
           :client="client"
           :subject="subject"
+          :initial-attempt-id="pendingAttemptId"
           :notify="notify"
         />
       </div>

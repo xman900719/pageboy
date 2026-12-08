@@ -15,12 +15,14 @@ import {
   formatTimingRelation,
   formatTrainingStatus,
 } from '../p3State'
+import { P2_STAGE_LABELS, P2_STATUS_LABELS, VALIDATION_HEADLINES } from '../copy'
 import Note from './Note.vue'
 
 const props = defineProps<{
   client: ApiClient
   subject: LearningSubject
   goalId?: string | null
+  hideObjectiveValidation?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -182,9 +184,9 @@ function goReflection(thread: P3ObservationThread) {
               尚未关联针对性训练链。
             </p>
             <ul v-else class="p3-chain-list">
-              <li v-for="chain in thread.training_chains" :key="chain.chain_id" class="p3-chain-row">
+              <li v-for="(chain, chainIdx) in thread.training_chains" :key="chain.chain_id" class="p3-chain-row">
                 <div>
-                  <strong>链 {{ chain.chain_id.slice(0, 8) }}</strong>
+                  <strong>第 {{ chainIdx + 1 }} 轮训练</strong>
                   · {{ formatTrainingStatus(chain.training_status) }}
                   <span v-if="chain.start_date_beijing" class="muted">
                     （{{ chain.start_date_beijing }}<template v-if="chain.end_date_beijing"> → {{ chain.end_date_beijing }}</template>）
@@ -205,7 +207,7 @@ function goReflection(thread: P3ObservationThread) {
                   提示：该已封卷道法会话存在环节缺失异常，仅保留只读记录，不可恢复作答。
                 </div>
                 <div v-for="st in chain.stages" :key="st.session_id" class="muted">
-                  阶段 {{ st.stage }}（{{ st.status }}）
+                  {{ P2_STAGE_LABELS[st.stage] ?? st.stage }}（{{ P2_STATUS_LABELS[st.status] ?? st.status }}）
                   <template v-if="st.textbook_locations.length > 0">
                     · 教材：{{ st.textbook_locations.map(l => `${l.chapter ?? '未标注'} P${l.printed_page ?? '?'}`).join('；') }}
                   </template>
@@ -251,9 +253,9 @@ function goReflection(thread: P3ObservationThread) {
                   历史审核（{{ cmp.verdict ?? '未知' }}）因原校考或后续校考事实不再可用，已转为只读留存。
                 </p>
                 <div v-if="cmp.chain_timings.length > 0" class="muted">
-                  逐链时序：
-                  <span v-for="ct in cmp.chain_timings" :key="ct.chain_id">
-                    [链 {{ ct.chain_id.slice(0, 8) }}：{{ formatTimingRelation(ct.timing_relation) }}]
+                  训练时序：
+                  <span v-for="(ct, ctIdx) in cmp.chain_timings" :key="ct.chain_id">
+                    [第 {{ ctIdx + 1 }} 轮：{{ formatTimingRelation(ct.timing_relation) }}]
                   </span>
                 </div>
               </li>
@@ -266,8 +268,8 @@ function goReflection(thread: P3ObservationThread) {
       <div v-if="observation.standalone_ethics_sessions.length > 0" class="p3-subpanel">
         <strong>道法独立开卷训练（未绑定校考失分题，{{ observation.standalone_ethics_sessions.length }}）</strong>
         <ul class="p3-chain-list">
-          <li v-for="es in observation.standalone_ethics_sessions" :key="es.session_id" class="p3-chain-row">
-            <span>会话 {{ es.session_id.slice(0, 8) }} · {{ formatTrainingStatus(es.training_status) }}</span>
+          <li v-for="(es, esIdx) in observation.standalone_ethics_sessions" :key="es.session_id" class="p3-chain-row">
+            <span>第 {{ esIdx + 1 }} 轮开卷 · {{ formatTrainingStatus(es.training_status) }}</span>
             <span v-if="es.start_date_beijing" class="muted">
               （{{ es.start_date_beijing }}<template v-if="es.end_date_beijing"> → {{ es.end_date_beijing }}</template>）
             </span>
@@ -276,10 +278,10 @@ function goReflection(thread: P3ObservationThread) {
       </div>
 
       <!-- 3. 客观独立复测（非道法学科） -->
-      <div v-if="observation.objective_validation" class="p3-subpanel">
+      <div v-if="!hideObjectiveValidation && observation.objective_validation" class="p3-subpanel">
         <strong>客观未见题独立复测（小样本观察，与校考及训练隔离）</strong>
         <p class="muted">
-          结论：{{ observation.objective_validation.verdict }} · {{ observation.objective_validation.disclaimer }}
+          结论：{{ VALIDATION_HEADLINES[observation.objective_validation.verdict] ?? observation.objective_validation.verdict }} · {{ observation.objective_validation.disclaimer }}
         </p>
       </div>
     </template>

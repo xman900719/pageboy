@@ -175,4 +175,16 @@ describe('knowledgeFlowLayout 纯函数布局与脉络分析', () => {
     expect(weakNode?.data.dimmed).toBe(false)
     expect(masteredNode?.data.dimmed).toBe(true)
   })
+
+  it('激活或聚焦边启用完全不透明的标签背景以防连线穿过文字', () => {
+    const built = buildKnowledgeFlowGraph(SAMPLE_GRAPH, {
+      selectedCode: 'math_cand.num.real',
+    })
+    const labeledEdges = built.edges.filter(e => typeof e.label === 'string' && e.label.length > 0)
+    expect(labeledEdges.length).toBeGreaterThan(0)
+    for (const edge of labeledEdges) {
+      expect(edge.labelShowBg).toBe(true)
+      expect((edge.labelBgStyle as { fillOpacity?: number })?.fillOpacity).toBe(1)
+    }
+  })
 })

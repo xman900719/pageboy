@@ -1,14 +1,26 @@
 /* All user-facing labels & honest-language copy in one place (red-line discipline). */
 import type { AttachmentStatus, GapType, Kind, QuestionVersionStatus, RightsStatus } from './api'
 
-export type ViewId = 'practice' | 'growth' | 'knowledge' | 'reflection'
+export type ViewId = 'home' | 'practice' | 'growth' | 'knowledge' | 'reflection'
 
 export const VIEWS: { id: ViewId; label: string; hint: string }[] = [
-  { id: 'practice', label: '练习', hint: '智能组卷与 AI 错题引导' },
-  { id: 'reflection', label: '校考复盘', hint: '校考失分归因与提醒卡' },
-  { id: 'growth', label: '成长状态', hint: '优势不足 · 目标 · 验证' },
-  { id: 'knowledge', label: '知识点展示', hint: '关系图谱与未掌握标注' },
+  { id: 'home', label: '学习', hint: '当前重点与学习行动' },
+  { id: 'reflection', label: '复盘', hint: '考试失分与错题分析' },
+  { id: 'growth', label: '成长', hint: '目标、真实考试与记录' },
 ]
+
+export const P2_STAGE_LABELS: Record<string, string> = {
+  correction: '原题纠错',
+  variation: '同类变式',
+  timed: '限时独立检验',
+  open_book: '开卷专项训练',
+}
+
+export const P2_STATUS_LABELS: Record<string, string> = {
+  active: '作答中',
+  paused: '已暂停',
+  sealed: '已封卷',
+}
 
 export const MASTERY_LABELS: Record<string, string> = {
   mastered: '已掌握',
@@ -17,13 +29,14 @@ export const MASTERY_LABELS: Record<string, string> = {
   untested: '暂未测验',
 }
 
-export type AdminViewId = 'ledger' | 'exams' | 'knowledge' | 'diagnostics'
+export type AdminViewId = 'queue' | 'exams' | 'diagnostics' | 'ledger' | 'knowledge'
 
 export const ADMIN_VIEWS: { id: AdminViewId; label: string; hint: string }[] = [
-  { id: 'ledger', label: '题库', hint: '题源 · 附件 · 审核 · 余量' },
-  { id: 'exams', label: '学校考试', hint: '台账 · 草稿 · 分析 · 同步' },
-  { id: 'knowledge', label: '知识点库', hint: '审定 · 课标 · 映射 · 快照' },
+  { id: 'queue', label: '待办', hint: '先处理人工待办，直达对应步骤' },
+  { id: 'exams', label: '学校考试', hint: '建档 · 核对 · 分析 · 可比性' },
   { id: 'diagnostics', label: '错题诊断', hint: 'AI 错因 · 对话回溯 · 三选一对策' },
+  { id: 'ledger', label: '题库', hint: '题源 · 附件 · 审核 · 余量' },
+  { id: 'knowledge', label: '知识点库', hint: '审定 · 课标 · 映射 · 快照' },
 ]
 
 export const COGNITIVE_GAP_LABELS: Record<string, string> = {

@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import {
   describeError,
-  SCHOOL_SUBJECTS,
   SCHOOL_SUBJECT_LABELS,
   type ApiClient,
   type LearningContext,
@@ -64,15 +63,10 @@ const activeExamId = ref<string | null>(null)
 const activeItemId = ref<string | null>(null)
 const loading = ref(false)
 const items = ref<StudentSchoolReflectionItem[]>([])
-const pendingBySubject = ref<Record<string, number>>({})
 const totalPending = ref(0)
 const drafts = ref<Record<string, ReflectionDraft>>({})
 let loadVersion = 0
 const useInitialContext = ref(true)
-function selectReflectionSubject(subject: SchoolSubject) {
-  useInitialContext.value = false
-  activeSubject.value = subject
-}
 const matchingContext = computed(() => useInitialContext.value && props.learningContext?.subject === activeSubject.value ? props.learningContext : null)
 function goGrowth() {
   const source = matchingContext.value?.itemId === activeItemId.value ? matchingContext.value : null
@@ -128,7 +122,6 @@ async function loadReflections() {
       activeExamId.value = matchingContext.value.examId
       activeItemId.value = matchingContext.value.itemId ?? null
     }
-    pendingBySubject.value = res.pending_counts_by_subject
     totalPending.value = res.total_pending
     emit('pendingCount', res.total_pending)
     initDrafts(res.items)
@@ -212,8 +205,10 @@ function appendStarter(target: 'stuckPoint' | 'fixStrategy', itemId: string, sta
 function goStep(itemId: string, nextStep: GuideStep) {
   const d = drafts.value[itemId]
   if (!d) return
-  if (nextStep === 3 && !d.errorCategory) {
-    d.feedback = '先选一下这题更像哪一类卡点，再写给下次的提醒。'
+  if (nextStep === 3 && (!d.errorCategory || !d.stuckPoint.trim())) {
+    d.feedback = !d.errorCategory
+      ? '先选一下这题更像哪一类卡点，再写给下次的提醒。'
+      : '先写下你在哪一步卡住了，再进入下一步。'
     d.step = 2
     return
   }
@@ -298,34 +293,20 @@ watch(
 <template>
   <div class="view-stack">
     <section class="card" aria-label="校考复盘工作台">
-      <button type="button" class="ghost small" @click="goGrowth">对应成长问题</button>
-      <button v-if="activeSubject === 'math' && activeItemId" type="button" class="ghost small" @click="emit('goPractice', {subject: 'math', examId: activeExamId, itemId: activeItemId, sourceItemIds: [activeItemId], specialty: 'math_function', goalId: matchingContext?.goalId})">从原校考问题进入函数纠错</button>
       <div class="card-head">
         <div>
           <h2>校考复盘</h2>
+          <p class="card-sub">从一次真实的校考失分开始，找到下一步怎么学。</p>
         </div>
         <div class="head-actions">
           <span v-if="totalPending > 0" class="chip wait">全科待复盘 {{ totalPending }} 题</span>
           <span v-else class="chip good">全科失分已复盘 ✓</span>
+          <button type="button" class="ghost small" @click="goGrowth">对应成长问题</button>
+          <button v-if="activeSubject === 'math' && activeItemId" type="button" class="primary small" @click="emit('goPractice', {subject: 'math', examId: activeExamId, itemId: activeItemId, sourceItemIds: [activeItemId], specialty: 'math_function', goalId: matchingContext?.goalId})">从原校考问题进入函数纠错 →</button>
           <button type="button" class="ghost small" :disabled="loading" @click="loadReflections">
             {{ loading ? '刷新中…' : '刷新列表' }}
           </button>
         </div>
-      </div>
-
-      <div class="reflection-subject-row" role="group" aria-label="选择复盘学科">
-        <button
-          v-for="sub in SCHOOL_SUBJECTS"
-          :key="sub"
-          type="button"
-          :class="['chip-btn', activeSubject === sub ? 'selected' : '']"
-          @click="selectReflectionSubject(sub)"
-        >
-          <span>{{ SCHOOL_SUBJECT_LABELS[sub] }}</span>
-          <span v-if="(pendingBySubject[sub] ?? 0) > 0" class="nav-count-badge">
-            {{ pendingBySubject[sub] }}
-          </span>
-        </button>
       </div>
 
       <!-- 第一屏：校考台账目录（绝不把多场题目平铺在同一页） -->
@@ -596,11 +577,6 @@ watch(
                   >
                     <b>{{ sc.label }}</b>
                     <span>{{ sc.hint }}</span>
-                  </button>
-                </div>
-                <div class="reflection-actions">
-                  <button type="button" class="ghost small" @click="goStep(it.item_id, 2)">
-                    跳过这一步，直接找卡点 →
                   </button>
                 </div>
               </div>

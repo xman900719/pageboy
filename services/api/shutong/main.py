@@ -1696,6 +1696,8 @@ def update_school_exam_item_analysis(
     item = db.get(m.SchoolExamItem, item_id)
     if item is None or item.school_exam_id != exam_id:
         raise HTTPException(404, detail="item not found")
+    if not item.confirmed_by_user:
+        raise HTTPException(409, detail="SCHOOL_ITEM_NOT_CONFIRMED")
     if item.earned_points >= item.max_points and payload.error_category is not None:
         raise HTTPException(422, detail="FULL_SCORE_ITEM_HAS_NO_ERROR_CATEGORY")
     item.error_category = payload.error_category

@@ -71,18 +71,20 @@ watch(() => props.client, load, { immediate: true })
     <p v-if="loading" role="status">正在加载教材索引与本人标注…</p>
     <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="loading || saving" @click="load">重新加载</button></p>
     <template v-if="index">
-      <label>年级<select v-model="grade"><option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option></select></label>
-      <label>章节或课节<input v-model="chapter" placeholder="按真实目录标题检索"></label>
-      <label>教材册次<select v-model="book"><option value="">全部六册</option><option v-for="b in index.books" :key="b.id" :value="b.id">{{ b.grade }} 年级 {{ b.volume_label }}</option></select></label>
+      <div class="textbook-filter-grid">
+        <label>年级<select v-model="grade"><option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option></select></label>
+        <label>教材册次<select v-model="book"><option value="">全部六册</option><option v-for="b in index.books" :key="b.id" :value="b.id">{{ b.grade }} 年级 {{ b.volume_label }}</option></select></label>
+        <label>章节或课节<input v-model="chapter" placeholder="按真实目录标题检索"></label>
+        <label>教材页码<input v-model="page" type="number" min="1"></label>
+        <label>正式知识点标识<input v-model="knowledge" placeholder="尚未审核映射的目录不关联知识点"></label>
+        <label>检索个人标注<input v-model="keyword" placeholder="按本人已保存的检索词查找"></label>
+      </div>
       <p v-if="selectedBook?.index_status === 'awaiting_original_material' && selectedBook?.review_status !== 'not_published_owner_reported'">此册原始资料待核，暂不建立索引；出版状态需另行核实。</p>
       <p v-if="selectedBook?.review_status === 'not_published_owner_reported'">九年级下册尚未出版，正式出版后可通过教材更新入口纳入索引。</p>
       <p v-if="selectedBook?.source_completeness === 'incomplete'">此册版本信息待核：{{ selectedBook.missing_source_parts?.join('；') }}。已核实的课节内容及索引可用。</p>
-      <label>教材页码<input v-model="page" type="number" min="1"></label>
-      <label>正式知识点标识<input v-model="knowledge" placeholder="尚未审核映射的目录不关联知识点"></label>
-      <label>检索个人标注<input v-model="keyword" placeholder="按本人已保存的检索词查找"></label>
       <p v-if="!entries.length">暂无符合筛选条件的已核实索引。未收录的页码和知识点关联不足以判断。</p>
-      <div class="view-stack" aria-label="已核实教材目录">
-        <button v-for="entry in entries" :key="entry.id" type="button" :aria-pressed="selected === entry.id" @click="choose(entry.id)">{{ entry.chapter }} · 第 {{ entry.page }} 页</button>
+      <div class="textbook-entry-list" aria-label="已核实教材目录">
+        <button v-for="entry in entries" :key="entry.id" type="button" :class="['textbook-entry-btn', selected === entry.id ? 'selected' : '']" :aria-pressed="selected === entry.id" @click="choose(entry.id)">{{ entry.chapter }} · 第 {{ entry.page }} 页</button>
       </div>
       <section v-if="Object.values(annotations).some(a => a.association_status === 'pending_review')" aria-label="旧标注待核">
         <h3>旧标注关联待核</h3>

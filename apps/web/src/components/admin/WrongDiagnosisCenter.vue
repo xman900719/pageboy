@@ -18,6 +18,7 @@ import type { StepDefinition, StepFlowContext } from './stepFlow'
 const props = defineProps<{
   client: ApiClient
   subject: Subject
+  initialAttemptId?: string | null
   notify: (text: string, tone?: NoticeTone) => void
 }>()
 
@@ -159,11 +160,19 @@ async function loadList(keepSelected = true) {
       activeStep.value = 'pick'
       return
     }
-    const targetId =
-      keepSelected && selectedAttemptId.value && list.some(x => x.attempt_id === selectedAttemptId.value)
+    const preferredId = props.initialAttemptId && list.some(x => x.attempt_id === props.initialAttemptId)
+      ? props.initialAttemptId
+      : null
+    const targetId = preferredId
+      ? preferredId
+      : keepSelected && selectedAttemptId.value && list.some(x => x.attempt_id === selectedAttemptId.value)
         ? selectedAttemptId.value
         : list[0].attempt_id
     await loadDetail(targetId)
+    if (preferredId) {
+      const item = list.find(x => x.attempt_id === preferredId)
+      if (item) activeStep.value = !item.has_diagnosis ? 'analyze' : !item.selected_option_id ? 'decide' : 'pick'
+    }
   } catch (e) {
     listError.value = describeError(e)
   } finally {

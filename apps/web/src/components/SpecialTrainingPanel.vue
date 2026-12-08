@@ -4,13 +4,25 @@ import {
   ApiError, describeError, type ApiClient, type LearningContext, type P2PoolItem,
   type P2Session, type P2SessionItem, type P2Stage, type StudentSchoolReflectionItem, type TextbookIndex,
 } from '../api'
-import { mergeP2Drafts, p2ElapsedLabel, p2NextStage, type P2Draft } from '../p2State'
+import { getMathRailStep, mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, isP2SessionResumable, type P2Draft } from '../p2State'
 import { RichText } from '../rich'
 import TextbookIndexPanel from './TextbookIndexPanel.vue'
 
-const props = defineProps<{client: ApiClient; subject: 'math' | 'ethics'; learningContext?: LearningContext | null}>()
+const props = defineProps<{
+  client: ApiClient
+  subject: 'math' | 'ethics'
+  learningContext?: LearningContext | null
+  autoRestoreSessionId?: string | null
+  embeddedInWorkspace?: boolean
+}>()
+const emit = defineEmits<{
+  (e: 'backHome'): void
+  (e: 'sessionLockChange', locked: boolean): void
+}>()
 const specialty = computed(() => props.subject === 'math' ? 'math_function' : 'ethics_open_book')
-const expanded = ref(props.subject === 'ethics' || Boolean(props.learningContext?.specialty))
+const expanded = ref(props.embeddedInWorkspace || props.subject === 'ethics' || Boolean(props.learningContext?.specialty) || Boolean(props.autoRestoreSessionId))
+const ethicsStepIdx = ref(0)
+const ethicsStepKeys = ['retrieval', 'matching', 'application', 'expression'] as const
 const pool = ref<P2PoolItem[]>([]), history = ref<P2Session[]>([])
 const session = ref<P2Session | null>(null), stage = ref<P2Stage>(props.subject === 'math' ? 'correction' : 'open_book')
 const selected = ref<string[]>([]), historyId = ref(''), sourceItemId = ref(props.learningContext?.itemId ?? props.learningContext?.sourceItemIds?.[0] ?? '')
@@ -122,6 +134,13 @@ async function load() {
       const growth = await props.client.growthStatus(props.subject)
       if (!disposed && version === generation) goalId.value = growth.current_goal?.id ?? null
     }
+    if (props.autoRestoreSessionId && (!session.value || session.value.id !== props.autoRestoreSessionId)) {
+      const target = rows.find(r => r.id === props.autoRestoreSessionId)
+      if (target) {
+        historyId.value = target.id
+        accept(await props.client.p2Session(target.id))
+      }
+    }
   } catch (e) { if (version === generation) error.value = describeError(e) }
   finally { if (version === generation) loading.value = false }
 }
@@ -219,6 +238,59 @@ function visibilityChanged() {
 document.addEventListener('visibilitychange', visibilityChanged)
 const timer = setInterval(() => { void heartbeat() }, 5000)
 watch(expanded, value => { if (value && !pool.value.length && !loading.value) void load() }, {immediate: true})
+watch(
+  () => [props.subject, props.autoRestoreSessionId] as const,
+  ([nextSubj, nextRestore], [prevSubj]) => {
+    if (nextSubj !== prevSubj) {
+      session.value = null
+      selected.value = []
+      predecessorId.value = null
+      goalId.value = props.learningContext?.subject === nextSubj ? (props.learningContext?.goalId ?? null) : null
+      sourceItemId.value = props.learningContext?.subject === nextSubj
+        ? (props.learningContext?.itemId ?? props.learningContext?.sourceItemIds?.[0] ?? '')
+        : ''
+      stage.value = nextSubj === 'math' ? 'correction' : 'open_book'
+      ethicsStepIdx.value = 0
+      expanded.value = true
+      void load()
+    } else if (nextRestore && (!session.value || session.value.id !== nextRestore)) {
+      historyId.value = nextRestore
+      void restore()
+    }
+  },
+)
+watch(
+  session,
+  s => {
+    const locked = Boolean(s && s.stage === 'timed' && s.status === 'active')
+    emit('sessionLockChange', locked)
+  },
+  { immediate: true, deep: true },
+)
+const mathRailStep = computed(() => getMathRailStep(stage.value, session.value))
+const railSteps = computed(() => props.subject === 'math'
+  ? [
+      { label: '原题纠错', desc: '理解原来的错误' },
+      { label: '同类变式', desc: '掌握相同方法' },
+      { label: '限时检验', desc: '独立作答与自检' },
+      { label: '完成本轮', desc: '等待后续考试观察' },
+    ]
+  : [
+      { label: '知识检索', desc: '找到教材依据' },
+      { label: '知识匹配', desc: '说明为什么适用' },
+      { label: '材料运用', desc: '联系材料作分析' },
+      { label: '规范答题', desc: '整理完整表达' },
+      { label: '完成本轮', desc: '保存训练记录' },
+    ])
+const currentRailStep = computed(() => {
+  if (props.subject === 'math') return mathRailStep.value
+  if (session.value?.status === 'sealed') return 4
+  return ethicsStepIdx.value
+})
+function goEthicsStep(idx: number) {
+  ethicsStepIdx.value = Math.max(0, Math.min(3, idx))
+  if (session.value?.status === 'active' && dirty.size > 0) void save()
+}
 onBeforeUnmount(() => {
   disposed = true
   generation++
@@ -236,23 +308,44 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="card p2-training" :aria-label="title" :aria-busy="loading">
-    <div class="card-head">
-      <div><h2>{{ title }}</h2><p class="card-sub">{{ subject === 'math' ? '纠错 → 同类变式 → 30分钟限时独立检验' : '知识检索 → 知识匹配及理由 → 材料运用 → 规范答题' }}</p></div>
-      <button v-if="!session" type="button" class="ghost small" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起专项训练' : '展开专项训练' }}</button>
-    </div>
-    <template v-if="expanded">
-      <p class="muted">训练结果标记为“训练自检”，不写入真实校考成绩或客观知识掌握证据。</p>
-      <p v-if="subject === 'math'">累计有效作答预算1800秒；显式暂停，断网最多计入剩余30秒租约。此为训练计时。</p>
-      <p v-else>九上教材缺少版权页，版本元数据未核实；正式知识点映射待审核。四科135个知识点不包含道法。</p>
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-      <p v-if="feedback" role="status">{{ feedback }}</p>
-      <div v-if="!session && !loading">
-        <template v-if="history.length">
-          <label :for="`p2-history-${subject}`">已保存专项会话</label>
-          <select :id="`p2-history-${subject}`" v-model="historyId"><option v-for="(row, rowIndex) in history" :key="row.id" :value="row.id">{{ stages[row.stage] }} · {{ row.status === 'sealed' ? '已封卷' : '可恢复' }} · 最近第{{ rowIndex + 1 }}轮</option></select>
-          <button type="button" class="ghost small" :disabled="busy" @click="restore">恢复所选会话</button>
-        </template>
+  <div class="view-stack">
+    <button v-if="embeddedInWorkspace" type="button" class="back-link-btn" @click="emit('backHome')">
+      ‹ 返回学习
+    </button>
+    <div :class="embeddedInWorkspace ? 'step-rail-layout' : ''">
+      <aside v-if="embeddedInWorkspace" class="card rail-panel" aria-label="本轮学习路径">
+        <h3>本轮学习路径</h3>
+        <div class="rail-list">
+          <div
+            v-for="(st, idx) in railSteps"
+            :key="st.label"
+            :class="['rail-step-item', idx === currentRailStep ? 'on' : '', idx < currentRailStep ? 'done' : '']"
+          >
+            <span class="rail-num">{{ idx < currentRailStep ? '✓' : idx + 1 }}</span>
+            <span>
+              <b>{{ st.label }}</b>
+              <small>{{ st.desc }}</small>
+            </span>
+          </div>
+        </div>
+      </aside>
+      <section class="card p2-training" :aria-label="title" :aria-busy="loading">
+        <div class="card-head">
+          <div><h2>{{ title }}</h2><p class="card-sub">{{ subject === 'math' ? '纠错 → 同类变式 → 30分钟限时独立检验' : '知识检索 → 知识匹配及理由 → 材料运用 → 规范答题' }}</p></div>
+          <button v-if="!session && !embeddedInWorkspace" type="button" class="ghost small" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起专项训练' : '展开专项训练' }}</button>
+        </div>
+        <template v-if="expanded">
+          <p class="muted">训练结果标记为“训练自检”，不写入真实校考成绩或客观知识掌握证据。</p>
+          <p v-if="subject === 'math'" class="small muted">累计有效作答预算1800秒；显式暂停，断网最多计入剩余30秒租约。此为训练计时。</p>
+          <p v-else class="small muted">九上教材缺少版权页，版本元数据未核实；正式知识点映射待审核。四科135个知识点不包含道法。</p>
+          <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+          <p v-if="feedback" role="status">{{ feedback }}</p>
+          <div v-if="!session && !loading">
+            <template v-if="history.length">
+              <label :for="`p2-history-${subject}`">已保存专项会话</label>
+              <select :id="`p2-history-${subject}`" v-model="historyId"><option v-for="(row, rowIndex) in history" :key="row.id" :value="row.id">{{ stages[row.stage] }} · {{ isP2SessionResumable(row) && row.status === 'sealed' ? '已封卷 · 待完成自检' : row.status === 'sealed' ? '已封卷' : '可恢复' }} · 最近第{{ rowIndex + 1 }}轮</option></select>
+              <button type="button" class="ghost small" :disabled="busy" @click="restore">恢复所选会话</button>
+            </template>
         <h3>{{ stages[stage] }}</h3>
         <p v-if="goalId">已关联学科目标。</p>
         <template v-if="subject === 'math' && stage === 'correction'">
@@ -268,7 +361,10 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="session">
         <h3>{{ stages[session.stage] }} · {{ session.status === 'sealed' ? '已封卷' : session.status === 'active' ? '作答中' : '已暂停' }}</h3>
-        <p v-if="isTimed" role="status">服务端累计有效作答：{{ p2ElapsedLabel(session.used_ms) }} / 30分00秒（以最近服务端结算为准）</p>
+        <div v-if="isTimed" class="timer-banner" role="status">
+          <span>服务端累计有效作答：{{ p2ElapsedLabel(session.used_ms) }} / 30分00秒</span>
+          <strong class="timer-countdown">剩余 {{ p2RemainingLabel(session.used_ms, session.budget_ms ? Math.floor(session.budget_ms / 1000) : 1800) }}</strong>
+        </div>
         <p v-if="session.source_item_id">原校考失分问题关联已保存。</p>
         <article v-if="session.source_question && session.status !== 'paused'" class="card" aria-label="原校考失分题依据">
           <h4>{{ session.source_question.exam_title ?? '原校考' }} · {{ session.source_question.question_label }} · {{ session.source_question.earned_points }}/{{ session.source_question.max_points }}分</h4>
@@ -293,9 +389,26 @@ onBeforeUnmount(() => {
               <label v-if="subject === 'math'">{{ session.stage === 'correction' ? '原校考题修正作答' : `第${position + 1}题作答` }}<textarea v-model="drafts[item.id]!.answer" rows="6" :disabled="transitioning" @input="edit(item.id)" /></label>
               <label v-if="session.stage === 'correction'">错误原因及修正说明<textarea v-model="drafts[item.id]!.errorReason" rows="3" :disabled="transitioning" @input="edit(item.id)" /></label>
               <template v-if="subject === 'ethics'">
-                <div v-for="(label, key) in ethicsLabels" :key="key">
-                  <label>{{ label }}<textarea v-model="drafts[item.id]!.ethics[key]" rows="3" :disabled="transitioning" @input="edit(item.id)" /></label>
-                  <span v-if="item.prompts?.[key]" class="muted">{{ item.prompts[key] }}</span>
+                <div class="p2-wizard-tabs" role="tablist" aria-label="道法开卷四步向导">
+                  <button
+                    v-for="(k, kIdx) in ethicsStepKeys"
+                    :key="k"
+                    type="button"
+                    role="tab"
+                    :aria-selected="ethicsStepIdx === kIdx"
+                    :class="['chip-btn', ethicsStepIdx === kIdx ? 'selected' : '']"
+                    @click="goEthicsStep(kIdx)"
+                  >
+                    {{ kIdx + 1 }}. {{ ethicsLabels[k] }}
+                  </button>
+                </div>
+                <div v-for="(k, kIdx) in ethicsStepKeys" v-show="ethicsStepIdx === kIdx" :key="k" class="p2-wizard-step">
+                  <label>{{ ethicsLabels[k] }}<textarea v-model="drafts[item.id]!.ethics[k]" rows="4" :disabled="transitioning" @input="edit(item.id)" /></label>
+                  <span v-if="item.prompts?.[k]" class="muted small">{{ item.prompts[k] }}</span>
+                  <div class="actions">
+                    <button v-if="kIdx > 0" type="button" class="ghost small" @click="goEthicsStep(kIdx - 1)">上一步</button>
+                    <button v-if="kIdx < 3" type="button" class="primary small" @click="goEthicsStep(kIdx + 1)">暂存并进入下一步 →</button>
+                  </div>
                 </div>
               </template>
             </template>
@@ -326,9 +439,14 @@ onBeforeUnmount(() => {
         <button v-if="session.status === 'sealed'" type="button" class="ghost small" :disabled="busy" @click="returnToPool">{{ session.result?.complete && session.result.passed === false ? '针对失分步骤再训练' : '返回专项题池' }}</button>
         <button v-if="successor" type="button" class="primary small" :disabled="busy" @click="nextStage">{{ successor === 'variation' ? '进入同类变式' : '进入限时独立检验' }}</button>
       </div>
-      <TextbookIndexPanel v-if="subject === 'ethics'" :client="client" />
+      <details v-if="subject === 'ethics'" class="p2-textbook-collapse">
+        <summary>教材索引与个人标注（按需展开）</summary>
+        <TextbookIndexPanel :client="client" />
+      </details>
     </template>
-  </section>
+      </section>
+    </div>
+  </div>
 </template>
 
 <style scoped>

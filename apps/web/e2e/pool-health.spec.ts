@@ -15,6 +15,7 @@ async function enterAdminSpace(page: Page): Promise<void> {
   await page.getByLabel('访问令牌').fill(TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('navigation', { name: '管理视图' })).toBeVisible()
+  await page.getByRole('navigation', { name: '管理视图' }).getByRole('button', { name: /^题库/ }).click()
 }
 
 async function expectHonestLanguage(page: Page): Promise<void> {

@@ -2,11 +2,16 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   Background,
+  BaseEdge,
+  EdgeLabelRenderer,
   Handle,
   MiniMap,
   Position,
   VueFlow,
+  getBezierPath,
+  getSmoothStepPath,
   setupVueFlow,
+  type EdgeProps,
   type Node,
 } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
@@ -29,6 +34,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'select', code: string): void
+  (e: 'fullscreenChange', fullscreen: boolean): void
 }>()
 
 const focusOnly = ref(false)
@@ -112,7 +118,23 @@ function toggleFocusOnly() {
 
 function toggleFullscreen() {
   isFullscreen.value = !isFullscreen.value
+  emit('fullscreenChange', isFullscreen.value)
   void runFitView()
+}
+
+function edgePathAndCenter(ep: EdgeProps) {
+  const params = {
+    sourceX: ep.sourceX,
+    sourceY: ep.sourceY,
+    sourcePosition: ep.sourcePosition,
+    targetX: ep.targetX,
+    targetY: ep.targetY,
+    targetPosition: ep.targetPosition,
+  }
+  const [path, labelX, labelY] = (ep.data as { isCrossDomain?: boolean } | undefined)?.isCrossDomain
+    ? getBezierPath(params)
+    : getSmoothStepPath(params)
+  return { path, labelX, labelY }
 }
 
 watch(
@@ -132,11 +154,12 @@ watch(
 </script>
 
 <template>
-  <div
-    :class="['kg-flow-shell', isFullscreen ? 'is-fullscreen' : '']"
-    role="group"
-    aria-label="知识点层级与前置关联图谱"
-  >
+  <Teleport to="body" :disabled="!isFullscreen">
+    <div
+      :class="['kg-flow-shell', isFullscreen ? 'is-fullscreen' : '']"
+      role="group"
+      aria-label="知识点层级与前置关联图谱"
+    >
     <div class="kg-flow-toolbar">
       <div class="kg-flow-toolbar-group">
         <button
@@ -218,6 +241,44 @@ watch(
           :node-color="miniMapNodeColor"
           :node-stroke-width="2"
         />
+
+        <template #edge-default="edgeProps">
+          <BaseEdge
+            :id="edgeProps.id"
+            :path="edgePathAndCenter(edgeProps).path"
+            :style="edgeProps.style"
+            :marker-end="edgeProps.markerEnd"
+          />
+          <EdgeLabelRenderer v-if="edgeProps.label">
+            <div
+              :class="['kg-edge-html-label', `role-${(edgeProps.data as { lineageRole?: string })?.lineageRole ?? 'none'}`]"
+              :style="{
+                transform: `translate(-50%, -50%) translate(${edgePathAndCenter(edgeProps).labelX}px, ${edgePathAndCenter(edgeProps).labelY}px)`,
+              }"
+            >
+              {{ edgeProps.label }}
+            </div>
+          </EdgeLabelRenderer>
+        </template>
+
+        <template #edge-smoothstep="edgeProps">
+          <BaseEdge
+            :id="edgeProps.id"
+            :path="edgePathAndCenter(edgeProps).path"
+            :style="edgeProps.style"
+            :marker-end="edgeProps.markerEnd"
+          />
+          <EdgeLabelRenderer v-if="edgeProps.label">
+            <div
+              :class="['kg-edge-html-label', `role-${(edgeProps.data as { lineageRole?: string })?.lineageRole ?? 'none'}`]"
+              :style="{
+                transform: `translate(-50%, -50%) translate(${edgePathAndCenter(edgeProps).labelX}px, ${edgePathAndCenter(edgeProps).labelY}px)`,
+              }"
+            >
+              {{ edgeProps.label }}
+            </div>
+          </EdgeLabelRenderer>
+        </template>
 
         <template #node-domainGroup="{ data }">
           <div class="kg-domain-group">
@@ -312,5 +373,7 @@ watch(
         <span v-if="b.weakWarning" aria-hidden="true">🔒</span>
       </button>
     </div>
-  </div>
+    <slot v-if="isFullscreen" name="fullscreen-detail" />
+    </div>
+  </Teleport>
 </template>

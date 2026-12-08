@@ -5,11 +5,13 @@ import { clearDevAuthArtifacts, markDevLoggedIn, markDevLoggedOut, resolveDevAut
 import { VIEWS, type ViewId } from './copy'
 import Notice, { type NoticeData, type NoticeTone } from './components/Notice.vue'
 import Gate from './components/Gate.vue'
+import LearningHomeView from './views/LearningHomeView.vue'
 import PracticeView from './views/PracticeView.vue'
-import GrowthView from './views/GrowthView.vue'
+import GrowthView, { type GrowthTabId } from './views/GrowthView.vue'
 import KnowledgeGraphView from './views/KnowledgeGraphView.vue'
 import WrongReviewView from './views/WrongReviewView.vue'
 import SpecialTrainingPanel from './components/SpecialTrainingPanel.vue'
+import TextbookIndexPanel from './components/TextbookIndexPanel.vue'
 
 /** 本机记住的学生端令牌（P0-1 双凭据隔离）：仅当用户在令牌门显式勾选「在本机记住令牌」才写入。
  *  与管理端凭据（shutong.admin_token）彻底脱钩，防止凭据交叉复用。默认行为不变：仅页面内存。 */
@@ -17,7 +19,12 @@ const TOKEN_STORE_KEY = 'shutong.student_token'
 
 const token = ref('')
 const subject = ref<LearningSubject>('math')
-const view = ref<ViewId>('practice')
+const view = ref<ViewId>('home')
+const workMode = ref<'special' | 'ordinary' | 'diagnostic' | 'review'>('ordinary')
+const autoRestoreP2Id = ref<string | null>(null)
+const growthTab = ref<GrowthTabId>('exam')
+const openGoalForm = ref(false)
+const p2SessionLocked = ref(false)
 const focusKnowledgeCode = ref<string | null>(null)
 const learningContext = ref<LearningContext | null>(null)
 const notice = ref<NoticeData | null>(null)
@@ -47,10 +54,66 @@ function clearNotice() {
 }
 
 function navigateLearning(nextView: ViewId, context: LearningContext) {
+  if (p2SessionLocked.value && context.subject !== subject.value) {
+    notify('请先完成或暂停当前限时检验及自检。', 'error')
+    return
+  }
   subject.value = context.subject
   focusKnowledgeCode.value = context.knowledgeCode ?? null
   learningContext.value = context
+  autoRestoreP2Id.value = null
+  if (nextView === 'practice') {
+    workMode.value = context.specialty ? 'special' : 'ordinary'
+  }
   view.value = nextView
+}
+
+function handleGoView(
+  nextView: ViewId,
+  extra?: { workMode?: 'special' | 'ordinary' | 'diagnostic' | 'review'; growthTab?: GrowthTabId; openGoal?: boolean; autoRestoreP2Id?: string | null },
+) {
+  if (p2SessionLocked.value && nextView !== 'practice') {
+    notify('请先完成或暂停当前限时检验，再切换页面。', 'error')
+    return
+  }
+  if (extra?.workMode) workMode.value = extra.workMode
+  if (extra?.autoRestoreP2Id !== undefined) autoRestoreP2Id.value = extra.autoRestoreP2Id
+  if (extra?.growthTab) growthTab.value = extra.growthTab
+  openGoalForm.value = Boolean(extra?.openGoal)
+  view.value = nextView
+}
+
+function handleBackHome() {
+  if (p2SessionLocked.value) {
+    notify('请先完成或暂停当前限时检验，再返回学习首页。', 'error')
+    return
+  }
+  view.value = 'home'
+}
+
+function switchTopTab(tabId: ViewId) {
+  if (p2SessionLocked.value && tabId !== 'practice') {
+    notify('请先完成或暂停当前限时检验及自检，再切换页面。', 'error')
+    return
+  }
+  focusKnowledgeCode.value = null
+  learningContext.value = null
+  autoRestoreP2Id.value = null
+  openGoalForm.value = false
+  view.value = tabId
+}
+
+function switchSubject(id: LearningSubject) {
+  if (id === subject.value) return
+  if (p2SessionLocked.value) {
+    notify('请先完成或暂停当前限时检验及自检，再切换学科。', 'error')
+    return
+  }
+  subject.value = id
+  focusKnowledgeCode.value = null
+  learningContext.value = null
+  autoRestoreP2Id.value = null
+  notify(`已切换到${SCHOOL_SUBJECT_LABELS[id]}。`)
 }
 
 function goPracticeWithFocus(code: string) {
@@ -59,6 +122,7 @@ function goPracticeWithFocus(code: string) {
     ? {...previous, knowledgeCode: code, sourceItemIds: previous.knowledgeCode === code ? previous.sourceItemIds : []}
     : null
   focusKnowledgeCode.value = code
+  workMode.value = 'ordinary'
   view.value = 'practice'
 }
 
@@ -162,8 +226,8 @@ function signOut() {
           v-for="entry in VIEWS"
           :key="entry.id"
           type="button"
-          :class="view === entry.id ? 'view-tab selected' : 'view-tab'"
-          @click="view = entry.id"
+          :class="(view === entry.id || (entry.id === 'home' && (view === 'practice' || view === 'knowledge'))) ? 'view-tab selected' : 'view-tab'"
+          @click="switchTopTab(entry.id)"
         >
           <b>
             {{ entry.label }}
@@ -173,13 +237,13 @@ function signOut() {
           </b>
           <small>{{ entry.hint }}</small>
         </button>
-        <div class="subject-row" role="group" aria-label="科目">
+        <div v-if="view !== 'home'" class="subject-row" role="group" aria-label="科目">
           <button
             v-for="id in SCHOOL_SUBJECTS"
             :key="id"
             type="button"
             :class="subject === id ? 'subject-chip selected' : 'subject-chip'"
-            @click="subject = id; focusKnowledgeCode = null; learningContext = null; notify(`已切换到${SCHOOL_SUBJECT_LABELS[id]}。`)"
+            @click="switchSubject(id)"
           >
             {{ SCHOOL_SUBJECT_LABELS[id] }}
           </button>
@@ -187,42 +251,60 @@ function signOut() {
       </nav>
     </header>
 
-    <main v-if="client" class="view" :key="`${view}:${subject}`">
+    <main v-if="client" class="view">
+      <LearningHomeView
+        v-if="view === 'home'"
+        :client="client"
+        :subject="subject"
+        :notify="notify"
+        @select-subject="switchSubject"
+        @go-view="handleGoView"
+        @navigate="navigateLearning"
+      />
+      <SpecialTrainingPanel
+        v-else-if="view === 'practice' && (subject === 'ethics' || workMode === 'special')"
+        :client="client"
+        :subject="subject === 'ethics' ? 'ethics' : 'math'"
+        :learning-context="learningContext"
+        :auto-restore-session-id="autoRestoreP2Id"
+        embedded-in-workspace
+        @back-home="handleBackHome"
+        @session-lock-change="p2SessionLocked = $event"
+      />
       <PracticeView
-        v-if="view === 'practice' && subject !== 'ethics'"
+        v-else-if="view === 'practice' && subject !== 'ethics'"
         :client="client"
         :subject="subject"
         :notify="notify"
         :focus-knowledge-code="focusKnowledgeCode"
         :learning-context="learningContext"
+        :initial-mode="workMode === 'special' ? 'ordinary' : workMode"
         @clearFocus="focusKnowledgeCode = null"
         @goView="view = $event"
-      />
-      <SpecialTrainingPanel
-        v-else-if="view === 'practice' && subject === 'ethics'"
-        :client="client"
-        subject="ethics"
-        :learning-context="learningContext"
       />
       <GrowthView
         v-else-if="view === 'growth'"
         :client="client"
         :subject="subject"
         :notify="notify"
+        :initial-tab="growthTab"
+        :initial-open-goal="openGoalForm"
         @goPracticeFocus="goPracticeWithFocus"
         @navigate="navigateLearning"
         :learning-context="learningContext"
-        @selectSubject="subject = $event; learningContext = null; focusKnowledgeCode = null"
+        @selectSubject="switchSubject"
         @goView="view = $event"
       />
-      <KnowledgeGraphView
-        :focus-knowledge-code="focusKnowledgeCode"
-        v-else-if="view === 'knowledge' && subject !== 'ethics'"
-        :client="client"
-        :subject="subject"
-        :notify="notify"
-        @goPracticeFocus="goPracticeWithFocus"
-      />
+      <div v-else-if="view === 'knowledge' && subject !== 'ethics'" class="view-stack">
+        <button type="button" class="back-link-btn" @click="view = 'home'">‹ 返回学习</button>
+        <KnowledgeGraphView
+          :focus-knowledge-code="focusKnowledgeCode"
+          :client="client"
+          :subject="subject"
+          :notify="notify"
+          @goPracticeFocus="goPracticeWithFocus"
+        />
+      </div>
       <WrongReviewView
         v-else-if="view === 'reflection'"
         :client="client"
@@ -233,11 +315,10 @@ function signOut() {
         @goPractice="navigateLearning('practice', $event)"
         @pendingCount="pendingReflectionCount = $event"
       />
-      <section v-else class="card" aria-label="道法学习依据">
-        <h2>道德与法治</h2>
-        <p>不足以判断：道法尚无已审核发布的知识点与练习题，四科 135 个知识点不包含道法。</p>
-        <button type="button" class="ghost" @click="view = 'growth'">查看成长与教材索引</button>
-      </section>
+      <div v-else class="view-stack">
+        <button type="button" class="back-link-btn" @click="view = 'home'">‹ 返回学习</button>
+        <TextbookIndexPanel :client="client" />
+      </div>
     </main>
 
     <Gate v-else :on-enter="enter" role="student" />

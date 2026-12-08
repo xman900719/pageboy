@@ -15,12 +15,12 @@ test('P1 五科目标保存与已核实教材标注（虚构测试标注，真�
   let source: TextbookIndex | undefined
   let entry: TextbookIndex['entries'][number] | undefined
 
-  await test.step('01 登录并进入成长状态', async () => {
+  await test.step('01 登录并进入成长', async () => {
     await page.goto('/')
     await page.getByLabel('访问令牌').fill('test-student-secret')
     await page.getByRole('button', { name: '进入', exact: true }).click()
-    await page.getByRole('button', { name: /成长状态/ }).first().click()
-    for (const heading of ['我的提分挑战', '优先赢分机会', '真实进步战绩']) {
+    await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
+    for (const heading of ['目标与真实校考', '已核实的可比进展']) {
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
     }
     await evidence(page, 'p1-growth-open')
@@ -30,8 +30,8 @@ test('P1 五科目标保存与已核实教材标注（虚构测试标注，真�
     const labels = ['语文', '数学', '英语', '物理', '道法']
     for (const [i, name] of labels.entries()) {
       await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name, exact: true }).click()
-      const goal = page.getByRole('region', { name: '学习目标与阶段验证' })
-      await goal.getByRole('button', { name: '设定目标', exact: true }).click()
+      const goal = page.getByRole('region', { name: '学科目标与真实校考' })
+      await goal.getByRole('button', { name: '设定学习目标', exact: true }).click()
       await goal.getByLabel('科目目标分').fill(String(75 + i))
       await goal.getByRole('button', { name: '保存目标', exact: true }).click()
       await expect(goal).toContainText(`目标 ${75 + i} / 100 分`)
@@ -48,6 +48,7 @@ test('P1 五科目标保存与已核实教材标注（虚构测试标注，真�
   })
 
   await test.step('03 获取正式教材索引并打开已核实条目', async () => {
+    await page.getByRole('button', { name: /知识掌握/ }).click()
     const response = await request.get('/api/student/textbook-index', { headers })
     expect(response.ok()).toBeTruthy()
     source = await response.json() as TextbookIndex
