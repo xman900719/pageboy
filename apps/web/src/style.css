@@ -4382,7 +4382,10 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
     grid-template-columns: 1fr;
   }
   .wb-list-col,
-  .wb-scroll-col,
+  .wb-scroll-col {
+    max-height: clamp(260px, 42vh, 420px);
+    overflow-y: auto;
+  }
   .wb-detail-col {
     max-height: none;
     overflow-y: visible;
@@ -4408,7 +4411,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   }
 }
 .candidate-scroll-list {
-  max-height: clamp(320px, 52vh, 520px);
+  max-height: clamp(260px, 40vh, 420px) !important;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding-right: 4px;

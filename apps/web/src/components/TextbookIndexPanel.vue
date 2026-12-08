@@ -164,6 +164,7 @@ watch(() => props.client, load, { immediate: true })
             :key="entry.id"
             type="button"
             :class="['wb-list-item', selected === entry.id ? 'active' : '']"
+            :aria-label="`${entry.chapter} · 第 ${entry.page} 页`"
             :aria-pressed="selected === entry.id"
             @click="choose(entry.id)"
           >
