@@ -19,7 +19,8 @@ export interface AdminRouteTarget {
   examSubject?: SchoolSubject
   examId?: string
   examTab?: ExamTabId
-  scoreStep?: 'pick' | 'upload' | 'sync'
+  scoreStep?: 'pick' | 'upload' | 'sync' | 'reports'
+  reportId?: string
   pairKey?: string
   attemptId?: string
   sourceId?: string
@@ -138,7 +139,7 @@ async function loadAll() {
             subjectLabel: '全科报告',
             title: `核对并确认校考报告：${rep.title}`,
             detail: `匹配状态：${rep.match_state ?? rep.status}`,
-            target: { view: 'exams', examSubject: 'math', examTab: 'scores', scoreStep: 'sync' },
+            target: { view: 'exams', examSubject: 'math', examTab: 'scores', scoreStep: 'reports', reportId: rep.id },
           })
         }
       }

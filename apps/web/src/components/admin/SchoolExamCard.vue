@@ -33,6 +33,7 @@ import {
 import HelpBubble from '../HelpBubble.vue'
 import { RichText } from '../../rich'
 import SchoolExamSyncCenter from './SchoolExamSyncCenter.vue'
+import SchoolExamReportCenter from './SchoolExamReportCenter.vue'
 import ComparisonReviewPanel from './ComparisonReviewPanel.vue'
 import StageTabStrip from './StageTabStrip.vue'
 import StepFlowWorkspace from './StepFlowWorkspace.vue'
@@ -41,7 +42,7 @@ import type { NoticeTone } from '../Notice.vue'
 
 type Notify = (text: string, tone?: NoticeTone) => void
 export type ExamTabId = 'scores' | 'papers' | 'items' | 'analysis' | 'compare'
-type ScoreStepId = 'pick' | 'upload' | 'sync'
+type ScoreStepId = 'pick' | 'upload' | 'sync' | 'reports'
 type PaperStepId = 'parse' | 'drafts'
 type ItemStepId = 'list' | 'add'
 type AnalysisStepId = 'overview' | 'knowledge' | 'history' | 'reflection'
@@ -108,6 +109,7 @@ const props = defineProps<{
   initialExamId?: string
   initialTab?: ExamTabId
   initialScoreStep?: ScoreStepId
+  initialReportId?: string | null
   initialPairKey?: string | null
 }>()
 
@@ -463,6 +465,13 @@ const scoreSteps = computed<StepDefinition[]>(() => {
       id: 'sync',
       title: '3. 全科校考同步',
       subtitle: '同步全科成绩与答题卡至 answer-sheet 目录',
+      done: false,
+      prereqMet: true,
+    },
+    {
+      id: 'reports',
+      title: '4. 校考分析报告核对',
+      subtitle: '发现、关联并确认分析报告册',
       done: false,
       prereqMet: true,
     },
@@ -1889,6 +1898,22 @@ async function handleSyncPapersImported(examId: string) {
               </button>
             </div>
           </section>
+        </template>
+
+        <template #step-reports>
+          <SchoolExamReportCenter
+            :client="client"
+            :subject="subject"
+            :notify="notify"
+            :initial-report-id="initialReportId"
+            @open-scores="scoreStep = 'pick'"
+            @open-papers-drafts="
+              targetId => {
+                if (targetId) selectedExamId = targetId
+                enterPapersStage()
+              }
+            "
+          />
         </template>
       </StepFlowWorkspace>
     </div>

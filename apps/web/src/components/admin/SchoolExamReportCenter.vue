@@ -25,6 +25,7 @@ const props = defineProps<{
   client: ApiClient
   subject: SchoolSubject
   notify: Notify
+  initialReportId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -351,7 +352,19 @@ function goToPapersDrafts() {
   emit('open-papers-drafts', firstMatch?.exam_id)
 }
 
-onMounted(() => void load())
+watch(
+  () => props.initialReportId,
+  nextId => {
+    if (!nextId) return
+    if (reports.value && reports.value.some(r => r.id === nextId)) {
+      selectReport(nextId)
+    } else {
+      void load(nextId)
+    }
+  },
+)
+
+onMounted(() => void load(props.initialReportId ?? undefined))
 </script>
 
 <template>

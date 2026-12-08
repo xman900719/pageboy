@@ -157,21 +157,34 @@ const recommendation = computed(() => {
   const op = primaryOpportunity.value
   if (isMath.value) {
     const mathLostSources = reflectionItems.value.filter(it => it.subject === 'math' && it.lost_points > 0)
-    const mathFuncMatched = Boolean(op?.knowledge_id?.startsWith('math.func.')) ||
-      mathLostSources.some(it => /函数|一次函数|二次函数|反比例|math\.func/i.test(it.topic))
-    if (mathLostSources.length > 0 && mathFuncMatched && mathTrainingPoolCount.value > 0) {
+    const isFuncTopic = (topic: string) => /函数|一次函数|二次函数|反比例|math\.func/i.test(topic)
+    const opFuncItemIds = new Set(
+      op?.knowledge_id?.startsWith('math.func.') ? op.records.map(r => r.item_id) : [],
+    )
+    const eligibleMathFuncItems = mathLostSources.filter(it =>
+      Boolean(it.stem_excerpt && it.stem_excerpt.trim()) &&
+      (isFuncTopic(it.topic) || opFuncItemIds.has(it.item_id)),
+    )
+    const matchedFuncItem =
+      eligibleMathFuncItems.find(it => opFuncItemIds.has(it.item_id)) ??
+      eligibleMathFuncItems[0] ??
+      null
+    if (matchedFuncItem && mathTrainingPoolCount.value > 0) {
+      const opMatchesFunc = Boolean(op?.knowledge_id?.startsWith('math.func.') && opFuncItemIds.has(matchedFuncItem.item_id))
       return {
         tier: 3,
         eyebrow: '当前学习重点 · 数学',
-        title: op ? op.knowledge_name : '数学函数专项训练',
-        desc: op ? `${op.reason}，可通过原题纠错 → 同类变式 → 限时检验逐步巩固。` : '已确认函数相关校考失分，按纠错、同类变式与限时独立检验三步推进。',
+        title: opMatchesFunc && op ? op.knowledge_name : `${matchedFuncItem.exam_title} · ${matchedFuncItem.question_label}`,
+        desc: opMatchesFunc && op
+          ? `${op.reason}，可通过原题纠错 → 同类变式 → 限时检验逐步巩固。`
+          : `已确认「${matchedFuncItem.topic}」失分原题与题干，按纠错、同类变式与限时独立检验三步推进。`,
         cta: '进入专项训练 →',
         disabled: false,
         run: () => emit('navigate', 'practice', {
           subject: 'math',
           goalId: g?.current_goal?.id,
-          itemId: op?.records[0]?.item_id ?? mathLostSources[0]?.item_id,
-          sourceItemIds: op?.records.map(r => r.item_id) ?? mathLostSources.map(r => r.item_id),
+          itemId: matchedFuncItem.item_id,
+          sourceItemIds: [matchedFuncItem.item_id],
           specialty: 'math_function',
         }),
       }
