@@ -455,7 +455,6 @@ watch([() => props.client, () => props.subject], () => {
     <!-- 上方：五科切换 + 学习状态、目标差距、知识掌握与已核实成效 -->
     <section class="card home-top-panel" aria-label="学习概览" :aria-busy="loading">
       <div class="home-top-head">
-        <span class="small muted">五科概览 · 实际成绩/满分与目标/满分</span>
         <div class="subject-summary home-subject-strip" role="group" aria-label="五科学习概览">
           <button
             v-for="s in SCHOOL_SUBJECTS"
@@ -486,12 +485,12 @@ watch([() => props.client, () => props.subject], () => {
           </div>
           <div class="home-score-inline">
             <template v-if="confirmedLatestExam && confirmedLatestExam.earned_points !== null && confirmedLatestExam.max_points !== null">
-              <strong class="home-score-num">{{ confirmedLatestExam.earned_points }}<small class="muted">/{{ confirmedLatestExam.max_points }}</small></strong>
+              <strong class="home-score-num">{{ confirmedLatestExam.earned_points }}</strong>
             </template>
             <strong v-else class="home-score-num muted">待核对</strong>
             <span class="home-score-arrow" aria-hidden="true">{{ (!confirmedLatestExam || !currentGrowth?.current_goal || isCurrentExamGoalComparable) ? '→' : '｜' }}</span>
             <template v-if="currentGrowth?.current_goal">
-              <strong class="home-score-num sub">{{ currentGrowth.current_goal.target_points }}<small class="muted">/{{ currentGrowth.current_goal.max_points }}</small></strong>
+              <strong class="home-score-num sub">{{ currentGrowth.current_goal.target_points }}</strong>
             </template>
             <span v-else class="muted small">未设目标</span>
           </div>

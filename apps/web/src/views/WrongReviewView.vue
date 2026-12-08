@@ -14,7 +14,7 @@ import { fmtPoints } from '../copy'
 import { RichText } from '../rich'
 import ReflectionCoachPanel from '../components/ReflectionCoachPanel.vue'
 import PracticeWrongReviewPanel from '../components/PracticeWrongReviewPanel.vue'
-import { getSchoolErrorCategoryLabel, isMathFunctionTopic } from '../config/knowledge'
+import { getSchoolErrorCategoryLabel } from '../config/knowledge'
 import {
   FIX_STARTERS,
   getOrderedCategoriesForScene,
@@ -46,7 +46,6 @@ const emit = defineEmits<{
 
 type ReflectionFilter = 'pending' | 'all' | 'completed'
 type ReflectionTabId = 'school' | 'practice'
-type SubjectScope = 'current' | 'all'
 type GuideStep = 1 | 2 | 3
 
 interface ReflectionDraft {
@@ -64,21 +63,15 @@ interface ReflectionDraft {
 
 const activeSubject = ref<SchoolSubject>(props.subject)
 const reflectionTab = ref<ReflectionTabId>(props.subject === 'ethics' ? 'school' : (props.initialTab ?? 'school'))
-const subjectScope = ref<SubjectScope>('current')
 const filterMode = ref<ReflectionFilter>('pending')
 const activeExamId = ref<string | null>(null)
 const activeItemId = ref<string | null>(null)
 const loading = ref(false)
 const items = ref<StudentSchoolReflectionItem[]>([])
-const totalPending = ref(0)
 const drafts = ref<Record<string, ReflectionDraft>>({})
 let loadVersion = 0
 const useInitialContext = ref(true)
 const matchingContext = computed(() => useInitialContext.value && props.learningContext?.subject === activeSubject.value ? props.learningContext : null)
-function goGrowth() {
-  const source = matchingContext.value?.itemId === activeItemId.value ? matchingContext.value : null
-  emit('goGrowth', { ...source, subject: activeSubject.value, examId: activeExamId.value, itemId: activeItemId.value })
-}
 
 function createInitialDraft(row: StudentSchoolReflectionItem): ReflectionDraft {
   const initialStep: GuideStep =
@@ -129,7 +122,6 @@ async function loadReflections() {
       activeExamId.value = matchingContext.value.examId
       activeItemId.value = matchingContext.value.itemId ?? null
     }
-    totalPending.value = res.total_pending
     emit('pendingCount', res.total_pending)
     initDrafts(res.items)
   } catch (e) {
@@ -140,16 +132,7 @@ async function loadReflections() {
   }
 }
 
-/** F02：保留全科复盘能力；默认聚焦当前学科，可一键切换全科查看所有学科待复盘任务，不误删任何学科条目。 */
-const scopedItems = computed(() => {
-  if (subjectScope.value === 'all') return items.value
-  const currentOnly = items.value.filter(it => it.subject === activeSubject.value)
-  return currentOnly.length > 0 ? currentOnly : items.value
-})
-
-const otherSubjectPendingCount = computed(() =>
-  items.value.filter(it => it.subject !== activeSubject.value && it.reflection_status !== 'completed').length,
-)
+const scopedItems = computed(() => items.value.filter(it => it.subject === activeSubject.value))
 
 const examGroups = computed(() => groupSchoolReflectionsByExam(scopedItems.value))
 
@@ -289,11 +272,6 @@ async function submitReflection(item: StudentSchoolReflectionItem) {
   }
 }
 
-const canOpenMathFuncFromActive = computed(() => {
-  if (activeSubject.value !== 'math' || !activeReflectionItem.value) return false
-  return activeReflectionItem.value.subject === 'math' && isMathFunctionTopic(activeReflectionItem.value.topic)
-})
-
 watch(
   () => props.initialTab,
   tab => {
@@ -361,31 +339,6 @@ watch(
         <div>
           <h2>学校考试复盘</h2>
           <p class="card-sub">从学校考试失分出发，梳理错因与提醒卡，衔接下一步针对性练习。</p>
-        </div>
-        <div class="head-actions">
-          <div class="filter-pills" role="group" aria-label="复盘学科范围">
-            <button
-              type="button"
-              :class="['chip-btn', subjectScope === 'current' ? 'selected' : '']"
-              @click="subjectScope = 'current'"
-            >
-              当前学科（{{ SCHOOL_SUBJECT_LABELS[activeSubject] }}）
-            </button>
-            <button
-              type="button"
-              :class="['chip-btn', subjectScope === 'all' ? 'selected' : '']"
-              @click="subjectScope = 'all'"
-            >
-              全科复盘{{ otherSubjectPendingCount > 0 ? ` (+${otherSubjectPendingCount})` : '' }}
-            </button>
-          </div>
-          <span v-if="totalPending > 0" class="chip wait">全科待复盘 {{ totalPending }} 题</span>
-          <span v-else class="chip good">全科失分已复盘 ✓</span>
-          <button type="button" class="ghost small" @click="goGrowth">对应成长问题</button>
-          <button v-if="canOpenMathFuncFromActive && activeItemId" type="button" class="primary small" @click="emit('goPractice', {subject: 'math', examId: activeExamId, itemId: activeItemId, sourceItemIds: [activeItemId], specialty: 'math_function', goalId: matchingContext?.goalId})">进入函数专项纠错 →</button>
-          <button type="button" class="ghost small" :disabled="loading" @click="loadReflections">
-            {{ loading ? '刷新中…' : '刷新列表' }}
-          </button>
         </div>
       </div>
 
@@ -493,7 +446,6 @@ watch(
             >
               <div class="wb-list-item-top">
                 <b>{{ formatQuestionLabelHeading(tabItem.question_label) }}</b>
-                <span v-if="subjectScope === 'all'" class="chip subtle tiny">{{ SCHOOL_SUBJECT_LABELS[tabItem.subject] }}</span>
                 <span
                   :class="[
                     'reflection-tab-dot',
@@ -547,19 +499,31 @@ watch(
               家长留言：{{ it.return_reason }}
             </p>
 
-            <div v-if="it.stem_excerpt" class="reflection-stem-box">
+            <div class="reflection-stem-box">
               <div class="reflection-stem-row">
-                <span class="reflection-stem-tag">原题</span>
-                <div class="reflection-stem-body"><RichText :text="it.stem_excerpt" /></div>
+                <span class="reflection-stem-tag">题目内容</span>
+                <div v-if="it.stem_excerpt" class="reflection-stem-body"><RichText :text="it.stem_excerpt" /></div>
+                <p v-else class="reflection-stem-placeholder muted tiny">
+                  对照纸质原卷 {{ formatQuestionLabelHeading(it.question_label) }}
+                </p>
               </div>
-              <div v-if="it.student_answer_excerpt" class="reflection-stem-row reflection-answer-row">
-                <span class="reflection-stem-tag answer">我当时的作答</span>
-                <div class="reflection-stem-body"><RichText :text="it.student_answer_excerpt" /></div>
+              <div class="reflection-answer-compare">
+                <div class="answer-panel correct">
+                  <span class="reflection-stem-tag correct">✓ 正确答案</span>
+                  <div v-if="it.correct_answer_excerpt" class="reflection-stem-body">
+                    <RichText :text="it.correct_answer_excerpt" />
+                  </div>
+                  <p v-else class="reflection-stem-placeholder muted tiny">待家长核对补充</p>
+                </div>
+                <div class="answer-panel wrong">
+                  <span class="reflection-stem-tag wrong">✗ 错误答案（我的作答）</span>
+                  <div v-if="it.student_answer_excerpt" class="reflection-stem-body">
+                    <RichText :text="it.student_answer_excerpt" />
+                  </div>
+                  <p v-else class="reflection-stem-placeholder muted tiny">未作答 / 待补充</p>
+                </div>
               </div>
             </div>
-            <p v-else class="reflection-stem-placeholder muted tiny">
-              对照纸质原卷 {{ formatQuestionLabelHeading(it.question_label) }}
-            </p>
 
             <!-- 已完成且未开启编辑：展示清爽的「给下次的提醒卡」 -->
             <div
@@ -568,13 +532,6 @@ watch(
             >
               <div class="reflection-reminder-head">
                 <span class="chip subtle">{{ getSchoolErrorCategoryLabel(it.error_category) }}</span>
-                <button
-                  type="button"
-                  class="ghost small"
-                  @click="drafts[it.item_id].editingCompleted = true; drafts[it.item_id].step = 2"
-                >
-                  调整一下
-                </button>
               </div>
               <div class="reflection-reminder-block">
                 <span class="reflection-label">给下次的提醒</span>

@@ -11,19 +11,19 @@ export function areExamAndGoalComparable(
   return Math.abs(exam.max_points - goal.max_points) <= 0.01
 }
 
-/** R01：五科概览必须同时展示实际成绩/对应满分与目标/对应满分；不同满分禁止以箭头暗示直接比较 */
+/** 展示各科实际得分与目标分（不显示满分/总分）；不同满分禁止以箭头暗示直接比较 */
 export function formatSubjectOverviewSummary(growth: GrowthStatus | null | undefined): string {
   if (!growth) return '加载中'
   const exam = (growth.school_exams ?? []).find(e => e.earned_points !== null && e.max_points !== null) ?? null
   const goal = growth.current_goal ?? null
-  const scoreTxt = exam ? `${exam.earned_points}/${exam.max_points}` : '待核对'
-  const goalTxt = goal ? `${goal.target_points}/${goal.max_points}` : '未设目标'
+  const scoreTxt = exam ? `${exam.earned_points}` : '待核对'
+  const goalTxt = goal ? `${goal.target_points}` : '未设目标'
 
   if (!exam || !goal) {
     return `${scoreTxt} · ${goalTxt}`
   }
   if (!areExamAndGoalComparable(exam, goal)) {
-    return `${scoreTxt} ｜ ${goalTxt}（满分不同）`
+    return `${scoreTxt} ｜ ${goalTxt}（口径不同）`
   }
   return `${scoreTxt} → ${goalTxt}`
 }

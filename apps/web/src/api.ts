@@ -504,6 +504,7 @@ export interface StudentSchoolReflectionItem {
   lost_points: number
   stem_excerpt?: string | null
   student_answer_excerpt?: string | null
+  correct_answer_excerpt?: string | null
   reflection_status: ReflectionStatus
   error_category?: SchoolErrorCategory | null
   stuck_point: string

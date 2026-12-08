@@ -3689,12 +3689,18 @@ components:
       title: SchoolItemStemExtractOut
       type: object
     SchoolItemStemPatchIn:
-      description: 管理端编辑或确认单道失分题题干与学生作答。
+      description: 管理端编辑或确认单道失分题题干、正确答案与学生作答。
       properties:
         confirm:
           default: false
           title: Confirm
           type: boolean
+        correct_answer_text:
+          anyOf:
+          - maxLength: 400
+            type: string
+          - type: 'null'
+          title: Correct Answer Text
         stem_text:
           anyOf:
           - maxLength: 800
@@ -4218,6 +4224,11 @@ components:
           default: 0
           title: Coach Turn Count
           type: integer
+        correct_answer_excerpt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Correct Answer Excerpt
         earned_points:
           title: Earned Points
           type: number

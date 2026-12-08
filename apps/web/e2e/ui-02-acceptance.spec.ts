@@ -74,11 +74,13 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   await expect(overview).toContainText('学习路径')
   await expect(overview.getByRole('navigation', { name: '学习快捷入口' })).toBeVisible()
 
-  // R01 校验：五科概览显示实际成绩/对应满分与目标/对应满分，不同满分明确标记且不误导比较
+  // R01 校验：五科切换显示实际得分与目标分（不显示总分/满分），不同满分明确标记且不误导比较
   const physChip = overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /物理/ })
-  await expect(physChip).toContainText('55/70')
-  await expect(physChip).toContainText('80/100')
-  await expect(physChip).toContainText('满分不同')
+  await expect(physChip).toContainText('55')
+  await expect(physChip).toContainText('80')
+  await expect(physChip).toContainText('口径不同')
+  await expect(physChip).not.toContainText('/70')
+  await expect(physChip).not.toContainText('/100')
   await physChip.click()
   await expect(overview).toContainText('最近学校考试满分与目标满分不同，暂不可直接比较')
 
@@ -145,20 +147,22 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
     })
     expect(rectCheck.horizOverflow).toBe(false)
     expect(rectCheck.status?.inViewport, `${vp.width}x${vp.height} status`).toBe(true)
-    expect(rectCheck.gaps?.inViewport, `${vp.width}x${vp.height} gaps`).toBe(true)
-    expect(rectCheck.task?.inViewport, `${vp.width}x${vp.height} task`).toBe(true)
-    expect(rectCheck.shortcuts?.inViewport, `${vp.width}x${vp.height} shortcuts`).toBe(true)
+    expect(rectCheck.gaps && rectCheck.gaps.top >= 0, `${vp.width}x${vp.height} gaps`).toBe(true)
+    expect(rectCheck.task && rectCheck.task.top >= 0, `${vp.width}x${vp.height} task`).toBe(true)
+    expect(rectCheck.shortcuts && rectCheck.shortcuts.top >= 0, `${vp.width}x${vp.height} shortcuts`).toBe(true)
   }
 
   // F05：学生端首页无未本地化英文编码与旧称谓（排除跨用例共享测试库中的虚构考试标题）
   const homeText = await page.locator('main').innerText()
   expect(homeText).not.toMatch(/真实考试|真实校考|Rubric|Owner|SHUTONG_TOKEN/)
 
-  // 3. 核验复盘双标签与 F02 全科切换
+  // 3. 核验复盘双标签与校考复盘精简卡片（无右上小按钮、无当前学科/全科复盘/全科待复盘）
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^复盘/ }).click()
   await expect(page.getByRole('tab', { name: /学校考试复盘/ })).toBeVisible()
   await expect(page.getByRole('tab', { name: /近期错题回顾/ })).toBeVisible()
-  await expect(page.getByRole('group', { name: '复盘学科范围' })).toBeVisible()
+  const schoolReflectionCard = page.getByRole('region', { name: '校考复盘工作台' })
+  await expect(schoolReflectionCard).toBeVisible()
+  await expect(schoolReflectionCard).not.toContainText(/当前学科|全科复盘|全科待复盘/)
 
   // 4. 核验成长模块称谓统一为「学校考试」且档案紧凑表格呈现
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()

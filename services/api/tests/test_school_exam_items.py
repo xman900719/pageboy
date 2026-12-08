@@ -1149,6 +1149,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     q8_stu_before = next(x for x in stu_before["items"] if x["question_label"] == "第8题")
     assert q8_stu_before["stem_excerpt"] is None
     assert q8_stu_before["student_answer_excerpt"] is None
+    assert q8_stu_before["correct_answer_excerpt"] is None
 
     # 满分题不可手工设置题干
     detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
@@ -1175,11 +1176,20 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     assert q8_after["max_points"] == 4.0
     assert q8_after["knowledge_id"] == "math_cand.eq.fractional"
 
-    # 确认后学生端可见已确认题干与作答
+    # 确认后学生端可见已确认题干、正确答案与学生作答
+    patch_ans = client.patch(
+        f"/api/school-exams/{exam_id}/items/{by_lbl['第8题']['id']}/stem",
+        json={"correct_answer_text": "无解（x=2为增根）", "confirm": True},
+        headers=auth,
+    )
+    assert patch_ans.status_code == 200
+    assert patch_ans.json()["correct_answer_text"] == "无解（x=2为增根）"
+
     stu_after = client.get("/api/student/school-exam-reflections?subject=math", headers=student_auth).json()
     q8_stu_after = next(x for x in stu_after["items"] if x["question_label"] == "第8题")
     assert q8_stu_after["stem_excerpt"] == "解方程 $\\frac{1}{x-2}=1$"
     assert q8_stu_after["student_answer_excerpt"] == "x=3"
+    assert q8_stu_after["correct_answer_excerpt"] == "无解（x=2为增根）"
 
     # 再次调用抽取仍不重复解析且不覆盖已确认内容
     third_res = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={}, headers=auth)

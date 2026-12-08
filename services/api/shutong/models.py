@@ -207,6 +207,7 @@ class SchoolExamItem(Base):
     # 0021：失分题题干与学生作答（逐题仅 AI 解析一次，家长确认后才对学生与书童可见）
     stem_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     student_answer_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    correct_answer_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     stem_state: Mapped[str | None] = mapped_column(String(24), nullable=True)
     stem_source: Mapped[str | None] = mapped_column(String(24), nullable=True)
     stem_state_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

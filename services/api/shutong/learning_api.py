@@ -1439,6 +1439,9 @@ def list_student_school_exam_reflections(
         student_answer_excerpt = (
             item.student_answer_text if is_stem_confirmed and item.student_answer_text else None
         )
+        correct_answer_excerpt = (
+            item.correct_answer_text if is_stem_confirmed and item.correct_answer_text else None
+        )
 
         out_items.append(
             StudentSchoolReflectionItemOut(
@@ -1454,6 +1457,7 @@ def list_student_school_exam_reflections(
                 lost_points=round(max(0.0, item.max_points - item.earned_points), 2),
                 stem_excerpt=stem_excerpt,
                 student_answer_excerpt=student_answer_excerpt,
+                correct_answer_excerpt=correct_answer_excerpt,
                 reflection_status=parsed["reflection_status"],
                 error_category=item.error_category,
                 stuck_point=parsed["stuck_point"],
@@ -1503,6 +1507,9 @@ def submit_student_school_exam_reflection(
     student_answer_excerpt = (
         item.student_answer_text if is_stem_confirmed and item.student_answer_text else None
     )
+    correct_answer_excerpt = (
+        item.correct_answer_text if is_stem_confirmed and item.correct_answer_text else None
+    )
 
     # Stage 2: DeepSeek 语义审阅官把关（未配置或超时时平滑降级为本地严规放行）
     passed, coach_feedback, audit_mode = audit_reflection_with_deepseek(
@@ -1539,6 +1546,7 @@ def submit_student_school_exam_reflection(
         lost_points=round(max(0.0, item.max_points - item.earned_points), 2),
         stem_excerpt=stem_excerpt,
         student_answer_excerpt=student_answer_excerpt,
+        correct_answer_excerpt=correct_answer_excerpt,
         reflection_status=parsed["reflection_status"],
         error_category=item.error_category,
         stuck_point=parsed["stuck_point"],
