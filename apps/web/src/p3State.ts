@@ -7,14 +7,14 @@ export const TRAINING_STATUS_LABELS: Record<P3TrainingStatus, string> = {
   needs_remediation: '自检未达 85% 门槛，建议新开训练链',
   passed: '已达 85% 训练自检门槛（仅训练过程记录）',
   completed: '开卷四环节训练已保存完成',
-  assessment_unavailable: '自检数据不可用（Rubric 或作答快照异常）',
+  assessment_unavailable: '自检数据不可用（采分细则或作答快照异常）',
   data_integrity_issue: '已封卷但环节记录缺失（只读异常）',
   not_applicable: '非专项训练学科（按校考复盘与客观复测观察）',
 }
 
 export const COMPARISON_STATUS_LABELS: Record<P3ComparisonStatus, string> = {
   awaiting_comparison_review: '待人工九维可比性审核',
-  verified_comparable: '人工核实可比（真实校考事实）',
+  verified_comparable: '人工核实可比（学校考试事实）',
   reviewed_incomparable: '人工判定不可比／证据不足',
   source_unavailable: '原校考或后续校考源事实已不可核验（只读历史）',
 }
@@ -40,21 +40,21 @@ export const CHANGE_LABELS: Record<'improved' | 'unchanged' | 'declined', string
 }
 
 export function formatTrainingStatus(status: P3TrainingStatus): string {
-  return TRAINING_STATUS_LABELS[status]
+  return TRAINING_STATUS_LABELS[status] ?? '训练状态未知'
 }
 
 export function formatComparisonStatus(status: P3ComparisonStatus): string {
-  return COMPARISON_STATUS_LABELS[status]
+  return COMPARISON_STATUS_LABELS[status] ?? '可比状态未知'
 }
 
 export function formatTimingRelation(rel: P3TimingRelation): string {
-  return TIMING_RELATION_LABELS[rel]
+  return TIMING_RELATION_LABELS[rel] ?? '时序关系未知'
 }
 
 export function formatReflectionStatus(status: 'pending' | 'needs_revision' | 'completed'): string {
-  return REFLECTION_STATUS_LABELS[status]
+  return REFLECTION_STATUS_LABELS[status] ?? '复盘状态未知'
 }
 
 export function formatChangeLabel(change: 'improved' | 'unchanged' | 'declined' | null | undefined): string {
-  return change ? CHANGE_LABELS[change] : '暂无可比结论'
+  return change ? (CHANGE_LABELS[change] ?? '暂无可比结论') : '暂无可比结论'
 }

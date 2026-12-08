@@ -21,6 +21,7 @@ import {
   getOperatorLabel,
   getReleaseStatusLabel,
 } from '../../config/knowledge'
+import { formatBeijingDateTime } from '../../copy'
 import HelpBubble from '../HelpBubble.vue'
 import type { NoticeTone } from '../Notice.vue'
 import KnowledgeGameControlCard from './KnowledgeGameControlCard.vue'
@@ -896,7 +897,7 @@ watch(activeTab, tab => {
                 <span><b>审核专家：</b>{{ getOperatorLabel(selectedNode.reviewer_id ?? '') || '—' }}</span>
                 <code v-if="showTechnicalCodes && selectedNode.reviewer_id">{{ selectedNode.reviewer_id }}</code>
                 <span v-if="selectedNode.reviewed_at">
-                  <b>审核时间：</b>{{ new Date(selectedNode.reviewed_at).toLocaleString('zh-CN') }}
+                  <b>审核时间：</b>{{ formatBeijingDateTime(selectedNode.reviewed_at) }}
                 </span>
               </div>
               <p class="expert-review-opinion" tabindex="0" aria-label="专家历史审核意见">{{ selectedNode.review_opinion }}</p>
@@ -1235,7 +1236,7 @@ watch(activeTab, tab => {
                   <span class="rel-ver-zh">{{ formatReleaseChineseName(rel.release_version) }}</span>
                   <span v-if="showTechnicalCodes" class="rel-ver chip">{{ rel.release_version }}</span>
                   <span class="rel-status">{{ getReleaseStatusLabel(rel.status) }}</span>
-                  <span class="rel-time">{{ rel.published_at ? new Date(rel.published_at).toLocaleString('zh-CN') : '—' }}</span>
+                  <span class="rel-time">{{ rel.published_at ? formatBeijingDateTime(rel.published_at) : '—' }}</span>
                 </div>
                 <p class="rel-summary">{{ rel.summary }}</p>
                 <div class="rel-meta">

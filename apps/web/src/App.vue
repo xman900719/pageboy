@@ -20,7 +20,8 @@ const TOKEN_STORE_KEY = 'shutong.student_token'
 const token = ref('')
 const subject = ref<LearningSubject>('math')
 const view = ref<ViewId>('home')
-const workMode = ref<'special' | 'ordinary' | 'diagnostic' | 'review'>('ordinary')
+const workMode = ref<'special' | 'ordinary' | 'diagnostic'>('ordinary')
+const reflectionTab = ref<'school' | 'practice'>('school')
 const autoRestoreP2Id = ref<string | null>(null)
 const growthTab = ref<GrowthTabId>('exam')
 const openGoalForm = ref(false)
@@ -70,13 +71,14 @@ function navigateLearning(nextView: ViewId, context: LearningContext) {
 
 function handleGoView(
   nextView: ViewId,
-  extra?: { workMode?: 'special' | 'ordinary' | 'diagnostic' | 'review'; growthTab?: GrowthTabId; openGoal?: boolean; autoRestoreP2Id?: string | null },
+  extra?: { workMode?: 'special' | 'ordinary' | 'diagnostic'; reflectionTab?: 'school' | 'practice'; growthTab?: GrowthTabId; openGoal?: boolean; autoRestoreP2Id?: string | null },
 ) {
   if (p2SessionLocked.value && nextView !== 'practice') {
     notify('请先完成或暂停当前限时检验，再切换页面。', 'error')
     return
   }
   if (extra?.workMode) workMode.value = extra.workMode
+  if (extra?.reflectionTab) reflectionTab.value = extra.reflectionTab
   if (extra?.autoRestoreP2Id !== undefined) autoRestoreP2Id.value = extra.autoRestoreP2Id
   if (extra?.growthTab) growthTab.value = extra.growthTab
   openGoalForm.value = Boolean(extra?.openGoal)
@@ -100,6 +102,7 @@ function switchTopTab(tabId: ViewId) {
   learningContext.value = null
   autoRestoreP2Id.value = null
   openGoalForm.value = false
+  if (tabId === 'reflection') reflectionTab.value = 'school'
   view.value = tabId
 }
 
@@ -280,7 +283,7 @@ function signOut() {
         :learning-context="learningContext"
         :initial-mode="workMode === 'special' ? 'ordinary' : workMode"
         @clearFocus="focusKnowledgeCode = null"
-        @goView="view = $event"
+        @goView="(v, extra) => handleGoView(v, extra)"
       />
       <GrowthView
         v-else-if="view === 'growth'"
@@ -309,10 +312,12 @@ function signOut() {
         v-else-if="view === 'reflection'"
         :client="client"
         :subject="subject"
+        :initial-tab="reflectionTab"
         :notify="notify"
         :learning-context="learningContext"
         @goGrowth="navigateLearning('growth', $event)"
         @goPractice="navigateLearning('practice', $event)"
+        @goPracticeFocus="goPracticeWithFocus"
         @pendingCount="pendingReflectionCount = $event"
       />
       <div v-else class="view-stack">

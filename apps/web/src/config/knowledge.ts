@@ -33,6 +33,25 @@ export function formatKnowledgeTitle(id: string): string {
 }
 
 /**
+ * 学生端安全知识点名称格式化：
+ * - 优先从本地化字典解析正式中文名称（含 ethics.general -> 道法综合主题 等）；
+ * - 若本身已包含中文（如后端已解析好的中文考点名），直接保留；
+ * - 若为未映射的纯英文内部技术编码（如 math.unknown.node），如实返回「待确认知识点」，绝不向学生裸露内部编码。
+ */
+export function formatStudentKnowledgeLabel(
+  nameOrCode: string | null | undefined,
+  fallback = '待确认知识点',
+): string {
+  const raw = (nameOrCode ?? '').trim()
+  if (!raw) return fallback
+  const mapped = LABELS[raw]
+  if (mapped) return mapped
+  if (/[\u4e00-\u9fa5]/.test(raw)) return raw
+  if (/^[a-z0-9_]+(?:[.:_-][a-z0-9_]+)+$/i.test(raw)) return fallback
+  return raw
+}
+
+/**
  * 将 MIME 媒体类型映射为中文文件类型名称
  */
 export function getMediaTypeLabel(mediaType: string): string {
@@ -47,7 +66,7 @@ export function getMediaTypeLabel(mediaType: string): string {
 export function getModelVersionLabel(version: string): string {
   if (!version) return '默认规则模型'
   const map = localeLabels.modelVersionLabels as Record<string, string>
-  return map[version] ?? version
+  return map[version] ?? '规则诊断模型'
 }
 
 /**
@@ -64,7 +83,7 @@ export function getOperatorLabel(operatorId: string | null | undefined): string 
  */
 export function getReleaseStatusLabel(status: string): string {
   const map = localeLabels.releaseStatusLabels as Record<string, string>
-  return map[status] ?? status
+  return map[status] ?? '未知状态'
 }
 
 /**
@@ -146,21 +165,21 @@ export const SCHOOL_ERROR_CATEGORY_OPTIONS = SCHOOL_ERROR_CATEGORY_KEYS.map(key 
 export function getSchoolErrorCategoryLabel(category: string | null | undefined): string {
   if (!category) return (localeLabels.schoolErrorCategoryLabels as Record<string, string>).uncategorized ?? '未归类错因'
   const map = localeLabels.schoolErrorCategoryLabels as Record<string, string>
-  return map[category] ?? category
+  return map[category] ?? '未归类错因'
 }
 
 /** 将科目标识映射为中文学科名 */
 export function getSubjectLabel(subject: string | null | undefined): string {
   if (!subject) return '未知学科'
   const map = localeLabels.subjectLabels as Record<string, string>
-  return map[subject] ?? subject
+  return map[subject] ?? '未知学科'
 }
 
 /** 将后台校考同步任务状态映射为中文进度描述 */
 export function getSyncJobStateLabel(state: string | null | undefined): string {
   if (!state) return '状态未知'
   const map = localeLabels.syncJobStateLabels as Record<string, string>
-  return map[state] ?? state
+  return map[state] ?? '状态未知'
 }
 
 /** 将解析方式枚举（含模型后缀）映射为中文解析模式名称 */
@@ -173,49 +192,49 @@ export function getParserModeLabel(mode: string | null | undefined): string {
   if (mode.startsWith('deepseek_vision')) return map.deepseek_vision ?? '多模态智能识图'
   if (mode.startsWith('deepseek_')) return map.deepseek_text ?? '智能语义解析'
   if (mode.startsWith('external_')) return map.external_local_rules ?? '本地规则匹配'
-  return mode
+  return '常规解析'
 }
 
 /** 将全科补全总分处理状态映射为中文描述 */
 export function getK12ScoreStatusLabel(status: string | null | undefined): string {
   if (!status) return '状态未知'
   const map = localeLabels.k12ScoreStatusLabels as Record<string, string>
-  return map[status] ?? status
+  return map[status] ?? '状态未知'
 }
 
 /** 将原卷题干提取模式映射为中文描述 */
 export function getStemModeLabel(mode: string | null | undefined): string {
   if (!mode) return '常规提取'
   const map = localeLabels.stemModeLabels as Record<string, string>
-  return map[mode] ?? mode
+  return map[mode] ?? '常规提取'
 }
 
 /** 将分析报告册处理状态映射为中文状态标签 */
 export function getReportStatusLabel(status: string | null | undefined): string {
   if (!status) return '待处理'
   const map = localeLabels.reportStatusLabels as Record<string, string>
-  return map[status] ?? status
+  return map[status] ?? '状态未知'
 }
 
 /** 将分析报告册匹配状态映射为中文描述 */
 export function getReportMatchStateLabel(state: string | null | undefined): string {
   if (!state) return '待处理'
   const map = localeLabels.reportMatchStateLabels as Record<string, string>
-  return map[state] ?? state
+  return map[state] ?? '状态未知'
 }
 
 /** 将报告册学科关联状态映射为中文描述 */
 export function getReportLinkMatchLabel(match: string | null | undefined): string {
   if (!match) return '待关联'
   const map = localeLabels.reportLinkMatchLabels as Record<string, string>
-  return map[match] ?? match
+  return map[match] ?? '状态未知'
 }
 
 /** 将报告册统计口径比对状态映射为中文描述 */
 export function getReportScopeStatusLabel(scope: string | null | undefined): string {
   if (!scope) return '待核对'
   const map = localeLabels.reportScopeStatusLabels as Record<string, string>
-  return map[scope] ?? scope
+  return map[scope] ?? '状态未知'
 }
 
 /** 将知识节点层级数字映射为中文层级标识 */
@@ -229,7 +248,7 @@ export function getKnowledgeNodeLevelLabel(level: number | null | undefined): st
 export function getLegacyMappingActionLabel(action: string | null | undefined): string {
   if (!action) return '待核定'
   const map = localeLabels.legacyMappingActionLabels as Record<string, string>
-  return map[action] ?? action
+  return map[action] ?? '待核定'
 }
 
 export interface KnowledgeOption {
@@ -285,4 +304,33 @@ export function resolveKnowledgeCodeInput(input: string, subject?: string | null
   if (anyFormal) return anyFormal[0]
   const anyMatch = entries.find(([, v]) => v === trimmed)
   return anyMatch ? anyMatch[0] : trimmed
+}
+
+/** 正式数学函数知识点前缀（覆盖经典 81 节点与 2022 课标候选体系） */
+const MATH_FUNCTION_CODE_PREFIXES = ['math.func.', 'math_cand.func.', 'math_cand.num_alg.func']
+
+/** 判断知识点编码是否属于数学函数专项范围 */
+export function isMathFunctionKnowledgeCode(code: string | null | undefined): boolean {
+  if (!code) return false
+  return MATH_FUNCTION_CODE_PREFIXES.some(prefix => code === prefix || code.startsWith(prefix))
+}
+
+/** 由正式知识点字典派生的数学函数中文标签集合（替代散落的手写关键词正则） */
+const MATH_FUNCTION_TOPIC_LABELS = new Set<string>(
+  Object.entries(LABELS)
+    .filter(([code]) => isMathFunctionKnowledgeCode(code))
+    .map(([, label]) => label.trim())
+    .filter(Boolean),
+)
+
+/** 判断学校考试复盘主题是否对应正式数学函数考点 */
+export function isMathFunctionTopic(topic: string | null | undefined): boolean {
+  const clean = (topic ?? '').trim()
+  if (!clean) return false
+  if (isMathFunctionKnowledgeCode(clean)) return true
+  if (MATH_FUNCTION_TOPIC_LABELS.has(clean)) return true
+  for (const label of MATH_FUNCTION_TOPIC_LABELS) {
+    if (clean.includes(label) || label.includes(clean)) return true
+  }
+  return false
 }

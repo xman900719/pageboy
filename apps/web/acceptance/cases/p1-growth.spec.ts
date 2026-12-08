@@ -20,7 +20,7 @@ test('P1 五科目标保存与已核实教材标注（虚构测试标注，真�
     await page.getByLabel('访问令牌').fill('test-student-secret')
     await page.getByRole('button', { name: '进入', exact: true }).click()
     await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
-    for (const heading of ['目标与真实校考', '已核实的可比进展']) {
+    for (const heading of ['目标与学校考试', '已核实的可比进展']) {
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
     }
     await evidence(page, 'p1-growth-open')
@@ -30,7 +30,7 @@ test('P1 五科目标保存与已核实教材标注（虚构测试标注，真�
     const labels = ['语文', '数学', '英语', '物理', '道法']
     for (const [i, name] of labels.entries()) {
       await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name, exact: true }).click()
-      const goal = page.getByRole('region', { name: '学科目标与真实校考' })
+      const goal = page.getByRole('region', { name: '学科目标与学校考试' })
       await goal.getByRole('button', { name: '设定学习目标', exact: true }).click()
       await goal.getByLabel('科目目标分').fill(String(75 + i))
       await goal.getByRole('button', { name: '保存目标', exact: true }).click()

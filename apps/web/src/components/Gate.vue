@@ -86,7 +86,7 @@ async function submit() {
             <input
               :type="visible ? 'text' : 'password'"
               v-model="value"
-              placeholder="SHUTONG_TOKEN"
+              placeholder="请输入访问令牌"
               autocomplete="off"
               autofocus
             />

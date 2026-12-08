@@ -81,7 +81,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   await enterSpace(page)
   await navTab(page, /^成长/).click()
 
-  const goalSection = page.getByRole('region', { name: '学科目标与真实校考' })
+  const goalSection = page.getByRole('region', { name: '学科目标与学校考试' })
   await expect(goalSection).toContainText('目标版本 v1')
   await expect(goalSection).toContainText('每天 15 分钟')
 
@@ -114,7 +114,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   }
 
   // 修改并保存目标版本 v2
-  await page.locator('.rail-btn', { hasText: '真实考试' }).click()
+  await page.locator('.rail-btn', { hasText: '学校考试' }).click()
   await goalSection.getByRole('button', { name: '调整学习目标' }).click()
   await expect(goalSection.locator('.goal-form')).toBeVisible()
   await goalSection.getByLabel(/科目目标分/).fill('95')
@@ -291,7 +291,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await examRegion.getByLabel('考试日期').fill('2026-10')
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
 
-  await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+  await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
   await expect(page.getByRole('status')).toContainText('总分不产生考点证据')
 
   // 录入后自动推进到第 2 步「上传原卷」，此时仅展示单卡，回第 1 步可见台账列表与「提交考试信息」按钮
@@ -405,7 +405,7 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   await examRegion.getByLabel('考试日期').fill('2026-10')
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
 
-  await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+  await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
   await examRegion.locator('ol.step-pill-bar').getByRole('button', { name: /选定或新建校考档案/ }).click()
   const ethicsRow = examRegion.locator('.exam-item', { hasText: '虚构测试数据：十月道法统一练习' })
   await expect(ethicsRow).toHaveCount(1)
@@ -448,9 +448,9 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   })
   await scoresPanel.getByRole('button', { name: '上传原卷', exact: true }).click()
 
-  await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+  await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
   await expect(scoresPanel).toContainText('mock-ethics-paper.pdf')
-  await expect(scoresPanel).toContainText('exam-paper')
+  await expect(scoresPanel).toContainText('已存原卷')
   await expect(scoresPanel.locator('a[download]')).toHaveCount(0)
 
   // 推进至第 3 步「全科校考同步」，确认可见同步中心后回第 1 步确认台账
@@ -522,7 +522,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await examRegion.getByLabel('考试名称').fill('虚构测试数据：十月数学待核明细演示')
   await examRegion.getByLabel('考试日期').fill('2026-10')
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
-  await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+  await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
 
   // 第一阶段第 2 步上传原卷，再推进至第 3 步并进入第二阶段提取与核对
   const scoresPanel = examRegion.locator('#exam-panel-scores')
@@ -536,7 +536,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
     ]),
   })
   await scoresPanel.getByRole('button', { name: '上传原卷', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+  await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
 
   await scoresPanel.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
   await scoresPanel.getByRole('button', { name: /^核对入档/ }).click()
@@ -659,7 +659,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await navTab(page, /^复盘/).click()
   const reflectionRegion = page.getByRole('region', { name: '校考复盘工作台' })
   await expect(reflectionRegion).toBeVisible()
-  await expect(reflectionRegion.locator('h2')).toHaveText('校考复盘')
+  await expect(reflectionRegion.locator('h2')).toHaveText('学校考试复盘')
   await expect(reflectionRegion).not.toContainText('防敷衍')
   await expect(reflectionRegion).not.toContainText('系统会拦截敷衍套话')
   await expect(page.locator('main')).not.toContainText('日常练习错题回顾')
@@ -2436,10 +2436,9 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
 /* ---------- J10 方案 A 错题工作台 + 管理端 AI 错因三选一 + Level 2 闭环 ---------- */
 
 test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一闭环', async ({ page }) => {
-  // 1. 学生端练习页方案 2 错题卡显示错答与正解具体内容、统一称呼「我的书童」并回放 J2 对话
+  // 1. 学生端复盘模块「近期错题回顾」工作台显示错答与正解具体内容、统一称呼「我的书童」并回放 J2 对话
   await enterSpace(page)
-  await page.getByRole('button', { name: /自由练习/ }).click()
-  await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
+  await navTab(page, /^复盘/).click()
   await page.getByRole('tab', { name: /近期错题回顾/ }).click()
   const reviewRegion = page.getByRole('region', { name: '近期错题与引导复习' })
   await expect(reviewRegion).toBeVisible()

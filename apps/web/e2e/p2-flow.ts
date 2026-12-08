@@ -17,7 +17,7 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
   let correction!: Session, variation!: Session, timed!: Session, ethics!: Session
   let originalFacts: unknown, originalProfile: unknown
   const math = page.getByRole('region', { name: '数学函数专项训练', exact: true })
-  const ethicsPanel = page.getByRole('region', { name: '道法九上开卷训练', exact: true })
+  const ethicsPanel = page.getByRole('region', { name: '道法开卷专项训练', exact: true })
   const actions = async (label: string, action: string, panel = math) => {
     const result = page.waitForResponse(r => /\/api\/practice\/p2\/sessions\/[^/]+\/action$/.test(r.url()) &&
       r.request().method() === 'POST' && r.request().postDataJSON()?.action === action)
@@ -180,7 +180,7 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
     await expect(ethicsPanel).toBeVisible()
     await expect(ethicsPanel).toContainText('正式知识点映射待审核')
     await ethicsPanel.getByRole('checkbox', { name: fixture.ethics[0].label, exact: true }).check()
-    ethics = await begin('开始开卷训练', ethicsPanel)
+    ethics = await begin('开始开卷专项训练', ethicsPanel)
     ethics = await actions('继续作答', 'resume', ethicsPanel)
     const answers = { '知识检索': '虚构测试数据：查到教材课节与页码', '知识匹配及理由': '虚构测试数据：本材料与此知识相符，因为情境特征一致',
       '材料运用': '虚构测试数据：引用情境事实说明观点', '规范答题': '虚构测试数据：观点、材料分析、结论完整表达' }
@@ -191,7 +191,7 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
     ethics = await actions('暂停并保存', 'pause', ethicsPanel)
     await login()
     await page.locator('.subject-summary-btn', { hasText: '道法' }).click()
-    await page.getByRole('button', { name: /继续学习|开始开卷训练/ }).click()
+    await page.getByRole('button', { name: /继续学习|开始开卷/ }).click()
     if (await ethicsPanel.getByLabel('已保存专项会话', { exact: true }).isVisible()) {
       await ethicsPanel.getByLabel('已保存专项会话', { exact: true }).selectOption(ethics.id)
       await ethicsPanel.getByRole('button', { name: '恢复所选会话', exact: true }).click()

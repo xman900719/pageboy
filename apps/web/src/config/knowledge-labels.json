@@ -17,6 +17,7 @@
   "math.func.linear": "一次函数与正比例函数",
   "math.func.inverse": "反比例函数",
   "math.func.quad": "二次函数综合",
+  "math.func.quadratic": "二次函数综合",
   "math.geo": "图形与几何",
   "math.geo.lines": "相交线、平行线与角",
   "math.geo.triangle": "三角形与全等三角形",
@@ -234,5 +235,8 @@
   "physics_cand.exp.inquiry_methods": "科学探究方法（控制变量法、转换法与图像处理）",
   "physics_cand.interdisciplinary": "跨学科实践与现代工程技术",
   "physics_cand.interdisciplinary.life_engineer": "物理与日常生活及工程技术实践",
-  "physics_cand.interdisciplinary.society_development": "物理与社会发展及新材料科技成就"
+  "physics_cand.interdisciplinary.society_development": "物理与社会发展及新材料科技成就",
+  "ethics.general": "道法综合主题",
+  "ethics.law_citizenship": "法治与公民权利义务",
+  "ethics.national_values": "家国情怀与核心价值观"
 }

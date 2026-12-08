@@ -7,7 +7,7 @@ import {
   type RightsStatus,
   type SourceDetail,
 } from '../../api'
-import { REVIEW_CHECK_LABEL, RIGHTS_STATUS_LABELS, shortTime } from '../../copy'
+import { REVIEW_CHECK_LABEL, RIGHTS_STATUS_LABELS, shortTime, todayBeijingDate } from '../../copy'
 import HelpBubble from '../../components/HelpBubble.vue'
 
 type Notify = (text: string, tone?: 'info' | 'success' | 'caution' | 'error') => void
@@ -25,7 +25,7 @@ const emit = defineEmits<{
 const latest = props.source.reviews[props.source.reviews.length - 1]?.metadata ?? null
 const examYear = ref(String(latest?.exam_year ?? new Date().getFullYear()))
 const sourceUrl = ref(latest?.source_url ?? '')
-const acquiredAt = ref(latest?.acquired_at ?? new Date().toISOString().slice(0, 10))
+const acquiredAt = ref(latest?.acquired_at ?? todayBeijingDate())
 const rightsStatus = ref<RightsStatus>(latest?.rights_status ?? props.source.source.rights_status)
 const rightsBasis = ref(latest?.rights_basis ?? '')
 const applicable = ref(latest?.applicable ?? true)

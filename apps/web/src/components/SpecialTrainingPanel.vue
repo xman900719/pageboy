@@ -4,7 +4,18 @@ import {
   ApiError, describeError, type ApiClient, type LearningContext, type P2PoolItem,
   type P2Session, type P2SessionItem, type P2Stage, type StudentSchoolReflectionItem, type TextbookIndex,
 } from '../api'
-import { getMathRailStep, mergeP2Drafts, p2ElapsedLabel, p2NextStage, p2RemainingLabel, isP2SessionResumable, type P2Draft } from '../p2State'
+import {
+  P2_TIMED_BUDGET_MINUTES,
+  P2_TIMED_BUDGET_SECONDS,
+  getMathRailStep,
+  mergeP2Drafts,
+  p2ElapsedLabel,
+  p2NextStage,
+  p2RemainingLabel,
+  isP2SessionResumable,
+  type P2Draft,
+} from '../p2State'
+import { P2_STAGE_LABELS } from '../copy'
 import { RichText } from '../rich'
 import TextbookIndexPanel from './TextbookIndexPanel.vue'
 
@@ -34,14 +45,30 @@ const transitioning = ref(false)
 const busy = ref(false), loading = ref(false), error = ref(''), feedback = ref('')
 let generation = 0, disposed = false
 let queue: Promise<unknown> = Promise.resolve()
-const stages: Record<P2Stage, string> = {correction: '纠错训练', variation: '同类变式', timed: '限时独立检验', open_book: '开卷训练'}
+const stages: Record<P2Stage, string> = {
+  correction: P2_STAGE_LABELS.correction,
+  variation: P2_STAGE_LABELS.variation,
+  timed: P2_STAGE_LABELS.timed,
+  open_book: P2_STAGE_LABELS.open_book,
+}
 const ethicsLabels = {retrieval: '知识检索', matching: '知识匹配及理由', application: '材料运用', expression: '规范答题'}
 const eligiblePool = computed(() => pool.value.filter(q => q.pool === (stage.value === 'timed' ? 'reserved' : 'training')))
 const selectedBudget = computed(() => pool.value.filter(q => selected.value.includes(q.id)).reduce((sum, q) => sum + q.budget_seconds, 0))
 const successor = computed(() => session.value?.status === 'sealed' ? p2NextStage(session.value.stage) : null)
 const isTimed = computed(() => session.value?.stage === 'timed')
 const canWrite = computed(() => session.value?.status === 'active')
-const title = computed(() => props.subject === 'math' ? '数学函数专项训练' : '道法九上开卷训练')
+const title = computed(() => props.subject === 'math' ? '数学函数专项训练' : '道法开卷专项训练')
+const ethicsMetadataNote = computed(() => {
+  const incomplete = (index.value?.books ?? []).filter(b => b.source_completeness === 'incomplete')
+  if (incomplete.length > 0) {
+    const names = incomplete.map(b => `${b.grade}年级${b.volume_label}`).join('、')
+    return `${names}部分版本元数据待核实；正式知识点映射待审核。道法不与四科知识图谱混用。`
+  }
+  return '道法以已核实教材目录、开卷四步规范训练与学校考试证据观察为主，不与四科知识图谱混用。'
+})
+const sessionBudgetSeconds = computed(() =>
+  session.value?.budget_ms ? Math.floor(session.value.budget_ms / 1000) : P2_TIMED_BUDGET_SECONDS,
+)
 
 function accept(next: P2Session) {
   const frozenUnsaved = next.status === 'sealed' && dirty.size > 0
@@ -331,13 +358,13 @@ onBeforeUnmount(() => {
       </aside>
       <section class="card p2-training" :aria-label="title" :aria-busy="loading">
         <div class="card-head">
-          <div><h2>{{ title }}</h2><p class="card-sub">{{ subject === 'math' ? '纠错 → 同类变式 → 30分钟限时独立检验' : '知识检索 → 知识匹配及理由 → 材料运用 → 规范答题' }}</p></div>
+          <div><h2>{{ title }}</h2><p class="card-sub">{{ subject === 'math' ? `纠错 → 同类变式 → ${P2_TIMED_BUDGET_MINUTES}分钟限时独立检验` : '知识检索 → 知识匹配及理由 → 材料运用 → 规范答题' }}</p></div>
           <button v-if="!session && !embeddedInWorkspace" type="button" class="ghost small" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起专项训练' : '展开专项训练' }}</button>
         </div>
         <template v-if="expanded">
-          <p class="muted">训练结果标记为“训练自检”，不写入真实校考成绩或客观知识掌握证据。</p>
-          <p v-if="subject === 'math'" class="small muted">累计有效作答预算1800秒；显式暂停，断网最多计入剩余30秒租约。此为训练计时。</p>
-          <p v-else class="small muted">九上教材缺少版权页，版本元数据未核实；正式知识点映射待审核。四科135个知识点不包含道法。</p>
+          <p class="muted">训练结果标记为“训练自检”，不写入学校考试成绩或客观知识掌握证据。</p>
+          <p v-if="subject === 'math'" class="small muted">累计有效作答预算{{ P2_TIMED_BUDGET_SECONDS }}秒；显式暂停，断网最多计入剩余30秒租约。此为训练计时。</p>
+          <p v-else class="small muted">{{ ethicsMetadataNote }}</p>
           <p v-if="error" class="form-error" role="alert">{{ error }}</p>
           <p v-if="feedback" role="status">{{ feedback }}</p>
           <div v-if="!session && !loading">
@@ -355,15 +382,15 @@ onBeforeUnmount(() => {
         <p v-if="subject === 'math' && stage === 'correction' && !sources.length">尚无已确认校考失分问题，请先在校考复盘核实原题。</p>
         <p v-if="stage !== 'correction' && !eligiblePool.length">题源不足：当前没有可用于本阶段的已审核题目。保留题不会用于纠错和变式。</p>
         <fieldset v-if="stage !== 'correction' && eligiblePool.length"><legend>本轮题目</legend><label v-for="row in eligiblePool" :key="row.id" class="p2-pool-row"><input v-model="selected" type="checkbox" :value="row.id" :disabled="busy" />{{ row.label }}<span v-if="stage === 'timed'"> · 预算{{ row.budget_seconds }}秒</span></label></fieldset>
-        <p v-if="stage === 'timed'">所选题预算 {{ selectedBudget }} / 1800秒。保留题仍须通过服务端跨版本未曝光核验。</p>
-        <button type="button" class="primary small" :disabled="busy || (stage !== 'correction' && !selected.length) || (stage === 'correction' && !sourceItemId) || (stage === 'timed' && selectedBudget !== 1800)" @click="start">{{ stage === 'correction' ? '开始纠错训练' : `开始${stages[stage]}` }}</button>
+        <p v-if="stage === 'timed'">所选题预算 {{ selectedBudget }} / {{ P2_TIMED_BUDGET_SECONDS }}秒。保留题仍须通过服务端跨版本未曝光核验。</p>
+        <button type="button" class="primary small" :disabled="busy || (stage !== 'correction' && !selected.length) || (stage === 'correction' && !sourceItemId) || (stage === 'timed' && selectedBudget !== P2_TIMED_BUDGET_SECONDS)" @click="start">{{ stage === 'correction' ? '开始纠错训练' : `开始${stages[stage]}` }}</button>
         <button type="button" class="ghost small" :disabled="busy || loading" @click="load">刷新题池与进度</button>
       </div>
       <div v-if="session">
         <h3>{{ stages[session.stage] }} · {{ session.status === 'sealed' ? '已封卷' : session.status === 'active' ? '作答中' : '已暂停' }}</h3>
         <div v-if="isTimed" class="timer-banner" role="status">
-          <span>服务端累计有效作答：{{ p2ElapsedLabel(session.used_ms) }} / 30分00秒</span>
-          <strong class="timer-countdown">剩余 {{ p2RemainingLabel(session.used_ms, session.budget_ms ? Math.floor(session.budget_ms / 1000) : 1800) }}</strong>
+          <span>服务端累计有效作答：{{ p2ElapsedLabel(session.used_ms) }} / {{ p2ElapsedLabel(sessionBudgetSeconds * 1000) }}</span>
+          <strong class="timer-countdown">剩余 {{ p2RemainingLabel(session.used_ms, sessionBudgetSeconds) }}</strong>
         </div>
         <p v-if="session.source_item_id">原校考失分问题关联已保存。</p>
         <article v-if="session.source_question && session.status !== 'paused'" class="card" aria-label="原校考失分题依据">
@@ -412,22 +439,26 @@ onBeforeUnmount(() => {
                 </div>
               </template>
             </template>
-            <template v-if="session.status === 'sealed'">
-              <p>冻结作答：</p><RichText :text="item.draft || '未作答，计零分'" />
-              <dl v-if="subject === 'ethics' && item.ethics_steps"><template v-for="(label,key) in ethicsLabels" :key="key"><dt>{{ label }}</dt><dd>{{ item.ethics_steps[key] || '未填写' }}</dd></template></dl>
-              <details v-if="session.stage !== 'correction'"><summary>查看参考答案与采分要求</summary><RichText :text="item.reference_answer ?? '参考答案缺失，暂不能完成自检'" /></details>
-              <form v-if="item.rubric?.length && item.rubric_hash" @submit.prevent="selfCheck(item)">
-                <fieldset><legend>第{{ position + 1 }}题逐采分点训练自检</legend>
-                  <div v-for="step in item.rubric" :key="step.id">
-                    <label>{{ step.requirement }}（满分{{ step.max_points }}）<input v-model="scores[item.id]![step.id]" type="number" min="0" :max="step.max_points" step="0.01" required :disabled="busy || Boolean(item.scores)" /></label>
-                    <p class="muted">典型遗漏：{{ step.omission }}；等价解法：{{ step.equivalent }}</p>
-                  </div>
-                </fieldset>
-                <button type="submit" class="primary small" :disabled="busy || Boolean(item.scores)">{{ item.scores ? '本题自检已保存' : `保存第${position + 1}题自检` }}</button>
-              </form>
-              <p v-else-if="session.stage !== 'correction'">缺少有效Rubric，不得判定训练达标。</p>
-              <p v-else>已保存原题修正及错误原因，可以继续同类变式。</p>
-            </template>
+            <div v-if="session.status === 'sealed'" class="p2-sealed-grid">
+              <div class="p2-sealed-answer">
+                <p><b>冻结作答：</b></p><RichText :text="item.draft || '未作答，计零分'" />
+                <dl v-if="subject === 'ethics' && item.ethics_steps"><template v-for="(label,key) in ethicsLabels" :key="key"><dt>{{ label }}</dt><dd>{{ item.ethics_steps[key] || '未填写' }}</dd></template></dl>
+                <details v-if="session.stage !== 'correction'"><summary>查看参考答案与采分要求</summary><RichText :text="item.reference_answer ?? '参考答案缺失，暂不能完成自检'" /></details>
+              </div>
+              <div class="p2-sealed-rubric">
+                <form v-if="item.rubric?.length && item.rubric_hash" @submit.prevent="selfCheck(item)">
+                  <fieldset><legend>第{{ position + 1 }}题逐采分点训练自检</legend>
+                    <div v-for="step in item.rubric" :key="step.id">
+                      <label>{{ step.requirement }}（满分{{ step.max_points }}）<input v-model="scores[item.id]![step.id]" type="number" min="0" :max="step.max_points" step="0.01" required :disabled="busy || Boolean(item.scores)" /></label>
+                      <p class="muted">典型遗漏：{{ step.omission }}；等价解法：{{ step.equivalent }}</p>
+                    </div>
+                  </fieldset>
+                  <button type="submit" class="primary small" :disabled="busy || Boolean(item.scores)">{{ item.scores ? '本题自检已保存' : `保存第${position + 1}题自检` }}</button>
+                </form>
+                <p v-else-if="session.stage !== 'correction'">缺少有效采分细则，不得判定训练达标。</p>
+                <p v-else>已保存原题修正及错误原因，可以继续同类变式。</p>
+              </div>
+            </div>
           </article>
         </template>
         <section v-if="session.status === 'sealed' && session.stage !== 'correction' && session.result" aria-label="训练自检结果">
@@ -457,4 +488,7 @@ onBeforeUnmount(() => {
 .p2-training fieldset { min-width: 0; }
 .p2-training button { margin: .25rem; }
 .p2-training article, .p2-training .card { min-width: 0; overflow-wrap: anywhere; }
+.p2-sealed-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; margin-top: 8px; }
+.p2-sealed-answer, .p2-sealed-rubric { max-height: clamp(320px, 52vh, 540px); overflow-y: auto; padding-right: 4px; }
+@media (max-width: 900px) { .p2-sealed-grid { grid-template-columns: 1fr; } .p2-sealed-answer, .p2-sealed-rubric { max-height: none; overflow-y: visible; } }
 </style>

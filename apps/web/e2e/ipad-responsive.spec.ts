@@ -66,11 +66,13 @@ test('R1 竖屏 810×1080：四视图无横向溢出，720 断点未触发，触
   expect(lobbyGridDisplay, '810px 应保持控制网格（720 断点未触发）').toBe('grid')
   await expectNoHorizontalOverflow(page)
 
+  // 从复盘模块切换至「近期错题回顾」双栏工作台无溢出，且学校考试复盘页无溢出。
+  await navTab(page, /^复盘/).click()
   await page.getByRole('tab', { name: /近期错题回顾/ }).click()
   await expect(page.getByRole('region', { name: '近期错题与引导复习' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
-  await page.getByRole('tab', { name: /开始新练习/ }).click()
-  await expect(page.getByRole('region', { name: '智能综合练习编排' })).toBeVisible()
+  await page.getByRole('tab', { name: /学校考试复盘/ }).click()
+  await expect(page.getByRole('region', { name: '校考复盘工作台' })).toBeVisible()
 
   // 成长状态视图：只读加载（不修改目标、不消耗未见题），度量双列与雷达无溢出。
   await navTab(page, /^成长/).click()

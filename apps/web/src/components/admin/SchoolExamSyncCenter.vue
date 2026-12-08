@@ -29,6 +29,7 @@ import {
   summarizeReportJob,
   type SyncStep,
 } from '../../examSync'
+import { getSyncJobStateLabel } from '../../config/knowledge'
 import type { NoticeTone } from '../Notice.vue'
 import StepFlowWorkspace from './StepFlowWorkspace.vue'
 import type { StepDefinition } from './stepFlow'
@@ -155,13 +156,14 @@ const reviewCoverage = computed(() => {
   return deriveReviewCoverage(reviewDetail.value, reviewRanks.value, scope)
 })
 
-const jobProgress = computed(() => {
+const jobProgress = computed<number | null>(() => {
   const j = job.value
-  if (!j) return 0
+  if (!j) return null
   if (typeof j.progress_percent === 'number' && j.progress_percent > 0) {
     return Math.min(100, Math.max(0, Math.round(j.progress_percent)))
   }
-  return { queued: 10, collecting: 40, backfilling: 75, completed: 100, failed: 100 }[j.state] ?? 0
+  if (j.state === 'completed') return 100
+  return null
 })
 
 interface ReviewSubjectTab {
@@ -795,8 +797,8 @@ onBeforeUnmount(() => {
           <div class="exam-sync-scope-grid">
             <div><b>考试档案</b><span>首页考试时间 + 报告学年度 / 年级 / 类型 / 学科；缺失自动新建或补全</span></div>
             <div><b>成绩更新</b><span>更新未锁定档案总分（保持待核对）；已锁分冲突只提示不覆盖</span></div>
-            <div><b>逐题与答案</b><span>新建或更新未确认 ocr_draft 得分；保护已确认小题</span></div>
-            <div><b>答题卡附件</b><span>从报告册切分并同步各科答题卡至档案目录 answer-sheet/</span></div>
+            <div><b>逐题与答案</b><span>新建或更新待核对草稿得分；保护已确认小题</span></div>
+            <div><b>答题卡附件</b><span>从报告册切分并同步各科答题卡至答题卡私有目录</span></div>
           </div>
 
           <div class="exam-sync-safety" role="note" style="margin-bottom: 10px;">
@@ -871,17 +873,17 @@ onBeforeUnmount(() => {
           <div v-if="job" class="exam-sync-progress" aria-live="polite" style="margin-bottom: 10px;">
             <div class="exam-sync-progress-head">
               <b>{{ job.stage_message }}</b>
-              <span class="muted tiny">{{ jobProgress }}% · {{ shortTime(job.updated_at) }}</span>
+              <span class="muted tiny">{{ jobProgress !== null ? `${jobProgress}%` : getSyncJobStateLabel(job.state) }} · {{ shortTime(job.updated_at) }}</span>
             </div>
             <div
               class="exam-sync-progress-bar"
               role="progressbar"
-              :aria-valuenow="jobProgress"
+              :aria-valuenow="jobProgress ?? undefined"
               aria-valuemin="0"
               aria-valuemax="100"
               aria-label="同步任务进度"
             >
-              <span :class="['exam-sync-progress-fill', job.state]" :style="{ width: `${jobProgress}%` }"></span>
+              <span :class="['exam-sync-progress-fill', job.state]" :style="{ width: jobProgress !== null ? `${jobProgress}%` : '30%' }"></span>
             </div>
             <dl class="exam-sync-facts compact">
               <div><dt>任务状态</dt><dd>{{ getJobStateLabel(job.state) }}</dd></div>

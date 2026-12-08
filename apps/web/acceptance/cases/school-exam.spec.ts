@@ -30,7 +30,7 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
       await title.fill('虚构测试数据：仿人工验收数学月考')
       await exam.getByLabel('考试日期').fill('2026-10')
       await exam.getByRole('button', { name: '提交考试信息并建档' }).click()
-      await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+      await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
       await evidence(page, '02-created')
     })
     const scores = exam.locator('#exam-panel-scores')
@@ -40,7 +40,7 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
         name: 'synthetic-math-paper.pdf', mimeType: 'application/pdf', buffer: syntheticPaper(),
       })
       await scores.getByRole('button', { name: '上传原卷', exact: true }).click()
-      await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+      await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
       await scores.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
       await scores.getByRole('button', { name: /^核对入档/ }).click()
       await scores.getByRole('button', { name: /下一步：进入第二阶段 · 明细提取与核对/ }).click()

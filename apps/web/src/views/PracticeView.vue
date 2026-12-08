@@ -14,7 +14,7 @@ import {
   type Subject,
   type WrongQuestionSummary,
 } from '../api'
-import { DISCIPLINE_TEXT, fmtPoints, KIND_LABELS, resolveAnswerContent, SCORING_LABELS } from '../copy'
+import { DISCIPLINE_TEXT, fmtPoints, KIND_LABELS, SCORING_LABELS } from '../copy'
 import QuestionCard from '../components/QuestionCard.vue'
 import TutorDrawer from '../components/TutorDrawer.vue'
 import Note from '../components/Note.vue'
@@ -27,18 +27,16 @@ const props = defineProps<{
   notify: (text: string, tone?: NoticeTone) => void
   focusKnowledgeCode?: string | null
   learningContext?: LearningContext | null
-  initialMode?: 'ordinary' | 'diagnostic' | 'review' | null
+  initialMode?: 'ordinary' | 'diagnostic' | null
 }>()
 
 const emit = defineEmits<{
   (e: 'clearFocus'): void
-  (e: 'goView', view: 'home' | 'practice' | 'growth' | 'knowledge'): void
+  (e: 'goView', view: 'home' | 'practice' | 'growth' | 'knowledge' | 'reflection', extra?: { reflectionTab?: 'school' | 'practice' }): void
 }>()
 
 const purpose = ref<Purpose>('training')
 const targetCount = ref<number>(5)
-const lobbyMode = ref<'practice' | 'review'>('practice')
-const wrongFilter = ref<'all' | 'active'>('all')
 const localFocusCode = ref<string | null>(null)
 const starting = ref(false)
 const advancing = ref(false)
@@ -69,12 +67,6 @@ const focusedTopicName = computed(() => {
 })
 
 const activeTutorCount = computed(() => recentWrong.value.filter(w => Boolean(w.tutor_session_id)).length)
-
-const filteredRecentWrong = computed(() =>
-  wrongFilter.value === 'active'
-    ? recentWrong.value.filter(w => Boolean(w.tutor_session_id))
-    : recentWrong.value
-)
 
 const hasMoreQuestions = computed(() => {
   if (!session.value) return false
@@ -114,7 +106,6 @@ async function loadContext() {
     growthBrief.value = g
     recentWrong.value = wrongs
     attempts.value = atts
-    if (lobbyMode.value === 'review') enterReviewWorkspace()
 
     // 刷新页面后如仍有未完成的同会话 ID，只读恢复进度，不重复消耗未见题曝光。
     if (!session.value && !completion.value) {
@@ -145,7 +136,6 @@ async function startSession(overrideFocus?: string | null) {
   starting.value = true
   error.value = ''
   completion.value = null
-  activeTutorItem.value = null
   currentAnswered.value = false
   const focus = overrideFocus !== undefined ? overrideFocus : (effectiveFocusCode.value ?? null)
   try {
@@ -174,21 +164,6 @@ async function startSession(overrideFocus?: string | null) {
 function clearEffectiveFocus() {
   localFocusCode.value = null
   emit('clearFocus')
-}
-
-function focusAndPractice(knowledgeCode: string) {
-  localFocusCode.value = knowledgeCode
-  purpose.value = 'training'
-  lobbyMode.value = 'practice'
-  activeTutorItem.value = null
-}
-
-function enterReviewWorkspace() {
-  lobbyMode.value = 'review'
-  if (!activeTutorItem.value) {
-    const startedItem = recentWrong.value.find(w => Boolean(w.tutor_session_id))
-    if (startedItem) activeTutorItem.value = startedItem
-  }
 }
 
 function handleAttemptSubmitted(record: AttemptResult) {
@@ -256,19 +231,10 @@ function resetToLobby(clearSaved = true) {
 }
 
 watch(
-  () => props.focusKnowledgeCode,
-  code => {
-    if (code) lobbyMode.value = 'practice'
-  }
-)
-
-watch(
   [() => props.client, () => props.subject],
   () => {
     localFocusCode.value = null
-    lobbyMode.value = props.initialMode === 'review' ? 'review' : 'practice'
     purpose.value = props.initialMode === 'diagnostic' ? 'evaluation' : 'training'
-    wrongFilter.value = 'all'
     resetToLobby(false)
     void loadContext()
   },
@@ -278,11 +244,7 @@ watch(
   () => props.initialMode,
   mode => {
     if (!mode) return
-    if (mode === 'review') lobbyMode.value = 'review'
-    else {
-      lobbyMode.value = 'practice'
-      purpose.value = mode === 'diagnostic' ? 'evaluation' : 'training'
-    }
+    purpose.value = mode === 'diagnostic' ? 'evaluation' : 'training'
   },
 )
 </script>
@@ -292,48 +254,8 @@ watch(
     <button type="button" class="back-link-btn" @click="emit('goView', 'home')">
       ‹ 返回学习
     </button>
-    <!-- 1. 方案 A：意图分流双工作台（未开练且未刚结算时显示） -->
+    <!-- 1. 练习编排工作区（未开练且未刚结算时显示；日常练习错题已统一归入「复盘」模块） -->
     <template v-if="!session && !completion">
-      <div class="workspace-switcher" role="tablist" aria-label="练习页工作模式">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="lobbyMode === 'practice'"
-          :class="['ws-tab', lobbyMode === 'practice' ? 'active' : '']"
-          @click="lobbyMode = 'practice'"
-        >
-          <span class="ws-tab-text">
-            <b>开始新练习</b>
-            <small>选择「综合智能练习」或「阶段诊断 · 未见题」</small>
-          </span>
-          <span class="chip mid">{{ purpose === 'evaluation' ? '阶段诊断' : '智能练习' }}</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="lobbyMode === 'review'"
-          :class="['ws-tab', lobbyMode === 'review' ? 'active' : '']"
-          @click="enterReviewWorkspace"
-        >
-          <span class="ws-tab-text">
-            <b>近期错题回顾</b>
-            <small>
-              {{
-                recentWrong.length > 0
-                  ? `${activeTutorCount} 题与我的书童对话中 · 独立双栏专注订正`
-                  : '暂无待回顾错题'
-              }}
-            </small>
-          </span>
-          <span :class="['ws-count-badge', recentWrong.length === 0 ? 'done' : '']">
-            {{ recentWrong.length > 0 ? `${recentWrong.length} 题待回顾` : '已清零 ✓' }}
-          </span>
-        </button>
-      </div>
-
-      <!-- 1A. 工作区一：突出练习模式选择与发车 -->
-      <template v-if="lobbyMode === 'practice'">
         <section class="card practice-lobby" aria-label="智能综合练习编排">
           <div class="card-head">
             <div>
@@ -461,201 +383,19 @@ watch(
 
         <div v-if="recentWrong.length > 0" class="bottom-bridge">
           <div>
-            <b>有 {{ recentWrong.length }} 道近期错题等待巩固</b>
+            <b>有 {{ recentWrong.length }} 道日常练习错题等待巩固</b>
             <span class="muted" style="margin-left: 8px;">
               {{
                 activeTutorCount > 0
-                  ? `其中 ${activeTutorCount} 道已保存与「我的书童」的对话，可随时切入错题工作台继续。`
-                  : '可随时切入独立错题工作台，让「我的书童」陪你一步步理清思路。'
+                  ? `其中 ${activeTutorCount} 道已保存与「我的书童」的对话，可前往「复盘」继续。`
+                  : '可前往「复盘 → 日常练习错题」，让「我的书童」陪你逐步理清思路。'
               }}
             </span>
           </div>
-          <button type="button" class="ghost small" @click="enterReviewWorkspace">
-            进入错题工作台 →
+          <button type="button" class="ghost small" @click="emit('goView', 'reflection', { reflectionTab: 'practice' })">
+            前往复盘查看错题 →
           </button>
         </div>
-      </template>
-
-      <!-- 1B. 工作区二：方案 2（左内容+右大按钮双区错题卡 + 纯净「我的书童」聊天窗） -->
-      <section v-else class="card" aria-label="近期错题与引导复习">
-        <div class="card-head">
-          <div>
-            <h2>{{ SUBJECT_LABELS[subject] }} · 近期错题回顾</h2>
-          </div>
-          <div v-if="recentWrong.length > 0" class="filter-pills" role="group" aria-label="筛选近期错题">
-            <button
-              type="button"
-              :class="['chip-btn', wrongFilter === 'all' ? 'selected' : '']"
-              @click="wrongFilter = 'all'"
-            >
-              全部 ({{ recentWrong.length }})
-            </button>
-            <button
-              type="button"
-              :class="['chip-btn', wrongFilter === 'active' ? 'selected' : '']"
-              @click="wrongFilter = 'active'"
-            >
-              对话中 ({{ activeTutorCount }})
-            </button>
-          </div>
-        </div>
-
-        <div v-if="recentWrong.length === 0" class="empty-celebrate" style="margin-top: 12px;">
-          <b>当前学科暂无近期错题记录！</b>
-          <p class="muted" style="margin: 6px 0 10px;">可以切回「开始新练习」继续按薄弱点或未见题诊断练题。</p>
-          <button type="button" class="primary small" @click="lobbyMode = 'practice'">
-            去开始新练习
-          </button>
-        </div>
-
-        <p v-else-if="filteredRecentWrong.length === 0" class="muted" style="margin-top: 12px;">
-          暂无与「我的书童」开启对话的错题，可切回「全部」任选一题发起对话。
-        </p>
-
-        <div v-else class="wrong-review-layout wrong-review-layout--split">
-          <div class="wrong-list-col">
-            <ul class="wrong-list">
-              <li
-                v-for="w in filteredRecentWrong"
-                :key="w.attempt_id"
-                :class="['wcard-2', activeTutorItem?.attempt_id === w.attempt_id ? 'active' : '']"
-              >
-                <div class="wcard-2-main">
-                  <div class="wcard-2-top">
-                    <div class="wrong-topic-chips">
-                      <span v-for="t in w.knowledge_titles" :key="t" class="chip">{{ t }}</span>
-                      <span v-if="w.adopted_solution" class="chip good">
-                        已定建议：{{ w.adopted_solution.title }}
-                      </span>
-                    </div>
-                    <span class="muted tiny">{{ fmtPoints(w.earned_points ?? 0) }} / {{ fmtPoints(w.max_points) }}</span>
-                  </div>
-                  <p class="wrong-stem"><RichText :text="w.stem" /></p>
-                  <div class="ans-inline-row">
-                    <span class="ans-pill-wrong">
-                      ✗ 错答：<RichText :text="resolveAnswerContent(w.student_answer, w.options)" />
-                    </span>
-                    <span v-if="w.correct_answer" class="ans-pill-right">
-                      ✓ 正解：<RichText :text="resolveAnswerContent(w.correct_answer, w.options)" />
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  :class="[
-                    'wcard-2-action',
-                    activeTutorItem?.attempt_id === w.attempt_id
-                      ? 'current'
-                      : w.tutor_session_id
-                        ? 'in-progress'
-                        : '',
-                  ]"
-                  @click="activeTutorItem = w"
-                >
-                  <img
-                    class="wcard-action-icon"
-                    src="/icons/apple-touch-icon.png"
-                    alt=""
-                    aria-hidden="true"
-                    width="28"
-                    height="28"
-                  />
-                  <b>
-                    {{
-                      activeTutorItem?.attempt_id === w.attempt_id
-                        ? '对话中'
-                        : w.tutor_session_id
-                          ? '继续对话'
-                          : '问我的书童'
-                    }}
-                  </b>
-                  <small>{{ w.tutor_session_id ? '查看历史对话' : '点击开始对话' }}</small>
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div class="tutor-col">
-            <TutorDrawer
-              v-if="activeTutorItem"
-              :client="client"
-              :wrong-item="activeTutorItem"
-              @close="activeTutorItem = null"
-            >
-              <template #banner>
-                <div
-                  v-if="activeTutorItem.adopted_solution"
-                  class="advice-inline-bar"
-                  aria-label="家长或老师选定的改进对策"
-                >
-                  <div class="advice-inline-copy">
-                    <b>改进建议：{{ activeTutorItem.adopted_solution.title }}</b>
-                    <span v-if="activeTutorItem.adopted_solution.admin_note" class="advice-inline-note">
-                      （{{ activeTutorItem.adopted_solution.admin_note }}）
-                    </span>
-                    <ul class="advice-inline-steps">
-                      <li v-for="(step, idx) in activeTutorItem.adopted_solution.action_steps" :key="idx">
-                        {{ step }}
-                      </li>
-                    </ul>
-                  </div>
-                  <button
-                    v-if="activeTutorItem.knowledge_codes.length > 0"
-                    type="button"
-                    class="ghost small advice-practice-btn"
-                    @click="focusAndPractice(activeTutorItem.knowledge_codes[0])"
-                  >
-                    针对「{{ activeTutorItem.knowledge_titles[0] ?? '此考点' }}」练一轮 →
-                  </button>
-                </div>
-              </template>
-            </TutorDrawer>
-
-            <div v-else class="chat-window chat-window--empty" aria-label="我的书童对话窗">
-              <div class="chat-header">
-                <div class="chat-agent">
-                  <img
-                    class="ai-avatar-img"
-                    src="/icons/apple-touch-icon.png"
-                    alt="我的书童"
-                    width="36"
-                    height="36"
-                  />
-                  <div class="chat-agent-title">
-                    <h3>
-                      <span class="online-dot" aria-hidden="true" />
-                      我的书童
-                    </h3>
-                  </div>
-                </div>
-              </div>
-              <div class="chat-messages">
-                <div class="msg-row ai">
-                  <img
-                    class="msg-avatar-img"
-                    src="/icons/apple-touch-icon.png"
-                    alt=""
-                    aria-hidden="true"
-                    width="28"
-                    height="28"
-                  />
-                  <div class="msg-bubble-wrap">
-                    <div class="msg-sender"><b>我的书童</b></div>
-                    <p class="msg-bubble">
-                      嗨！点击左边任意错题卡片右侧的「问我的书童」，我们就能立刻在这里聊天，一起找出卡住的地方～
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div class="chat-composer chat-composer--preview" aria-hidden="true">
-                <input type="text" disabled placeholder="选定左侧一道错题后即可发送对话…" />
-                <button type="button" class="chat-send-btn" disabled>发送</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </template>
 
     <!-- 2. 进行中练习会话 -->
@@ -835,7 +575,7 @@ watch(
 
     <!-- 4. 作答溯源记录（默认折叠为单行面板，保留可访问 region 供练习大厅与结算复核） -->
     <section
-      v-if="!session && (lobbyMode === 'practice' || Boolean(completion)) && attempts.length > 0"
+      v-if="!session && attempts.length > 0"
       aria-label="作答溯源记录"
     >
       <details class="trace-disclosure">

@@ -13,7 +13,8 @@ import {
 import { fmtPoints } from '../copy'
 import { RichText } from '../rich'
 import ReflectionCoachPanel from '../components/ReflectionCoachPanel.vue'
-import { getSchoolErrorCategoryLabel } from '../config/knowledge'
+import PracticeWrongReviewPanel from '../components/PracticeWrongReviewPanel.vue'
+import { getSchoolErrorCategoryLabel, isMathFunctionTopic } from '../config/knowledge'
 import {
   FIX_STARTERS,
   getOrderedCategoriesForScene,
@@ -31,6 +32,7 @@ import type { NoticeTone } from '../components/Notice.vue'
 const props = defineProps<{
   client: ApiClient
   subject: SchoolSubject
+  initialTab?: 'school' | 'practice'
   learningContext?: LearningContext | null
   notify: (text: string, tone?: NoticeTone) => void
 }>()
@@ -39,9 +41,12 @@ const emit = defineEmits<{
   (e: 'pendingCount', total: number): void
   (e: 'goGrowth', context: LearningContext): void
   (e: 'goPractice', context: LearningContext): void
+  (e: 'goPracticeFocus', code: string): void
 }>()
 
 type ReflectionFilter = 'pending' | 'all' | 'completed'
+type ReflectionTabId = 'school' | 'practice'
+type SubjectScope = 'current' | 'all'
 type GuideStep = 1 | 2 | 3
 
 interface ReflectionDraft {
@@ -58,6 +63,8 @@ interface ReflectionDraft {
 }
 
 const activeSubject = ref<SchoolSubject>(props.subject)
+const reflectionTab = ref<ReflectionTabId>(props.subject === 'ethics' ? 'school' : (props.initialTab ?? 'school'))
+const subjectScope = ref<SubjectScope>('current')
 const filterMode = ref<ReflectionFilter>('pending')
 const activeExamId = ref<string | null>(null)
 const activeItemId = ref<string | null>(null)
@@ -133,7 +140,18 @@ async function loadReflections() {
   }
 }
 
-const examGroups = computed(() => groupSchoolReflectionsByExam(items.value))
+/** F02：保留全科复盘能力；默认聚焦当前学科，可一键切换全科查看所有学科待复盘任务，不误删任何学科条目。 */
+const scopedItems = computed(() => {
+  if (subjectScope.value === 'all') return items.value
+  const currentOnly = items.value.filter(it => it.subject === activeSubject.value)
+  return currentOnly.length > 0 ? currentOnly : items.value
+})
+
+const otherSubjectPendingCount = computed(() =>
+  items.value.filter(it => it.subject !== activeSubject.value && it.reflection_status !== 'completed').length,
+)
+
+const examGroups = computed(() => groupSchoolReflectionsByExam(scopedItems.value))
 
 const activeExamGroup = computed(() =>
   activeExamId.value ? examGroups.value.find(g => g.examId === activeExamId.value) ?? null : null,
@@ -271,10 +289,24 @@ async function submitReflection(item: StudentSchoolReflectionItem) {
   }
 }
 
+const canOpenMathFuncFromActive = computed(() => {
+  if (activeSubject.value !== 'math' || !activeReflectionItem.value) return false
+  return activeReflectionItem.value.subject === 'math' && isMathFunctionTopic(activeReflectionItem.value.topic)
+})
+
+watch(
+  () => props.initialTab,
+  tab => {
+    if (!tab) return
+    reflectionTab.value = activeSubject.value === 'ethics' ? 'school' : tab
+  },
+)
+
 watch(
   () => props.subject,
   sub => {
     activeSubject.value = sub
+    if (sub === 'ethics') reflectionTab.value = 'school'
   },
 )
 
@@ -292,17 +324,65 @@ watch(
 
 <template>
   <div class="view-stack">
-    <section class="card" aria-label="校考复盘工作台">
+    <div v-if="activeSubject !== 'ethics'" class="review-mode-tabs" role="tablist" aria-label="复盘类型切换">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="reflectionTab === 'school'"
+        :class="['review-mode-tab', reflectionTab === 'school' ? 'active' : '']"
+        @click="reflectionTab = 'school'"
+      >
+        <b>学校考试复盘</b>
+        <small>失分反思、书童陪你想与提醒卡</small>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="reflectionTab === 'practice'"
+        :class="['review-mode-tab', reflectionTab === 'practice' ? 'active' : '']"
+        @click="reflectionTab = 'practice'"
+      >
+        <b>近期错题回顾</b>
+        <small>日常练习错题、书童引导与改进建议</small>
+      </button>
+    </div>
+
+    <PracticeWrongReviewPanel
+      v-if="reflectionTab === 'practice' && activeSubject !== 'ethics'"
+      :client="client"
+      :subject="activeSubject"
+      :notify="notify"
+      @goPracticeFocus="emit('goPracticeFocus', $event)"
+      @goPractice="emit('goPractice', { subject: activeSubject })"
+    />
+
+    <section v-else class="card" aria-label="校考复盘工作台">
       <div class="card-head">
         <div>
-          <h2>校考复盘</h2>
-          <p class="card-sub">从一次真实的校考失分开始，找到下一步怎么学。</p>
+          <h2>学校考试复盘</h2>
+          <p class="card-sub">从学校考试失分出发，梳理错因与提醒卡，衔接下一步针对性练习。</p>
         </div>
         <div class="head-actions">
+          <div class="filter-pills" role="group" aria-label="复盘学科范围">
+            <button
+              type="button"
+              :class="['chip-btn', subjectScope === 'current' ? 'selected' : '']"
+              @click="subjectScope = 'current'"
+            >
+              当前学科（{{ SCHOOL_SUBJECT_LABELS[activeSubject] }}）
+            </button>
+            <button
+              type="button"
+              :class="['chip-btn', subjectScope === 'all' ? 'selected' : '']"
+              @click="subjectScope = 'all'"
+            >
+              全科复盘{{ otherSubjectPendingCount > 0 ? ` (+${otherSubjectPendingCount})` : '' }}
+            </button>
+          </div>
           <span v-if="totalPending > 0" class="chip wait">全科待复盘 {{ totalPending }} 题</span>
           <span v-else class="chip good">全科失分已复盘 ✓</span>
           <button type="button" class="ghost small" @click="goGrowth">对应成长问题</button>
-          <button v-if="activeSubject === 'math' && activeItemId" type="button" class="primary small" @click="emit('goPractice', {subject: 'math', examId: activeExamId, itemId: activeItemId, sourceItemIds: [activeItemId], specialty: 'math_function', goalId: matchingContext?.goalId})">从原校考问题进入函数纠错 →</button>
+          <button v-if="canOpenMathFuncFromActive && activeItemId" type="button" class="primary small" @click="emit('goPractice', {subject: 'math', examId: activeExamId, itemId: activeItemId, sourceItemIds: [activeItemId], specialty: 'math_function', goalId: matchingContext?.goalId})">进入函数专项纠错 →</button>
           <button type="button" class="ghost small" :disabled="loading" @click="loadReflections">
             {{ loading ? '刷新中…' : '刷新列表' }}
           </button>
@@ -400,33 +480,40 @@ watch(
           }}
         </p>
 
-        <template v-else-if="activeReflectionItem">
-          <div class="reflection-item-tabs" role="tablist" aria-label="错题切换">
+        <div v-else-if="activeReflectionItem" class="wb-split-panel reflection-split">
+          <div class="wb-list-col" role="tablist" aria-label="错题切换">
             <button
               v-for="tabItem in activeExamFilteredItems"
               :key="tabItem.item_id"
               type="button"
               role="tab"
               :aria-selected="activeReflectionItem.item_id === tabItem.item_id"
-              :class="['reflection-item-tab', activeReflectionItem.item_id === tabItem.item_id ? 'active' : '']"
+              :class="['wb-list-item', activeReflectionItem.item_id === tabItem.item_id ? 'active' : '']"
               @click="activeItemId = tabItem.item_id"
             >
-              <span>{{ formatQuestionLabelHeading(tabItem.question_label) }}</span>
-              <span
-                :class="[
-                  'reflection-tab-dot',
-                  tabItem.reflection_status === 'completed'
-                    ? 'is-done'
-                    : tabItem.reflection_status === 'needs_revision'
-                      ? 'is-chat'
-                      : 'is-wait',
-                ]"
-                aria-hidden="true"
-              />
+              <div class="wb-list-item-top">
+                <b>{{ formatQuestionLabelHeading(tabItem.question_label) }}</b>
+                <span v-if="subjectScope === 'all'" class="chip subtle tiny">{{ SCHOOL_SUBJECT_LABELS[tabItem.subject] }}</span>
+                <span
+                  :class="[
+                    'reflection-tab-dot',
+                    tabItem.reflection_status === 'completed'
+                      ? 'is-done'
+                      : tabItem.reflection_status === 'needs_revision'
+                        ? 'is-chat'
+                        : 'is-wait',
+                  ]"
+                  aria-hidden="true"
+                />
+              </div>
+              <div class="wb-list-item-sub">
+                <span>{{ tabItem.topic }}</span>
+                <span class="bad-txt">失 {{ fmtPoints(tabItem.lost_points) }} 分</span>
+              </div>
             </button>
           </div>
 
-          <ul class="reflection-card-list" aria-label="校考待复盘错题列表">
+          <ul class="reflection-card-list wb-detail-col" aria-label="校考待复盘错题列表">
             <li
               v-for="it in [activeReflectionItem]"
               :key="it.item_id"
@@ -711,7 +798,7 @@ watch(
             </div>
             </li>
           </ul>
-        </template>
+        </div>
       </template>
     </section>
   </div>

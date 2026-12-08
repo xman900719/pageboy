@@ -95,7 +95,7 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
   expect((await insufficient).ok()).toBeTruthy()
   await expect(panel.locator('.cmp-history-collapse')).toBeVisible()
   await panel.locator('.cmp-history-collapse > summary').click()
-  await expect(panel).toContainText('evidence_insufficient · owner')
+  await expect(panel).toContainText('证据不足 · owner')
   expect((await (await request.get('/api/growth/status?subject=math', { headers: student })).json()).progress_records).toEqual([])
   const dimensions = ['学科', '知识点', '题型', '小问及能力要求', '评分规则', '满分', '难度依据', '开闭卷条件', '试卷来源']
   for (const dimension of dimensions) {
@@ -112,7 +112,7 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
   const response = await accepted
   expect(response.ok()).toBeTruthy()
   const comparisonId = (await response.json()).id as string
-  await expect(panel).toContainText('comparable · owner')
+  await expect(panel).toContainText('确认可比 · owner')
   const persisted = await request.get(`/api/admin/growth/comparisons/${comparisonId}`, { headers: admin })
   expect(await persisted.json()).toMatchObject({ id: comparisonId, verdict: 'comparable', source_valid: true })
   const growth = async () => (await (await request.get('/api/growth/status?subject=math', { headers: student })).json()).progress_records
@@ -132,12 +132,12 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
   // A fresh navigation must read the committed review rather than component memory.
   panel = await openAdmin()
   await panel.locator('.cmp-history-collapse > summary').click()
-  await panel.locator('article').filter({ hasText: 'comparable · owner' }).getByRole('button', { name: '复核／撤销此记录' }).click()
+  await panel.locator('article').filter({ hasText: '确认可比 · owner' }).getByRole('button', { name: '复核／撤销此记录' }).click()
   await panel.getByLabel('审核理由').fill('虚构测试数据：撤销比较依据')
   const revoked = page.waitForResponse(r => r.url().endsWith('/api/admin/growth/comparisons') && r.request().method() === 'POST')
   await panel.getByRole('button', { name: '拒绝比较／撤销', exact: true }).click()
   expect((await revoked).ok()).toBeTruthy()
-  await expect(panel).toContainText('cannot_compare · owner')
+  await expect(panel).toContainText('不可比／已撤销 · owner')
   expect((await growth()).some((row: { id: string }) => row.id === comparisonId)).toBeFalsy()
   const history = await (await request.get(`/api/admin/growth/comparisons/${comparisonId}`, { headers: admin })).json()
   expect(history.verdict).toBe('comparable')

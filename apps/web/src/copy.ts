@@ -4,9 +4,9 @@ import type { AttachmentStatus, GapType, Kind, QuestionVersionStatus, RightsStat
 export type ViewId = 'home' | 'practice' | 'growth' | 'knowledge' | 'reflection'
 
 export const VIEWS: { id: ViewId; label: string; hint: string }[] = [
-  { id: 'home', label: '学习', hint: '当前重点与学习行动' },
-  { id: 'reflection', label: '复盘', hint: '考试失分与错题分析' },
-  { id: 'growth', label: '成长', hint: '目标、真实考试与记录' },
+  { id: 'home', label: '学习', hint: '学习状态、短板与优先行动' },
+  { id: 'reflection', label: '复盘', hint: '学校考试失分与日常错题' },
+  { id: 'growth', label: '成长', hint: '目标、学校考试与学习成效' },
 ]
 
 export const P2_STAGE_LABELS: Record<string, string> = {
@@ -95,7 +95,7 @@ export const DISCIPLINE_TEXT =
   '阶段诊断使用你从未见过的题。领取后请独立完成：不看资料、不查工具、不问他人；已见过的题只能作为复练，不会计入新题验证。'
 
 export const SELF_ASSESS_NOTE = '自评为独立来源记录，只可提交一次、不能修改，也不会进入客观证据。'
-export const EXAM_NOTE = '学校卷只录入总分：总分不产生考点证据，也不折算成知识点表现。'
+export const EXAM_NOTE = '学校考试只录入总分时，总分不产生考点证据，也不折算成知识点表现。'
 export const GOAL_NOTE = '目标只用于生成未校准的规划阈值，不作分数预测。'
 export const HOME_EMPTY_PLAN = '暂无已发布知识点：请先在管理端导入、审核并发布题目。'
 
@@ -147,8 +147,61 @@ export function fmtBytes(size: number): string {
   return `${size} B`
 }
 
+const BEIJING_TZ = 'Asia/Shanghai'
+
+function parseIsoDate(iso: string): Date | null {
+  if (!iso || !iso.trim()) return null
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(iso.trim()) ? `${iso.trim()}T00:00:00+08:00` : iso.trim()
+  const d = new Date(normalized)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** 统一北京时间完整格式（YYYY-MM-DD HH:mm），确保跨日/跨月按东八区准确展示 */
+export function formatBeijingDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = parseIsoDate(iso)
+  if (!d) return iso
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: BEIJING_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d)
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`
+}
+
+/** 统一北京时间日期格式（YYYY-MM-DD） */
+export function formatBeijingDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = parseIsoDate(iso)
+  if (!d) return iso
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: BEIJING_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d)
+  const get = (t: string) => parts.find(p => p.type === t)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+/** 返回当前北京时间日期（YYYY-MM-DD），避免 UTC 00:00-08:00 跨日偏差 */
+export function todayBeijingDate(now: Date = new Date()): string {
+  return formatBeijingDate(now.toISOString())
+}
+
+/** 返回当前北京时间年月（YYYY-MM），避免 UTC 跨月偏差 */
+export function todayBeijingMonth(now: Date = new Date()): string {
+  return todayBeijingDate(now).slice(0, 7)
+}
+
 export function shortTime(iso: string): string {
-  return iso.slice(5, 16).replace('T', ' ')
+  const full = formatBeijingDateTime(iso)
+  return full.length >= 16 ? full.slice(5, 16) : full
 }
 
 export function excerpt(text: string, length = 26): string {
