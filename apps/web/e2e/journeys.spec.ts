@@ -291,7 +291,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await examRegion.getByLabel('考试日期').fill('2026-10')
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
 
-  await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+  await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
   await expect(page.getByRole('status')).toContainText('总分不产生考点证据')
 
   // 录入后自动推进到第 2 步「上传原卷」，此时仅展示单卡，回第 1 步可见台账列表与「提交考试信息」按钮
@@ -405,7 +405,7 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   await examRegion.getByLabel('考试日期').fill('2026-10')
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
 
-  await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+  await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
   await examRegion.locator('ol.step-pill-bar').getByRole('button', { name: /选定或新建校考档案/ }).click()
   const ethicsRow = examRegion.locator('.exam-item', { hasText: '虚构测试数据：十月道法统一练习' })
   await expect(ethicsRow).toHaveCount(1)
@@ -522,7 +522,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await examRegion.getByLabel('考试名称').fill('虚构测试数据：十月数学待核明细演示')
   await examRegion.getByLabel('考试日期').fill('2026-10')
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
-  await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+  await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
 
   // 第一阶段第 2 步上传原卷，再推进至第 3 步并进入第二阶段提取与核对
   const scoresPanel = examRegion.locator('#exam-panel-scores')

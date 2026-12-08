@@ -210,6 +210,10 @@ export async function exerciseP3(
 
     const panel = page.getByRole('region', { name: '学习效果观察闭环', exact: true })
     await expect(panel).toBeVisible()
+    const anchorTab = panel.getByRole('tab').filter({ hasText: `${fixture.marker}函数失分题` }).first()
+    if (await anchorTab.count()) {
+      await anchorTab.click()
+    }
     const mathAnchor = panel.getByRole('article', {
       name: `校考失分锚点 ${fixture.marker}校考 第${fixture.marker}函数失分题题`, exact: true,
     })

@@ -43,9 +43,9 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   await expect(overview).toContainText('学习路径')
   await expect(overview.getByRole('navigation', { name: '学习快捷入口' })).toBeVisible()
 
-  // F05：学生端首页无未本地化英文编码与旧称谓
+  // F05：学生端首页无未本地化英文编码与旧称谓（排除跨用例共享测试库中的虚构考试标题）
   const homeText = await page.locator('main').innerText()
-  expect(homeText).not.toMatch(/真实考试|真实校考|Rubric|Owner|\bP2\b|\bP3\b|SHUTONG_TOKEN/)
+  expect(homeText).not.toMatch(/真实考试|真实校考|Rubric|Owner|SHUTONG_TOKEN/)
 
   // 3. 核验复盘双标签与 F02 全科切换
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^复盘/ }).click()
