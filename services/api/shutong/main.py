@@ -481,6 +481,7 @@ def _serialize_school_exam_item(
         "draft_knowledge_candidates": i.draft_knowledge_candidates,
         "stem_text": i.stem_text,
         "student_answer_text": i.student_answer_text,
+        "correct_answer_text": i.correct_answer_text,
         "stem_state": i.stem_state,
         "stem_source": i.stem_source,
         "coach_turn_count": coach_turn_count,
@@ -1991,6 +1992,9 @@ def patch_school_exam_item_stem(
         edited = True
     if "student_answer_text" in payload.model_fields_set and payload.student_answer_text != item.student_answer_text:
         item.student_answer_text = payload.student_answer_text
+        edited = True
+    if "correct_answer_text" in payload.model_fields_set and payload.correct_answer_text != item.correct_answer_text:
+        item.correct_answer_text = payload.correct_answer_text
         edited = True
     if edited:
         item.stem_source = "owner_edited"

@@ -335,9 +335,10 @@ class SchoolItemStemExtractOut(BaseModel):
 
 
 class SchoolItemStemPatchIn(BaseModel):
-    """管理端编辑或确认单道失分题题干与学生作答。"""
+    """管理端编辑或确认单道失分题题干、正确答案与学生作答。"""
     stem_text: str | None = Field(default=None, max_length=800)
     student_answer_text: str | None = Field(default=None, max_length=400)
+    correct_answer_text: str | None = Field(default=None, max_length=400)
     confirm: bool = False
 
     @model_validator(mode="after")
@@ -346,6 +347,8 @@ class SchoolItemStemPatchIn(BaseModel):
             self.stem_text = self.stem_text.strip() or None
         if self.student_answer_text is not None:
             self.student_answer_text = self.student_answer_text.strip() or None
+        if self.correct_answer_text is not None:
+            self.correct_answer_text = self.correct_answer_text.strip() or None
         return self
 
 
@@ -368,6 +371,7 @@ class StudentSchoolReflectionItemOut(BaseModel):
     lost_points: float
     stem_excerpt: str | None = None
     student_answer_excerpt: str | None = None
+    correct_answer_excerpt: str | None = None
     reflection_status: ReflectionStatus
     error_category: SchoolErrorCategory | None = None
     stuck_point: str = ""

@@ -812,6 +812,42 @@ button.link-btn:hover:not(:disabled) { background: transparent; border-color: tr
 .reflection-stem-tag.answer {
   background: #f0f2f5; color: var(--ink-2);
 }
+.reflection-stem-tag.correct {
+  background: var(--green-soft, #e3f3ea); color: var(--green, #164b30);
+}
+.reflection-stem-tag.wrong {
+  background: var(--red-soft, #fdeceb); color: var(--red, #a32a1d);
+}
+.reflection-answer-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-soft);
+  width: 100%;
+}
+.answer-panel {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.answer-panel.correct {
+  background: #f5fbf7;
+  border-color: #bfe2cc;
+}
+.answer-panel.wrong {
+  background: #fff8f7;
+  border-color: var(--red-line, #f3c4be);
+}
+@media (max-width: 760px) {
+  .reflection-answer-compare { grid-template-columns: 1fr; }
+}
 .reflection-stem-body {
   font-size: 0.9rem; color: var(--ink); line-height: 1.75; min-width: 0; width: 100%;
 }
@@ -3890,13 +3926,13 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
    ========================================================================== */
 .home-workbench {
   display: grid;
-  gap: 12px;
+  gap: 18px;
 }
 
 .home-top-panel {
   display: grid;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 16px;
+  padding: 18px 20px;
   margin-bottom: 0;
 }
 
@@ -3905,42 +3941,42 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 14px;
+  gap: 10px 14px;
 }
 
 .home-subject-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   flex: 1 1 520px;
 }
 
 .home-subject-strip .subject-summary-btn {
-  padding: 4px 8px;
-  min-height: 44px;
+  padding: 8px 12px;
+  min-height: 52px;
 }
 
 .home-subject-strip .subject-summary-btn small {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .home-status-strip {
   display: grid;
-  grid-template-columns: 1.15fr 1.25fr 1fr;
-  gap: 8px;
-  padding: 5px 0;
+  grid-template-columns: 1.1fr 1.25fr 1fr;
+  gap: 14px;
+  padding: 14px 0;
   border-top: 1px solid var(--line, #e5dfd5);
   border-bottom: 1px solid var(--line, #e5dfd5);
 }
 
 .home-stat-block {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   align-content: start;
-  padding-right: 10px;
+  padding-right: 14px;
   border-right: 1px solid var(--line, #e5dfd5);
 }
 
@@ -4017,7 +4053,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 .home-main-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 10px;
+  gap: 16px;
   align-items: stretch;
 }
 
@@ -4025,9 +4061,9 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   background: #faf8f4;
   border: 1px solid var(--line, #e5dfd5);
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: 16px 18px;
   display: grid;
-  gap: 5px;
+  gap: 12px;
   align-content: start;
 }
 
@@ -4046,15 +4082,15 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 
 .home-gap-list {
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 
 .home-gap-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 10px;
   background: #fff;
   border: 1px solid var(--line, #e5dfd5);
@@ -4114,7 +4150,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 
 .home-hero-task {
   display: grid;
-  gap: 4px;
+  gap: 8px;
 }
 
 .home-hero-title {
@@ -4141,14 +4177,14 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding-top: 4px;
+  padding-top: 10px;
   border-top: 1px solid #d7e7dd;
 }
 
 .home-next-queue {
   display: grid;
-  gap: 3px;
-  padding-top: 4px;
+  gap: 8px;
+  padding-top: 10px;
   border-top: 1px solid #d7e7dd;
 }
 
@@ -4200,17 +4236,17 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 
 .home-shortcuts-bar {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 4px;
 }
 
 .home-shortcut-btn {
   display: grid;
-  gap: 1px;
+  gap: 3px;
   text-align: left;
-  padding: 5px 10px;
-  min-height: 44px;
+  padding: 10px 12px;
+  min-height: 52px;
   border-radius: 10px;
   border: 1px solid var(--line, #e5dfd5);
   background: #fff;
