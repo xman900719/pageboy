@@ -4,9 +4,9 @@ import type { AttachmentStatus, GapType, Kind, QuestionVersionStatus, RightsStat
 export type ViewId = 'home' | 'practice' | 'growth' | 'knowledge' | 'reflection'
 
 export const VIEWS: { id: ViewId; label: string; hint: string }[] = [
-  { id: 'home', label: '学习', hint: '当前重点与学习行动' },
-  { id: 'reflection', label: '复盘', hint: '考试失分与错题分析' },
-  { id: 'growth', label: '成长', hint: '目标、真实考试与记录' },
+  { id: 'home', label: '学习', hint: '学习状态、短板与优先行动' },
+  { id: 'reflection', label: '复盘', hint: '学校考试失分与日常错题' },
+  { id: 'growth', label: '成长', hint: '目标、学校考试与学习成效' },
 ]
 
 export const P2_STAGE_LABELS: Record<string, string> = {
@@ -95,7 +95,7 @@ export const DISCIPLINE_TEXT =
   '阶段诊断使用你从未见过的题。领取后请独立完成：不看资料、不查工具、不问他人；已见过的题只能作为复练，不会计入新题验证。'
 
 export const SELF_ASSESS_NOTE = '自评为独立来源记录，只可提交一次、不能修改，也不会进入客观证据。'
-export const EXAM_NOTE = '学校卷只录入总分：总分不产生考点证据，也不折算成知识点表现。'
+export const EXAM_NOTE = '学校考试只录入总分时，总分不产生考点证据，也不折算成知识点表现。'
 export const GOAL_NOTE = '目标只用于生成未校准的规划阈值，不作分数预测。'
 export const HOME_EMPTY_PLAN = '暂无已发布知识点：请先在管理端导入、审核并发布题目。'
 

@@ -286,3 +286,32 @@ export function resolveKnowledgeCodeInput(input: string, subject?: string | null
   const anyMatch = entries.find(([, v]) => v === trimmed)
   return anyMatch ? anyMatch[0] : trimmed
 }
+
+/** 正式数学函数知识点前缀（覆盖经典 81 节点与 2022 课标候选体系） */
+const MATH_FUNCTION_CODE_PREFIXES = ['math.func.', 'math_cand.func.', 'math_cand.num_alg.func']
+
+/** 判断知识点编码是否属于数学函数专项范围 */
+export function isMathFunctionKnowledgeCode(code: string | null | undefined): boolean {
+  if (!code) return false
+  return MATH_FUNCTION_CODE_PREFIXES.some(prefix => code === prefix || code.startsWith(prefix))
+}
+
+/** 由正式知识点字典派生的数学函数中文标签集合（替代散落的手写关键词正则） */
+const MATH_FUNCTION_TOPIC_LABELS = new Set<string>(
+  Object.entries(LABELS)
+    .filter(([code]) => isMathFunctionKnowledgeCode(code))
+    .map(([, label]) => label.trim())
+    .filter(Boolean),
+)
+
+/** 判断学校考试复盘主题是否对应正式数学函数考点 */
+export function isMathFunctionTopic(topic: string | null | undefined): boolean {
+  const clean = (topic ?? '').trim()
+  if (!clean) return false
+  if (isMathFunctionKnowledgeCode(clean)) return true
+  if (MATH_FUNCTION_TOPIC_LABELS.has(clean)) return true
+  for (const label of MATH_FUNCTION_TOPIC_LABELS) {
+    if (clean.includes(label) || label.includes(clean)) return true
+  }
+  return false
+}
