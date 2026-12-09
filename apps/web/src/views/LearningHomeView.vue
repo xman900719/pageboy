@@ -15,7 +15,7 @@ import {
 } from '../api'
 import { P2_STAGE_LABELS, P2_STATUS_LABELS, type ViewId } from '../copy'
 import { formatStudentKnowledgeLabel, isMathFunctionKnowledgeCode, isMathFunctionTopic } from '../config/knowledge'
-import { areExamAndGoalComparable, formatSubjectOverviewSummary } from '../homeSummary'
+import { areExamAndGoalComparable } from '../homeSummary'
 import { isP2SessionResumable } from '../specialTrainingState'
 import type { NoticeTone } from '../components/Notice.vue'
 
@@ -27,7 +27,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'selectSubject', subject: LearningSubject): void
-  (e: 'goView', view: ViewId, extra?: { workMode?: 'special' | 'ordinary' | 'diagnostic'; reflectionTab?: 'school' | 'practice'; growthTab?: 'exam' | 'training' | 'test' | 'knowledge'; openGoal?: boolean; autoRestoreP2Id?: string | null }): void
+  (e: 'goView', view: ViewId, extra?: { workMode?: 'special' | 'ordinary' | 'diagnostic'; reflectionTab?: 'school' | 'practice'; growthTab?: 'exam' | 'focus' | 'observation' | 'test' | 'knowledge'; openGoal?: boolean; autoRestoreP2Id?: string | null }): void
   (e: 'navigate', view: ViewId, context: LearningContext): void
 }>()
 
@@ -50,27 +50,25 @@ const confirmedLatestExam = computed(() => {
   return exams.find(e => e.earned_points !== null && e.max_points !== null) ?? null
 })
 
-function subjectSummaryText(s: LearningSubject): string {
-  return formatSubjectOverviewSummary(allGrowth.value[s])
-}
-
 const isCurrentExamGoalComparable = computed(() =>
   areExamAndGoalComparable(confirmedLatestExam.value, currentGrowth.value?.current_goal),
 )
 
 /** F01 纪律：满分不同严禁直接比较分差。 */
-const goalGapText = computed(() => {
+const goalGapInfo = computed<{ prefix: string; value?: string; suffix?: string; tone: 'gap' | 'met' | 'muted' }>(() => {
   const goal = currentGrowth.value?.current_goal
   const exam = confirmedLatestExam.value
-  if (!goal) return '尚未设定该学科目标'
+  if (!goal) return { prefix: '尚未设定该学科目标', tone: 'muted' }
   if (!exam || exam.earned_points === null || exam.max_points === null) {
-    return '最近学校考试成绩待核对，暂不计算目标差距'
+    return { prefix: '最近学校考试成绩待核对，暂不计算目标差距', tone: 'muted' }
   }
   if (Math.abs(exam.max_points - goal.max_points) > 0.01) {
-    return '最近学校考试满分与目标满分不同，暂不可直接比较'
+    return { prefix: '最近学校考试满分与目标满分不同，暂不可直接比较', tone: 'muted' }
   }
   const diff = Number((goal.target_points - exam.earned_points).toFixed(1))
-  return diff > 0 ? `距目标还差 ${diff} 分` : '当前已达到或超过目标分'
+  return diff > 0
+    ? { prefix: '距目标还差 ', value: String(diff), suffix: ' 分', tone: 'gap' }
+    : { prefix: '当前已达到或超过目标分', tone: 'met' }
 })
 
 const resumableP2 = computed(() => p2List.value.find(s => isP2SessionResumable(s)) ?? null)
@@ -465,7 +463,6 @@ watch([() => props.client, () => props.subject], () => {
             @click="emit('selectSubject', s)"
           >
             <b>{{ SCHOOL_SUBJECT_LABELS[s] }}</b>
-            <small>{{ subjectSummaryText(s) }}</small>
           </button>
         </div>
       </div>
@@ -489,14 +486,23 @@ watch([() => props.client, () => props.subject], () => {
             </template>
             <strong v-else class="home-score-num muted">待核对</strong>
             <span class="home-score-arrow" aria-hidden="true">{{ (!confirmedLatestExam || !currentGrowth?.current_goal || isCurrentExamGoalComparable) ? '→' : '｜' }}</span>
-            <template v-if="currentGrowth?.current_goal">
+            <span v-if="currentGrowth?.current_goal" class="home-score-target">
+              <span class="home-score-tag">目标</span>
               <strong class="home-score-num sub">{{ currentGrowth.current_goal.target_points }}</strong>
-            </template>
+            </span>
             <span v-else class="muted small">未设目标</span>
           </div>
-          <p class="small muted home-stat-note">
-            {{ goalGapText }}<template v-if="confirmedLatestExam"> · {{ confirmedLatestExam.title }}</template>
-          </p>
+          <div class="home-goal-meta">
+            <p :class="['home-goal-gap-line', `tone-${goalGapInfo.tone}`]">
+              {{ goalGapInfo.prefix }}<strong v-if="goalGapInfo.value" class="home-gap-num">{{ goalGapInfo.value }}</strong>{{ goalGapInfo.suffix ?? '' }}
+            </p>
+            <p v-if="confirmedLatestExam" class="home-exam-title-line">
+              {{ confirmedLatestExam.title }}
+            </p>
+            <p v-if="confirmedLatestExam?.exam_date" class="home-exam-date-line">
+              考试日期：{{ confirmedLatestExam.exam_date }}
+            </p>
+          </div>
         </div>
 
         <!-- 2. 知识掌握状态（复用成长数据） -->
@@ -636,41 +642,41 @@ watch([() => props.client, () => props.subject], () => {
         </section>
       </div>
 
-      <!-- 底部：紧凑快捷功能入口 -->
+      <!-- 底部：紧凑快捷功能入口（按功能分类协调配色） -->
       <nav class="home-shortcuts-bar" aria-label="学习快捷入口">
         <template v-if="isEthics">
-          <button type="button" class="home-shortcut-btn" @click="emit('goView', 'knowledge')">
+          <button type="button" class="home-shortcut-btn tone-knowledge" @click="emit('goView', 'knowledge')">
             <b>教材索引</b>
             <small>目录页码与标注</small>
           </button>
-          <button type="button" class="home-shortcut-btn" @click="emit('navigate', 'practice', { subject: 'ethics', goalId: currentGrowth?.current_goal?.id, specialty: 'ethics_open_book' })">
+          <button type="button" class="home-shortcut-btn tone-practice" @click="emit('navigate', 'practice', { subject: 'ethics', goalId: currentGrowth?.current_goal?.id, specialty: 'ethics_open_book' })">
             <b>开卷专项</b>
             <small>四步规范答题</small>
           </button>
         </template>
         <template v-else>
-          <button type="button" class="home-shortcut-btn" @click="emit('goView', 'practice', { workMode: 'ordinary' })">
+          <button type="button" class="home-shortcut-btn tone-practice" @click="emit('goView', 'practice', { workMode: 'ordinary' })">
             <b>自由练习</b>
             <small>按薄弱点练习</small>
           </button>
-          <button type="button" class="home-shortcut-btn" @click="emit('goView', 'practice', { workMode: 'diagnostic' })">
+          <button type="button" class="home-shortcut-btn tone-practice" @click="emit('goView', 'practice', { workMode: 'diagnostic' })">
             <b>独立诊断</b>
             <small>未见题无提示</small>
           </button>
-          <button type="button" class="home-shortcut-btn" @click="emit('goView', 'knowledge')">
+          <button type="button" class="home-shortcut-btn tone-knowledge" @click="emit('goView', 'knowledge')">
             <b>知识点图谱</b>
             <small>知识关系与探索</small>
           </button>
         </template>
-        <button type="button" class="home-shortcut-btn" @click="emit('goView', 'reflection', { reflectionTab: 'school' })">
+        <button type="button" class="home-shortcut-btn tone-review" @click="emit('goView', 'reflection', { reflectionTab: 'school' })">
           <b>学校考试复盘</b>
           <small>{{ pendingReflectionItems.length > 0 ? `本学科待复盘 ${pendingReflectionItems.length} 题` : '失分与提醒卡' }}</small>
         </button>
-        <button v-if="!isEthics" type="button" class="home-shortcut-btn" @click="emit('goView', 'reflection', { reflectionTab: 'practice' })">
+        <button v-if="!isEthics" type="button" class="home-shortcut-btn tone-review" @click="emit('goView', 'reflection', { reflectionTab: 'practice' })">
           <b>近期错题</b>
           <small>日常错题与书童</small>
         </button>
-        <button type="button" class="home-shortcut-btn" @click="emit('goView', 'growth', { growthTab: 'exam' })">
+        <button type="button" class="home-shortcut-btn tone-review" @click="emit('goView', 'growth', { growthTab: 'exam' })">
           <b>学校考试档案</b>
           <small>目标与成长记录</small>
         </button>

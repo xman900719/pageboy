@@ -206,7 +206,7 @@ export async function exerciseP3(
     await page.getByLabel('访问令牌').fill('test-student-secret')
     await page.getByRole('button', { name: '进入', exact: true }).click()
     await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
-    await page.getByRole('button', { name: /训练记录/ }).click()
+    await page.getByRole('button', { name: /效果观察闭环/ }).click()
 
     const panel = page.getByRole('region', { name: '学习效果观察闭环', exact: true })
     await expect(panel).toBeVisible()
@@ -224,7 +224,7 @@ export async function exerciseP3(
     await expect(mathAnchor).toContainText('人工判定不可比／证据不足')
     await page.getByRole('button', { name: /独立复测/ }).click()
     await expect(page.getByRole('region', { name: '独立未见题复测' })).toContainText(/可观察对比：基线 → 复测|证据不足，无法比较/)
-    await page.getByRole('button', { name: /训练记录/ }).click()
+    await page.getByRole('button', { name: /效果观察闭环/ }).click()
 
     // 确认三类证据隔离与答案保护（观察接口绝无泄露）
     const obsMath = await p2Get(request, '/api/student/growth/observations?subject=math')

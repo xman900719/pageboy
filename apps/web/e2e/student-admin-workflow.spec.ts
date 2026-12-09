@@ -61,9 +61,9 @@ test('PLAN-UI-01 双端核心验收（AC-UI-01..09 与 NEG-01..09 门禁反例�
   const homeText = await page.locator('main').innerText()
   expect(homeText).not.toMatch(/提分|赢分/)
 
-  // 4. 一次点击进入成长 4 分类与知识图谱
+  // 4. 一次点击进入成长 5 分类与知识图谱
   await page.getByRole('button', { name: '查看成长记录' }).click()
-  await expect(page.locator('.rail-btn')).toHaveCount(4)
+  await expect(page.locator('.rail-btn')).toHaveCount(5)
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^学习/ }).click()
   await page.getByRole('button', { name: /知识点图谱/ }).click()
   await expect(page.getByRole('region', { name: '知识点关系图谱展示' })).toBeVisible()

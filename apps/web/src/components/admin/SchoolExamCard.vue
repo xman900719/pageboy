@@ -3223,6 +3223,7 @@ async function handleSyncPapersImported(examId: string) {
     <ComparisonReviewPanel
       v-else-if="activeTab === 'compare'"
       :client="client"
+      :subject="subject"
       :initial-pair-key="initialPairKey"
     />
   </section>
