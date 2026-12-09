@@ -567,7 +567,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(q1Card).toContainText('实得 0 / 满分 2 分')
   await expect(q1Card.locator('.draft-basis-tag').first()).toBeVisible()
   await expect(q1Card.locator('.candidate-chip-btn')).toHaveCount(3)
-  const q1Input = q1Card.getByLabel(/1(题)? 所属知识点/)
+  const q1Input = q1Card.getByLabel(/1\s*题?\s*所属知识点/)
   await expect(q1Input).not.toHaveValue('')
   await expect(q1Input).not.toHaveValue('unmapped')
   await expect(q1Input).toHaveClass(/input-auto-linked/)
@@ -578,8 +578,8 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   expect(secondVal).not.toBe(firstVal)
 
   await q1Input.fill('math.num.real')
-  await expect(q1Card.getByLabel(/1(题)? 错因分类/)).toHaveCount(0)
-  await expect(q1Card.getByLabel(/1(题)? 复盘备注/)).toHaveCount(0)
+  await expect(q1Card.getByLabel(/1\s*题?\s*错因分类/)).toHaveCount(0)
+  await expect(q1Card.getByLabel(/1\s*题?\s*复盘备注/)).toHaveCount(0)
   await q1Card.getByRole('button', { name: '确认入账' }).click()
 
   await expect(page.getByRole('status')).toContainText('已完成人工核对并正式入账')
