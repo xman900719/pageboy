@@ -11,7 +11,7 @@ depends_on = None
 _ITEM_NEW_COLUMNS: list[tuple[str, sa.Column]] = [
     ("external_question_id", sa.Column("external_question_id", sa.String(length=64), nullable=True)),
     ("question_kind", sa.Column("question_kind", sa.String(length=16), nullable=True)),
-    ("scope_excluded", sa.Column("scope_excluded", sa.Boolean(), nullable=False, server_default=sa.text("0"))),
+    ("scope_excluded", sa.Column("scope_excluded", sa.Boolean(), nullable=False, server_default=sa.false())),
     ("structured_content", sa.Column("structured_content", sa.JSON(), nullable=True)),
     ("answer_states", sa.Column("answer_states", sa.JSON(), nullable=True)),
     ("reflection_rubric", sa.Column("reflection_rubric", sa.JSON(), nullable=True)),

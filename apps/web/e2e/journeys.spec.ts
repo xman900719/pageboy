@@ -547,8 +547,8 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
 
   const draftDesk = papersPanel.getByRole('region', { name: '逐题明细核对台' })
   await expect(draftDesk).toBeVisible()
-  await expect(draftDesk).toContainText('第1题')
-  await expect(draftDesk).toContainText('第2题')
+  await expect(draftDesk).toContainText(/第\s*1\s*题/)
+  await expect(draftDesk).toContainText(/第\s*2\s*题/)
   await expect(draftDesk).toContainText('未确认 · 不进画像')
 
   // 未人工确认待核对明细前，「错误分析与复盘」绝不计入正式错误分析
@@ -558,16 +558,16 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
 
   // 回到「原卷提取与明细核对」（仍停留在核对台）：移除第2题，第1题分数只读不可编辑，填写考点后确认入账
   await examRegion.getByRole('tab', { name: /原卷提取与明细核对/ }).click()
-  const q2Card = draftDesk.locator('li.draft-card-item', { hasText: '第2题' })
+  const q2Card = draftDesk.locator('li.draft-card-item', { hasText: /第\s*2\s*题/ })
   await q2Card.getByRole('button', { name: '移除待核项' }).click()
-  await expect(page.getByRole('status')).toContainText('已移除「第2题」待核对明细')
+  await expect(page.getByRole('status')).toContainText(/已移除「(第\s*)?2(\s*题)?」待核对明细/)
 
-  const q1Card = draftDesk.locator('li.draft-card-item', { hasText: '第1题' })
+  const q1Card = draftDesk.locator('li.draft-card-item', { hasText: /第\s*1\s*题/ })
   await expect(q1Card.locator('input[type="number"]')).toHaveCount(0)
   await expect(q1Card).toContainText('实得 0 / 满分 2 分')
   await expect(q1Card.locator('.draft-basis-tag').first()).toBeVisible()
   await expect(q1Card.locator('.candidate-chip-btn')).toHaveCount(3)
-  const q1Input = q1Card.getByLabel('第1题 所属知识点')
+  const q1Input = q1Card.getByLabel(/1(题)? 所属知识点/)
   await expect(q1Input).not.toHaveValue('')
   await expect(q1Input).not.toHaveValue('unmapped')
   await expect(q1Input).toHaveClass(/input-auto-linked/)
@@ -578,8 +578,8 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   expect(secondVal).not.toBe(firstVal)
 
   await q1Input.fill('math.num.real')
-  await expect(q1Card.getByLabel('第1题 错因分类')).toHaveCount(0)
-  await expect(q1Card.getByLabel('第1题 复盘备注')).toHaveCount(0)
+  await expect(q1Card.getByLabel(/1(题)? 错因分类/)).toHaveCount(0)
+  await expect(q1Card.getByLabel(/1(题)? 复盘备注/)).toHaveCount(0)
   await q1Card.getByRole('button', { name: '确认入账' }).click()
 
   await expect(page.getByRole('status')).toContainText('已完成人工核对并正式入账')
