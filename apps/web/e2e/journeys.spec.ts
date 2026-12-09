@@ -770,7 +770,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await adminExamRegion2.getByRole('tab', { name: /错误分析与复盘/ }).click()
   const adminAnalysisPanel2 = adminExamRegion2.locator('#exam-panel-analysis')
   await adminAnalysisPanel2.getByRole('button', { name: /4\. 失分题干与学生复盘/ }).click()
-  const q1AdminRow2 = adminAnalysisPanel2.locator('li.attachment-row', { hasText: '第1题' }).first()
+  const q1AdminRow2 = adminAnalysisPanel2.locator('li.attachment-row', { hasText: /第?\s*1\s*题?/ }).first()
   await q1AdminRow2.getByRole('button', { name: /查看书童对话过程/ }).click()
   await expect(q1AdminRow2.locator('.admin-coach-readonly')).toContainText('把负号弄反了')
 })
