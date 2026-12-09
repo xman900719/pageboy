@@ -3952,15 +3952,15 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 }
 
 .home-subject-strip .subject-summary-btn {
+  display: grid;
+  place-items: center;
   padding: 8px 12px;
-  min-height: 52px;
+  min-height: 44px;
+  text-align: center;
 }
 
-.home-subject-strip .subject-summary-btn small {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.25;
+.home-subject-strip .subject-summary-btn b {
+  font-size: 0.96rem;
 }
 
 .home-status-strip {
@@ -3995,18 +3995,40 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 .home-score-inline {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .home-score-num {
-  font-size: 1.4rem;
-  line-height: 1.15;
-  color: var(--ink, #1f1b18);
+  font-size: 1.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--ink, #2c2623);
+}
+
+.home-score-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-score-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--green-soft, #e6f4ec);
+  color: var(--green, #236143);
+  border: 1px solid var(--green-line, #bcd9c8);
 }
 
 .home-score-num.sub {
-  color: var(--primary, #1f5c3e);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--green, #236143);
 }
 
 .home-score-arrow {
@@ -4017,6 +4039,50 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 .home-stat-note {
   margin: 0;
   line-height: 1.35;
+}
+
+.home-goal-meta {
+  display: grid;
+  gap: 4px;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+.home-goal-meta p {
+  margin: 0;
+}
+
+.home-goal-gap-line {
+  font-size: 0.86rem;
+  color: var(--ink-2, #5c5248);
+}
+
+.home-goal-gap-line.tone-gap {
+  color: var(--amber, #8f4f0d);
+  font-weight: 600;
+}
+
+.home-goal-gap-line.tone-met {
+  color: var(--green, #236143);
+  font-weight: 600;
+}
+
+.home-gap-num {
+  font-size: 1.02rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--amber, #8f4f0d);
+}
+
+.home-exam-title-line {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--teal, #265d75);
+}
+
+.home-exam-date-line {
+  font-size: 0.78rem;
+  color: var(--ink-3, #6b6056);
 }
 
 .home-mastery-pills {
@@ -4087,6 +4153,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 
 .home-gap-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -4130,8 +4197,10 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 
 .home-gap-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .home-empty-box {
@@ -4248,10 +4317,41 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   padding: 10px 12px;
   min-height: 52px;
   border-radius: 10px;
-  border: 1px solid var(--line, #e5dfd5);
+  border: 1px solid var(--line, #e7dfd2);
   background: #fff;
   color: inherit;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.home-shortcut-btn.tone-practice {
+  background: #f4faf6;
+  border-color: var(--primary-line, #bcd9c8);
+}
+
+.home-shortcut-btn.tone-practice:hover {
+  background: var(--primary-soft, #e9f4ee);
+  border-color: var(--primary, #2a6f4e);
+}
+
+.home-shortcut-btn.tone-knowledge {
+  background: #f2f7fa;
+  border-color: var(--teal-line, #bdd9e6);
+}
+
+.home-shortcut-btn.tone-knowledge:hover {
+  background: var(--teal-soft, #eaf3f7);
+  border-color: var(--teal, #265d75);
+}
+
+.home-shortcut-btn.tone-review {
+  background: var(--card-warm, #fbf9f5);
+  border-color: #dfd3c0;
+}
+
+.home-shortcut-btn.tone-review:hover {
+  background: #f5ede0;
+  border-color: #c9b79c;
 }
 
 .home-shortcut-btn:hover {

@@ -17,13 +17,19 @@ import EffectObservationPanel from '../components/EffectObservationPanel.vue'
 import Note from '../components/Note.vue'
 import type { NoticeTone } from '../components/Notice.vue'
 
-export type GrowthTabId = 'exam' | 'training' | 'test' | 'knowledge'
+export type GrowthTabId = 'exam' | 'focus' | 'observation' | 'test' | 'knowledge'
+
+function normalizeGrowthTab(tab: GrowthTabId | 'training' | null | undefined): GrowthTabId {
+  if (!tab) return 'exam'
+  if (tab === 'training') return 'focus'
+  return tab
+}
 
 const props = defineProps<{
   client: ApiClient
   subject: LearningSubject
   learningContext?: LearningContext | null
-  initialTab?: GrowthTabId | null
+  initialTab?: GrowthTabId | 'training' | null
   initialOpenGoal?: boolean
   notify: (text: string, tone?: NoticeTone) => void
 }>()
@@ -37,17 +43,29 @@ const emit = defineEmits<{
 
 const growthTabs: { id: GrowthTabId; label: string; desc: string }[] = [
   { id: 'exam', label: '学校考试', desc: '目标、成绩档案与可比进展' },
-  { id: 'training', label: '训练记录', desc: '关注问题与效果观察' },
+  { id: 'focus', label: '当前关注重点', desc: '优先突破与校考依据' },
+  { id: 'observation', label: '效果观察闭环', desc: '训练达标与后续审核' },
   { id: 'test', label: '独立复测', desc: '未见题小样本对比' },
   { id: 'knowledge', label: '知识掌握', desc: '领域分布与教材索引' },
 ]
 
-const activeTab = ref<GrowthTabId>(props.initialTab ?? 'exam')
+const activeTab = ref<GrowthTabId>(normalizeGrowthTab(props.initialTab))
 const growth = ref<GrowthStatus | null>(null)
 const validation = ref<Validation | null>(null)
 let loadVersion = 0
 const loading = ref(false)
 const error = ref('')
+
+const confirmedExamCount = computed(() =>
+  (growth.value?.school_exams ?? []).filter(e => e.earned_points !== null && e.max_points !== null).length,
+)
+
+const subjectStateSummary = computed(() => {
+  const goalText = growth.value?.current_goal
+    ? `当前目标 ${growth.value.current_goal.target_points} / ${growth.value.current_goal.max_points} 分`
+    : '尚未设定学科目标'
+  return `${SCHOOL_SUBJECT_LABELS[props.subject]} · 已核对校考 ${confirmedExamCount.value} 场 · ${goalText}`
+})
 
 // 目标设定表单状态
 const showGoalForm = ref(Boolean(props.initialOpenGoal))
@@ -89,7 +107,7 @@ async function loadAll() {
   }
 }
 
-watch(() => props.initialTab, tab => { if (tab) activeTab.value = tab })
+watch(() => props.initialTab, tab => { if (tab) activeTab.value = normalizeGrowthTab(tab) })
 watch(() => props.initialOpenGoal, open => { if (open) { activeTab.value = 'exam'; showGoalForm.value = true } })
 
 function navigate(view: 'reflection' | 'knowledge' | 'practice', opportunity?: NonNullable<GrowthStatus['opportunities']>[number]) {
@@ -187,7 +205,7 @@ watch(
     <div class="home-heading">
       <div>
         <h1>我的成长 · {{ SCHOOL_SUBJECT_LABELS[subject] }}</h1>
-        <p class="muted">学校考试、训练记录、独立复测与知识掌握分别查看，不混用评价依据。</p>
+        <p class="muted">学校考试、当前关注重点、效果观察闭环、独立复测与知识掌握分别查看，不混用评价依据。</p>
       </div>
       <button type="button" class="ghost small" @click="loadAll" :disabled="loading">
         {{ loading ? '刷新中…' : '刷新状态' }}
@@ -298,20 +316,21 @@ watch(
           </section>
         </template>
 
-        <!-- 2. 训练记录 -->
-        <template v-else-if="activeTab === 'training'">
+        <!-- 2. 当前关注重点 -->
+        <template v-else-if="activeTab === 'focus'">
           <section class="card" aria-label="当前关注重点">
             <div class="card-head">
               <div>
                 <h2>当前关注重点（{{ growth?.opportunities?.length ?? 0 }}）</h2>
                 <p class="card-sub">依据已确认学校考试失分记录整理的下一步练习方向，不作分数预测。</p>
+                <p class="tiny muted" style="margin: 4px 0 0;">学习上下文：{{ subjectStateSummary }}</p>
               </div>
               <button v-if="subject === 'math' || subject === 'ethics'" type="button" class="primary small" @click="emit('navigate', 'practice', {subject, goalId: growth?.current_goal?.id, specialty: subject === 'math' ? 'math_function' : 'ethics_open_book'})">
                 {{ subject === 'math' ? '进入函数专项训练' : '进入道法开卷训练' }}
               </button>
             </div>
             <p v-if="!growth?.opportunities?.length" class="muted">尚无已确认的知识点失分依据。</p>
-            <div v-else class="wb-scroll-col" style="max-height: 155px; margin-top: 6px;">
+            <div v-else class="growth-focus-list" style="margin-top: 8px; display: grid; gap: 10px;">
               <article v-for="op in growth.opportunities" :key="op.knowledge_id" class="home-gap-item" :aria-label="`关注问题：${op.knowledge_name}`">
                 <div class="home-gap-main">
                   <p v-if="learningContext?.subject === subject && op.records.some(row => row.item_id === learningContext?.itemId)" role="status" class="tiny">从校考复盘返回的对应关注问题</p>
@@ -327,7 +346,11 @@ watch(
               </article>
             </div>
           </section>
+        </template>
 
+        <!-- 3. 效果观察闭环 -->
+        <template v-else-if="activeTab === 'observation'">
+          <p class="tiny muted" style="margin: 0 2px;">学习上下文：{{ subjectStateSummary }}</p>
           <EffectObservationPanel
             :client="client"
             :subject="subject"

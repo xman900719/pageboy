@@ -267,34 +267,39 @@ function goReflection(thread: P3ObservationThread) {
                 class="p3-comp-row"
               >
                 <div class="p3-comp-main">
-                  <strong>
+                  <strong class="p3-comp-title">
                     {{ cmp.later_exam_title ?? '后续学校考试' }} · 第 {{ cmp.later_question_label ?? '?' }} 题
                   </strong>
-                  <span v-if="cmp.later_exam_date" class="muted">
-                    （{{ cmp.later_exam_date }} · 得分 {{ cmp.later_earned_points }} / {{ cmp.later_max_points }}）
-                  </span>
+                  <div v-if="cmp.later_exam_date" class="p3-comp-sub">
+                    <span class="p3-comp-date">{{ cmp.later_exam_date }}</span>
+                    <span class="p3-comp-score">得分 {{ cmp.later_earned_points }} / {{ cmp.later_max_points }}</span>
+                  </div>
                 </div>
                 <div class="p3-comp-meta">
-                  <span class="chip">{{ formatComparisonStatus(cmp.comparison_status) }}</span>
+                  <span :class="['chip', cmp.comparison_status === 'verified_comparable' ? 'ok' : cmp.comparison_status === 'reviewed_incomparable' ? 'warn' : '']">
+                    {{ formatComparisonStatus(cmp.comparison_status) }}
+                  </span>
                   <span class="chip">{{ formatTimingRelation(cmp.timing_relation) }}</span>
                   <span v-if="cmp.comparison_status === 'verified_comparable' && cmp.change" class="chip ok">
                     {{ formatChangeLabel(cmp.change) }}
                   </span>
                 </div>
-                <p v-if="cmp.comparison_status === 'verified_comparable' && cmp.disclaimer" class="muted">
-                  {{ cmp.disclaimer }}
-                </p>
-                <p v-if="cmp.comparison_status === 'reviewed_incomparable' && cmp.reason" class="muted">
-                  不可比／证据不足理由：{{ cmp.reason }}
-                </p>
-                <p v-if="cmp.comparison_status === 'source_unavailable'" class="muted">
-                  历史审核（{{ formatVerdict(cmp.verdict) }}）因原学校考试或后续学校考试事实不再可用，已转为只读留存。
-                </p>
-                <div v-if="cmp.chain_timings.length > 0" class="muted">
-                  训练时序：
-                  <span v-for="(ct, ctIdx) in cmp.chain_timings" :key="ct.chain_id">
-                    [第 {{ ctIdx + 1 }} 轮：{{ formatTimingRelation(ct.timing_relation) }}]
-                  </span>
+                <div v-if="cmp.comparison_status === 'verified_comparable' && cmp.disclaimer || cmp.comparison_status === 'reviewed_incomparable' && cmp.reason || cmp.comparison_status === 'source_unavailable' || cmp.chain_timings.length > 0" class="p3-comp-body">
+                  <p v-if="cmp.comparison_status === 'verified_comparable' && cmp.disclaimer" class="p3-comp-note">
+                    {{ cmp.disclaimer }}
+                  </p>
+                  <p v-if="cmp.comparison_status === 'reviewed_incomparable' && cmp.reason" class="p3-comp-note is-reason">
+                    不可比／证据不足理由：{{ cmp.reason }}
+                  </p>
+                  <p v-if="cmp.comparison_status === 'source_unavailable'" class="p3-comp-note is-reason">
+                    历史审核（{{ formatVerdict(cmp.verdict) }}）因原学校考试或后续学校考试事实不再可用，已转为只读留存。
+                  </p>
+                  <div v-if="cmp.chain_timings.length > 0" class="p3-comp-timing">
+                    训练时序：
+                    <span v-for="(ct, ctIdx) in cmp.chain_timings" :key="ct.chain_id">
+                      [第 {{ ctIdx + 1 }} 轮：{{ formatTimingRelation(ct.timing_relation) }}]
+                    </span>
+                  </div>
                 </div>
               </li>
             </ul>
@@ -337,15 +342,28 @@ function goReflection(thread: P3ObservationThread) {
 .p3-observation-card { display: grid; gap: 12px; }
 .p3-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .p3-stat-box { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 8px 12px; display: grid; gap: 2px; }
-.p3-thread-item { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 12px; display: grid; gap: 10px; align-content: start; background: #fff; }
+.p3-thread-item { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 12px; display: grid; gap: 10px; align-content: start; background: #fff; max-height: none; overflow-y: visible; padding-right: 12px; }
 .p3-thread-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .p3-badges, .p3-comp-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .p3-subpanel { border-top: 1px dashed var(--border, #e2e8f0); padding-top: 8px; display: grid; gap: 6px; }
 .p3-subpanel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-.p3-chain-list, .p3-comp-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.p3-chain-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.p3-comp-list { list-style: none; margin: 4px 0 0; padding-left: 0; display: grid; gap: 12px; }
+.p3-comp-row { border: 1px solid var(--line, #e7dfd2); border-radius: 10px; padding: 12px 14px; background: var(--card-warm, #fbf9f5); display: grid; gap: 8px; }
+.p3-comp-main { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.p3-comp-title { color: var(--ink, #2c2623); font-size: 0.94rem; font-weight: 700; line-height: 1.4; }
+.p3-comp-sub { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.p3-comp-date { color: var(--ink-3, #6b6056); font-size: 0.8rem; }
+.p3-comp-score { color: var(--teal, #265d75); font-size: 0.88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.p3-comp-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0; }
+.p3-comp-body { display: grid; gap: 6px; margin-top: 2px; }
+.p3-comp-note { margin: 0; padding: 6px 10px; border-left: 3px solid var(--teal-line, #bdd9e6); background: #fff; border-radius: 0 6px 6px 0; color: var(--ink-2, #5c5248); font-size: 0.84rem; line-height: 1.5; }
+.p3-comp-note.is-reason { border-left-color: var(--amber-line, #ead0a0); color: var(--amber, #8f4f0d); background: #fffcf6; }
+.p3-comp-timing { color: var(--ink-3, #6b6056); font-size: 0.78rem; line-height: 1.45; }
 .p3-subpanel-head button, .card-head button { min-height: 44px; }
-.p3-observation-card :deep(.muted), .p3-observation-card .muted { color: #2c2722; opacity: 1; }
+.p3-observation-card :deep(.muted), .p3-observation-card .muted { color: var(--ink-2, #5c5248); opacity: 1; }
 .p3-observation-card .chip { color: #1f1b18; background: #efe7dc; opacity: 1; }
 .p3-observation-card .chip.ok { color: #133c27; background: #dcf0e4; opacity: 1; }
+.p3-observation-card .chip.warn { color: #8f4f0d; background: #fdf4e2; border: 1px solid #ead0a0; opacity: 1; }
 .p3-observation-card button.secondary { background: #1f4d36; color: #ffffff; border-color: #1f4d36; opacity: 1; }
 </style>

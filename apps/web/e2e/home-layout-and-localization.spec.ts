@@ -74,14 +74,12 @@ test('PLAN-UI-02 多记录代表性数据：首页单屏工作台、F01–F05、
   await expect(overview).toContainText('学习路径')
   await expect(overview.getByRole('navigation', { name: '学习快捷入口' })).toBeVisible()
 
-  // R01 校验：五科切换显示实际得分与目标分（不显示总分/满分），不同满分明确标记且不误导比较
+  // R01 校验：五科按钮仅显示学科名称（不含分数），切科后在学校考试与目标区展示实际分与目标分，不同满分明确标记且不误导比较
   const physChip = overview.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /物理/ })
-  await expect(physChip).toContainText('55')
-  await expect(physChip).toContainText('80')
-  await expect(physChip).toContainText('口径不同')
-  await expect(physChip).not.toContainText('/70')
-  await expect(physChip).not.toContainText('/100')
+  await expect(physChip).toHaveText('物理')
   await physChip.click()
+  await expect(overview.locator('.home-score-inline')).toContainText('55')
+  await expect(overview.locator('.home-score-inline')).toContainText('80')
   await expect(overview).toContainText('最近学校考试满分与目标满分不同，暂不可直接比较')
 
   // R05 校验：道法首页正确显示「道法综合主题」，且不暴露 ethics.general 等内部编码

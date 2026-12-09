@@ -41,7 +41,7 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
   const openMath = async () => {
     await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
     await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '数学', exact: true }).click()
-    await page.getByRole('button', { name: /训练记录/ }).click()
+    await page.getByRole('button', { name: /当前关注重点/ }).click()
     await page.getByRole('button', { name: '进入函数专项训练', exact: true }).click()
     await expect(math).toBeVisible()
   }
