@@ -1058,34 +1058,19 @@ def _looks_like_answer_sheet(filename: str, data: bytes, first_page_path: Path |
 _PII_KEYWORDS = ("姓名", "考号", "准考证", "班级", "学校", "条形码", "学号", "考场", "座位")
 
 
-def _run_tesseract_osd_and_tsv(im: Image.Image) -> tuple[int, float, list[dict[str, Any]]]:
-    """本地离线运行 tesseract osd 朝向检测与 chi_sim+eng TSV 坐标识别。"""
+def _ocr_tsv_for_image(im: Image.Image) -> tuple[str, list[dict[str, Any]]]:
+    """对单幅图像运行本地离线 tesseract chi_sim+eng，返回全文与 TSV 词框列表。"""
     with TemporaryDirectory(prefix="pageboy-pii-") as td:
         img_path = Path(td) / "page.png"
         im.save(img_path, format="PNG")
-        osd = subprocess.run(
-            ["tesseract", str(img_path), "stdout", "--psm", "0", "-l", "osd"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        rot, conf = 0, 0.0
-        for line in (osd.stdout or "").splitlines():
-            if line.startswith("Rotate:"):
-                rot = int(line.split(":", 1)[1].strip())
-            elif line.startswith("Orientation confidence:"):
-                conf = float(line.split(":", 1)[1].strip())
-
-        im_up = im.rotate(-rot, expand=True) if (rot in (90, 180, 270) and conf >= 0.5) else im
-        up_path = Path(td) / "upright.png"
-        im_up.save(up_path, format="PNG")
         tsv_res = subprocess.run(
-            ["tesseract", str(up_path), "stdout", "-l", "chi_sim+eng", "--psm", "6", "tsv"],
+            ["tesseract", str(img_path), "stdout", "-l", "chi_sim+eng", "--psm", "6", "tsv"],
             capture_output=True,
             text=True,
             timeout=25,
         )
     rows: list[dict[str, Any]] = []
+    texts: list[str] = []
     for line in (tsv_res.stdout or "").splitlines()[1:]:
         parts = line.split("\t")
         if len(parts) < 12:
@@ -1093,6 +1078,7 @@ def _run_tesseract_osd_and_tsv(im: Image.Image) -> tuple[int, float, list[dict[s
         txt = parts[11].strip()
         if not txt:
             continue
+        texts.append(txt)
         rows.append(
             {
                 "text": txt,
@@ -1102,19 +1088,92 @@ def _run_tesseract_osd_and_tsv(im: Image.Image) -> tuple[int, float, list[dict[s
                 "height": int(parts[9]),
             }
         )
-    return rot, conf, rows
+    return " ".join(texts), rows
+
+
+def _score_orientation_text(txt: str) -> int:
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", txt))
+    kw = sum(
+        30
+        for k in ("第", "题", "姓名", "考号", "班级", "答题卡", "注意事项", "满分", "得分", "语文", "数学", "英语", "物理", "道德")
+        if k in txt
+    )
+    return cjk + kw
+
+
+def _detect_upright_rotation(im: Image.Image) -> tuple[int, str, list[dict[str, Any]]]:
+    """通过 4 角度 tesseract 有效字符与关键词评分判定真实正向角度，避免低置信度 osd 倒置。"""
+    txt0, rows0 = _ocr_tsv_for_image(im)
+    score0 = _score_orientation_text(txt0)
+    # 若 0° 已具备高可读性（常见标准竖向扫描件），仍复核 180° 排除倒置
+    candidates = (0, 180) if score0 >= 40 else (0, 90, 180, 270)
+    best_rot, best_score, best_txt, best_rows = 0, score0, txt0, rows0
+    for rot in candidates:
+        if rot == 0:
+            continue
+        im_r = im.rotate(-rot, expand=True)
+        txt_r, rows_r = _ocr_tsv_for_image(im_r)
+        sc = _score_orientation_text(txt_r)
+        if sc > best_score:
+            best_rot, best_score, best_txt, best_rows = rot, sc, txt_r, rows_r
+    return best_rot, best_txt, best_rows
+
+
+def _detect_barcode_boxes(im: Image.Image) -> list[tuple[int, int, int, int]]:
+    """纯 Pillow 局部密集条形码检测（识别连续竖条黑白高跳变区块）。"""
+    gray = im.convert("L")
+    w, h = gray.size
+    px = gray.load()
+    boxes: list[tuple[int, int, int, int]] = []
+    # 扫描顶部 35% 与底部 15% 常见条形码区域
+    scan_ranges = [(0, int(h * 0.35)), (max(0, int(h * 0.85)), h)]
+    for y_start, y_end in scan_ranges:
+        for y0 in range(y_start, max(y_start, y_end - 32), 16):
+            band_hits = 0
+            min_x, max_x = w, 0
+            for y in range(y0, min(h, y0 + 36), 4):
+                trans = 0
+                first_dark, last_dark = w, 0
+                prev = px[0, y] < 128
+                for x in range(1, w):
+                    cur = px[x, y] < 128
+                    if cur:
+                        if x < first_dark:
+                            first_dark = x
+                        if x > last_dark:
+                            last_dark = x
+                    if cur != prev:
+                        trans += 1
+                        prev = cur
+                if trans >= 40:
+                    band_hits += 1
+                    min_x = min(min_x, first_dark)
+                    max_x = max(max_x, last_dark)
+            if band_hits >= 4 and max_x > min_x:
+                boxes.append((max(0, min_x - 20), max(0, y0 - 16), min(w, max_x + 20), min(h, y0 + 52)))
+    return boxes
 
 
 def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
-    """离线 tesseract 朝向校正 + 全页多区域 PII 脱敏 + 脱敏后二次核验；无法确认安全时返回 safe=False。"""
+    """离线 tesseract 4向朝向校正 + 多区域 PII 与条形码脱敏 + 二次核验；OCR 无有效检出严禁放行。"""
     with Image.open(BytesIO(png_bytes)) as raw_im:
         im = raw_im.convert("RGB")
     try:
-        rot, conf, tsv = _run_tesseract_osd_and_tsv(im)
+        rot, pre_txt, tsv = _detect_upright_rotation(im)
     except Exception as exc:
         return b"", {"safe": False, "reason": f"tesseract_unavailable:{exc}"}
 
-    im_up = im.rotate(-rot, expand=True) if (rot in (90, 180, 270) and conf >= 0.5) else im.copy()
+    # 强制规则：OCR 无有效检出结果不得直接认定脱敏通过
+    legible_chars = len(re.findall(r"[A-Za-z0-9\u4e00-\u9fff]", pre_txt))
+    if len(tsv) < 3 or legible_chars < 6:
+        return b"", {
+            "safe": False,
+            "reason": "ocr_insufficient_evidence",
+            "tsv_count": len(tsv),
+            "legible_chars": legible_chars,
+        }
+
+    im_up = im.rotate(-rot, expand=True) if rot else im.copy()
     w, h = im_up.size
     draw = ImageDraw.Draw(im_up)
     pre_hits: list[str] = []
@@ -1124,16 +1183,22 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
             pre_hits.append(txt)
             x0 = max(0, item["left"] - 60)
             y0 = max(0, item["top"] - 25)
-            x1 = min(w, item["left"] + item["width"] + 260)
-            y1 = min(h, item["top"] + item["height"] + 35)
+            x1 = min(w, item["left"] + item["width"] + 280)
+            y1 = min(h, item["top"] + item["height"] + 40)
             draw.rectangle([(x0, y0), (x1, y1)], fill=(255, 255, 255))
 
-    # 额外遮盖顶部 HEADER_MASK_RATIO 栏位，消除未识别手写姓名或条形码残留
-    draw.rectangle([(0, 0), (w, max(1, int(h * HEADER_MASK_RATIO)))], fill=(255, 255, 255))
+    # 遮盖检测到的条形码图形区域
+    barcode_boxes = _detect_barcode_boxes(im_up)
+    for bx in barcode_boxes:
+        draw.rectangle([(bx[0], bx[1]), (bx[2], bx[3])], fill=(255, 255, 255))
+
+    # 遮盖答题卡顶部栏位（至少 28%，覆盖常见姓名/考号/条形码印制区）
+    header_mask_ratio = max(HEADER_MASK_RATIO, 0.28)
+    draw.rectangle([(0, 0), (w, max(1, int(h * header_mask_ratio)))], fill=(255, 255, 255))
 
     # 脱敏后二次核验
     try:
-        _, _, post_tsv = _run_tesseract_osd_and_tsv(im_up)
+        _, post_tsv = _ocr_tsv_for_image(im_up)
     except Exception as exc:
         return b"", {"safe": False, "reason": f"post_verify_failed:{exc}"}
 
@@ -1149,9 +1214,9 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
     im_up.save(out, format="PNG")
     return out.getvalue(), {
         "safe": True,
-        "osd_rotate": rot,
-        "osd_conf": conf,
+        "upright_rotate": rot,
         "pre_hits": pre_hits,
+        "barcode_boxes_masked": len(barcode_boxes),
         "post_hits": [],
     }
 

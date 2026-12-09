@@ -207,11 +207,15 @@ def test_english_listening_speaking_excluded_full_chain(client, student_auth, db
 
 
 def test_pii_redaction_fail_closed_and_asset_auth_and_batch_rollback(client, admin_auth, student_auth, db_session, monkeypatch):
-    # 1. 无法确认脱敏安全时禁止外发外部模型
+    # 1. OCR 无有效检出结果时不得认定脱敏通过，且异常时禁止外发外部模型
     im = Image.new("RGB", (400, 400), color=(255, 255, 255))
     buf = BytesIO()
     im.save(buf, format="PNG")
-    monkeypatch.setattr(parser, "_run_tesseract_osd_and_tsv", lambda _im: (_ for _ in ()).throw(RuntimeError("ocr down")))
+    _, meta_blank = parser.redact_sheet_image_offline(buf.getvalue())
+    assert meta_blank["safe"] is False
+    assert meta_blank["reason"] == "ocr_insufficient_evidence"
+
+    monkeypatch.setattr(parser, "_detect_upright_rotation", lambda _im: (_ for _ in ()).throw(RuntimeError("ocr down")))
     _, meta = parser.redact_sheet_image_offline(buf.getvalue())
     assert meta["safe"] is False
 

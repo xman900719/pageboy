@@ -76,7 +76,7 @@ def test_parse_paper_skeleton_ethics_uses_general_topic():
     assert all(it["max_points"] == 4.0 for it in items)
 
 
-def test_mask_top_student_header_blanks_pii_and_preserves_body():
+def test_mask_top_student_header_blanks_pii_and_preserves_body(monkeypatch):
     """顶部 24% 姓名/考号区域涂白，正文解答笔迹区域保持原像素不变。"""
     img = Image.new("RGB", (400, 500), (255, 255, 255))
     draw = ImageDraw.Draw(img)
@@ -91,6 +91,26 @@ def test_mask_top_student_header_blanks_pii_and_preserves_body():
         assert out.getpixel((100, 50)) == (255, 255, 255)
         assert out.getpixel((100, 280)) == (20, 20, 20)
 
+    monkeypatch.setattr(
+        parser,
+        "_ocr_tsv_for_image",
+        lambda _im: (
+            "解答过程 第1题" if _im.getpixel((30, 40)) == (255, 255, 255) else "姓名 123456 解答过程",
+            (
+                [
+                    {"text": "解答过程", "left": 40, "top": 260, "width": 80, "height": 20},
+                    {"text": "第1题", "left": 40, "top": 300, "width": 40, "height": 20},
+                    {"text": "答案", "left": 80, "top": 300, "width": 40, "height": 20},
+                ]
+                if _im.getpixel((30, 40)) == (255, 255, 255)
+                else [
+                    {"text": "姓名", "left": 20, "top": 30, "width": 40, "height": 20},
+                    {"text": "解答过程", "left": 40, "top": 260, "width": 80, "height": 20},
+                    {"text": "第1题", "left": 40, "top": 300, "width": 40, "height": 20},
+                ]
+            ),
+        ),
+    )
     rendered = parser.render_masked_pages_for_vision(
         [{"id": "att-sheet", "filename": "数学答题卡.png", "media_type": "image/png", "data": raw.getvalue()}],
         mask_student_header=True,
@@ -153,6 +173,18 @@ def test_parse_items_with_deepseek_vision_enforces_guardrails(monkeypatch):
         }
 
     monkeypatch.setattr(parser, "_post_deepseek_json", fake_post)
+    monkeypatch.setattr(
+        parser,
+        "_ocr_tsv_for_image",
+        lambda _im: (
+            "第1题 解答过程",
+            [
+                {"text": "第1题", "left": 10, "top": 80, "width": 30, "height": 20},
+                {"text": "解答", "left": 50, "top": 80, "width": 30, "height": 20},
+                {"text": "过程", "left": 90, "top": 80, "width": 30, "height": 20},
+            ],
+        ),
+    )
     img = Image.new("RGB", (200, 200), (255, 255, 255))
     buf = BytesIO()
     img.save(buf, format="PNG")
@@ -265,6 +297,18 @@ def test_enrich_external_items_chunks_large_exam_batches(monkeypatch):
         }
 
     monkeypatch.setattr(parser, "_post_deepseek_json", fake_post)
+    monkeypatch.setattr(
+        parser,
+        "_ocr_tsv_for_image",
+        lambda _im: (
+            "第1题 解答过程",
+            [
+                {"text": "第1题", "left": 10, "top": 80, "width": 30, "height": 20},
+                {"text": "解答", "left": 50, "top": 80, "width": 30, "height": 20},
+                {"text": "过程", "left": 90, "top": 80, "width": 30, "height": 20},
+            ],
+        ),
+    )
     ext = [
         {
             "question_label": str(idx),

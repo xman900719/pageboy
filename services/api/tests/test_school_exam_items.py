@@ -653,6 +653,19 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
         return real_post(self, url, *args, **kwargs)
 
     monkeypatch.setattr(_httpx.Client, "post", _selective_fake_post)
+    from shutong import school_paper_parser as parser
+    monkeypatch.setattr(
+        parser,
+        "_ocr_tsv_for_image",
+        lambda _im: (
+            "第1题 解答过程",
+            [
+                {"text": "第1题", "left": 10, "top": 80, "width": 30, "height": 20},
+                {"text": "解答", "left": 50, "top": 80, "width": 30, "height": 20},
+                {"text": "过程", "left": 90, "top": 80, "width": 30, "height": 20},
+            ],
+        ),
+    )
     vis = client.post(
         f"/api/school-exams/{exam_id}/parse-drafts",
         json={"attachment_ids": [att_pdf_id, att_png_id], "mode": "auto", "mask_student_header": True},
