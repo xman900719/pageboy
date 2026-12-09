@@ -735,7 +735,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
     hasText: '十月数学待核明细演示',
   })
   await stuExamTile.getByRole('button', { name: /进入本场复盘/ }).click()
-  const q1StuCard = page.locator('li.reflection-card', { hasText: '第1题' }).first()
+  const q1StuCard = page.locator('li.reflection-card', { hasText: /第\s*1\s*题/ }).first()
   await expect(q1StuCard).toContainText('家长想和你再聊聊这题')
   await expect(q1StuCard).toContainText('家长留言：请补充说明判别式具体算成了多少')
   await expect(q1StuCard.locator('.reflection-stem-box .katex')).toBeVisible()
@@ -743,22 +743,22 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
 
   // ST-023：校考复盘「书童陪你想」对话 → 2轮后整理草稿回填三步卡 → 收好提醒卡 → 管理端只读回溯
   await q1StuCard.getByRole('button', { name: /书童陪你想/ }).click()
-  const coachPanel = q1StuCard.getByRole('region', { name: '第1题 书童陪你想' })
+  const coachPanel = q1StuCard.getByRole('region', { name: /1\s*题?\s*书童陪你想/ })
   await expect(coachPanel).toBeVisible()
   await expect(coachPanel.locator('.msg-row.ai')).toHaveCount(1)
 
-  await coachPanel.getByLabel('第1题 给书童发消息').fill('我去分母移项的时候把负号弄反了')
+  await coachPanel.getByLabel(/1\s*题?\s*给书童发消息/).fill('我去分母移项的时候把负号弄反了')
   await coachPanel.getByRole('button', { name: '发送' }).click()
   await expect(coachPanel.locator('.msg-row.stu')).toHaveCount(1)
   await expect(coachPanel).toContainText('1/2')
 
-  await coachPanel.getByLabel('第1题 给书童发消息').fill('下次移项我先圈出负号再代回原式验算')
+  await coachPanel.getByLabel(/1\s*题?\s*给书童发消息/).fill('下次移项我先圈出负号再代回原式验算')
   await coachPanel.getByRole('button', { name: '发送' }).click()
   await expect(coachPanel.locator('.msg-row.stu')).toHaveCount(2)
 
   await coachPanel.getByRole('button', { name: /把刚才聊明白的整理成提醒卡草稿/ }).click()
   await expect(q1StuCard.locator('.reflection-coach-hint')).toContainText('书童按你刚才聊的内容起草了草稿')
-  await expect(q1StuCard.getByLabel('第1题 给下次的提醒')).toHaveValue(/代回原式验算/)
+  await expect(q1StuCard.getByLabel(/1\s*题?\s*给下次的提醒/)).toHaveValue(/代回原式验算/)
   await q1StuCard.getByRole('button', { name: '收好提醒卡 ✓' }).click()
   await expect(page.getByRole('status')).toContainText('提醒卡已收好')
 
