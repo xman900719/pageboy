@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -615,6 +616,173 @@ def parse_school_reflection_summary_json(raw_text: str) -> dict[str, Any]:
         "stuck_point": stuck_point,
         "fix_strategy": fix_strategy,
         "ready": ready,
+    }
+
+
+_PERFUNCTORY_ANSWER_RE = re.compile(r"^(不知道|不会|略|无|跳过|123|test|abc|\?+|。+)$", re.IGNORECASE)
+
+
+def verify_student_correct_answer_draft(
+    *,
+    subject: str,
+    stem_text: str | None,
+    candidate_answer: str,
+    topic: str = "",
+) -> dict[str, Any]:
+    """双层核验学生填写的正确答案：仅基于原题、知识依据与合理解题过程，严禁根据学校得分反推正确性。"""
+    ans = str(candidate_answer or "").strip()
+    checked_at = datetime.now(timezone.utc).isoformat()
+    if len(ans) < 2 or _PERFUNCTORY_ANSWER_RE.match(ans):
+        return {
+            "status": "rejected",
+            "reason": "填写的答案过短或为无效占位内容，请补充完整解题步骤或规范答案。",
+            "basis": "本地反敷衍规则校验",
+            "checked_at": checked_at,
+        }
+    if not (stem_text and stem_text.strip()):
+        return {
+            "status": "needs_manual_confirm",
+            "reason": "当前缺少已确认原题题干，AI 无法独立核验，请申请管理端人工确认。",
+            "basis": "缺少原题题干上下文",
+            "checked_at": checked_at,
+        }
+    prompt = (
+        f"你是初中【{subject}】教研核验助手。请仅依据【原题题干】与【学科知识依据】核验学生提交的【候选正确答案】是否合理正确。\n"
+        "【红线纪律】\n"
+        "1. 严禁根据任何分数/对错标记反推答案正确性；允许多种等价正确解法或合理表达。\n"
+        "2. 只输出严格 JSON：{\"status\": \"passed|rejected|needs_manual_confirm\", \"reason\": \"...\", \"basis\": \"...\"}\n"
+        f"【考点】{topic}\n"
+        f"【原题题干】{stem_text[:800]}\n"
+        f"【候选正确答案】{ans[:1000]}"
+    )
+    try:
+        raw_reply, _ = _post_chat_completion(
+            [
+                {"role": "system", "content": "你只输出严格 JSON 对象，不做与核验无关的闲聊。"},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.1,
+            max_tokens=300,
+            error_label="正确答案核验",
+        )
+        parsed = json.loads(re.search(r"\{.*\}", raw_reply, flags=re.DOTALL).group(0))
+        st = str(parsed.get("status") or "needs_manual_confirm").strip()
+        if st not in ("passed", "rejected", "needs_manual_confirm"):
+            st = "needs_manual_confirm"
+        return {
+            "status": st,
+            "reason": str(parsed.get("reason") or "已完成双层核验")[:300],
+            "basis": str(parsed.get("basis") or "原题题干与学科知识依据")[:200],
+            "checked_at": checked_at,
+        }
+    except Exception:
+        return {
+            "status": "needs_manual_confirm",
+            "reason": "AI 核验服务暂不可用或返回不确定，请暂存草稿或申请管理端人工确认。",
+            "basis": "降级转人工确认",
+            "checked_at": checked_at,
+        }
+
+
+def build_p2_compatible_reflection_rubric(
+    *,
+    subject: str,
+    stem_text: str | None,
+    student_answer: str | None,
+    correct_answer: str | None,
+    max_points: float,
+    earned_points: float,
+    rubric_source: str = "ai_derived_reflection",
+    official_rubric: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """生成内嵌 P2 validate_rubric() 合法 rubric 的单题复盘采分点结构。"""
+    from decimal import Decimal
+    from . import special_training as p2
+
+    max_dec = Decimal(str(round(float(max_points), 2))).quantize(Decimal("0.01"))
+    if official_rubric is not None:
+        p2.validate_rubric({"rubric": official_rubric}, float(max_dec))
+        rubric = official_rubric
+        source = "school_official"
+        disclaimer = "采用学校官方评分细则。"
+    else:
+        source = "ai_derived_reflection"
+        disclaimer = "AI 辅助采分点（仅供参考，非学校官方评分细则；允许多种等价正确解法）。"
+        # 按总分精确拆分 2 个规范采分步骤，确保 Decimal 累加 100% 严格等于 max_points
+        half = (max_dec / Decimal("2")).quantize(Decimal("0.01"))
+        rem = (max_dec - half).quantize(Decimal("0.01"))
+        steps = [
+            {
+                "id": "s1",
+                "part_id": "p1",
+                "requirement": "准确提取已知条件并建立核心关系式/解题思路",
+                "max_points": float(half) if rem > 0 else float(max_dec),
+                "equivalent": "使用等价定理、图像法或等效表述均予给分",
+                "omission": "未列出关键条件或思路断层扣对应分值",
+            }
+        ]
+        if rem > 0:
+            steps.append(
+                {
+                    "id": "s2",
+                    "part_id": "p1",
+                    "requirement": "规范推导计算并给出完整结论/答句",
+                    "max_points": float(rem),
+                    "equivalent": "等价化简形式或合理有效数字保留均可",
+                    "omission": "计算错误、单位缺失或结论不完整扣对应分值",
+                }
+            )
+        rubric = {
+            "version": "1.0",
+            "basis": "project_training",
+            "parts": [{"id": "p1", "max_points": float(max_dec)}],
+            "steps": steps,
+        }
+        p2.validate_rubric({"rubric": rubric}, float(max_dec))
+
+    has_stu = bool(student_answer and str(student_answer).strip())
+    has_cor = bool(correct_answer and str(correct_answer).strip())
+    if has_stu and has_cor and earned_points < max_points:
+        certainty = "suspected"
+    elif not has_stu:
+        certainty = "uncertain"
+    else:
+        certainty = "confirmed"
+
+    step_evals = [
+        {
+            "step_id": st["id"],
+            "requirement": st["requirement"],
+            "max_points": st["max_points"],
+            "status": "uncertain" if not has_stu else "needs_review",
+            "certainty": certainty,
+            "note": "请对照自身手写作答与参考过程核对本步是否失分（系统绝不编造扣分点）。",
+        }
+        for st in rubric["steps"]
+    ]
+
+    ethics_breakdown = None
+    if subject == "ethics":
+        ethics_breakdown = {
+            "textbook_location": "请确认本设问对应的教材单元/核心观点定位（开卷检索依据）",
+            "knowledge_application": "请对照材料关键词，检查‘观点+材料结合’是否完整落地",
+        }
+
+    return {
+        "rubric_source": source,
+        "ai_disclaimer": disclaimer,
+        "rubric": rubric,
+        "step_evaluations": step_evals,
+        "cause_certainty": certainty,
+        "ethics_breakdown": ethics_breakdown,
+        "targeted_tasks": [
+            {
+                "id": "t1",
+                "label": f"针对薄弱环节重做关键步骤（本题失分 {round(max(0.0, max_points - earned_points), 2):g} 分）",
+                "completed": False,
+            }
+        ],
+        "correction_completed_at": None,
     }
 
 

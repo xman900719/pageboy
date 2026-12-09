@@ -556,7 +556,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     skel_body = skel.json()
     assert skel_body["parser_mode_used"] == "local_text_skeleton"
     assert skel_body["evidence_created"] == 0
-    assert [i["question_label"] for i in skel_body["created_items"]] == ["第1题", "第2题"]
+    assert [i["question_label"] for i in skel_body["created_items"]] == ["1", "2"]
     assert all(i["scoring_origin"] == "ocr_draft" and i["confirmed_by_user"] is False for i in skel_body["created_items"])
     assert profile_knowledge(client, student_auth) == []
 
@@ -663,8 +663,8 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert vis_body["parser_mode_used"].startswith("deepseek_vision:")
     assert vis_body["meta"]["pages_sent"] >= 2
     assert vis_body["meta"]["masked_pages"] == 1
-    assert vis_body["skipped_labels"] == ["第1题"]
-    assert [i["question_label"] for i in vis_body["created_items"]] == ["第2题", "第3题"]
+    assert vis_body["skipped_labels"] == ["1"]
+    assert [i["question_label"] for i in vis_body["created_items"]] == ["2", "3"]
 
     vis_q2_id = vis_body["created_items"][0]["id"]
     vis_q3_id = vis_body["created_items"][1]["id"]
@@ -683,7 +683,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert bad_batch.status_code == 409
     detail_before = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
     by_lbl = {it["question_label"]: it for it in detail_before["items"]}
-    assert by_lbl["第2题"]["confirmed_by_user"] is False
+    assert by_lbl["2"]["confirmed_by_user"] is False
 
     # 批量确认正例
     good_batch = client.post(
@@ -732,8 +732,8 @@ def test_sync_drafts_enrichment_and_replace_guardrails(client, auth, student_aut
     body = synced.json()
     assert body["parser_mode_used"] == "external_local_rules"
     assert body["evidence_created"] == 0
-    assert body["skipped_labels"] == ["第1题"]  # 已确认第1题绝不被外部同步覆盖
-    assert [it["question_label"] for it in body["created_items"]] == ["第4题", "第5题"]
+    assert body["skipped_labels"] == ["1"]  # 已确认1绝不被外部同步覆盖
+    assert [it["question_label"] for it in body["created_items"]] == ["4", "5"]
     assert body["created_items"][0]["draft_confidence"] == "external_sync"
     assert body["created_items"][0]["confirmed_by_user"] is False
 
@@ -752,7 +752,7 @@ def test_sync_drafts_enrichment_and_replace_guardrails(client, auth, student_aut
         headers=auth,
     )
     assert resynced.status_code == 200
-    assert resynced.json()["skipped_labels"] == ["第1题"]
+    assert resynced.json()["skipped_labels"] == ["1"]
     assert resynced.json()["created_items"][0]["earned_points"] == 2.0
 
 

@@ -5,6 +5,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from uuid import uuid4
 from fastapi import FastAPI, Depends, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import delete, or_, select, func, text, update
@@ -28,6 +29,7 @@ from .database import get_db
 from .home import HomeIdentityError, build_school_exam_archive_dir_name
 from . import models as m
 from . import private_files as files
+from . import k12100_incremental_backfill as incremental_backfill
 from . import school_paper_parser as paper_parser
 from . import k12100_backfill
 from . import k12100_report_sync
@@ -484,6 +486,13 @@ def _serialize_school_exam_item(
         "correct_answer_text": i.correct_answer_text,
         "stem_state": i.stem_state,
         "stem_source": i.stem_source,
+        "external_question_id": i.external_question_id,
+        "question_kind": i.question_kind,
+        "scope_excluded": bool(i.scope_excluded),
+        "structured_content": i.structured_content,
+        "answer_states": i.answer_states,
+        "reflection_rubric": i.reflection_rubric,
+        "backfill_conflicts": i.backfill_conflicts,
         "coach_turn_count": coach_turn_count,
     }
     if knowledge_name is not None:
@@ -557,8 +566,12 @@ def _persist_draft_items(
     replace_all_unconfirmed: bool = False,
     replace_matching_unconfirmed: bool = False,
 ) -> tuple[list[m.SchoolExamItem], list[str]]:
-    """落库校考待核对草稿：强制保留 ocr_draft + confirmed_by_user=False，永不覆盖已确认记录。"""
-    incoming_labels = {str(d["question_label"]) for d in draft_dicts if d.get("question_label")}
+    """落库校考待核对草稿：强制保留 ocr_draft + confirmed_by_user=False，规范化判重与防父子题重复计分。"""
+    incoming_canonical = {
+        paper_parser.canonicalize_question_label(str(d["question_label"]))
+        for d in draft_dicts
+        if d.get("question_label")
+    }
     if replace_all_unconfirmed:
         db.execute(
             delete(m.SchoolExamItem).where(
@@ -568,32 +581,48 @@ def _persist_draft_items(
             )
         )
         db.flush()
-    elif replace_matching_unconfirmed and incoming_labels:
-        db.execute(
-            delete(m.SchoolExamItem).where(
+    elif replace_matching_unconfirmed and incoming_canonical:
+        unconf_rows = db.execute(
+            select(m.SchoolExamItem.id, m.SchoolExamItem.question_label).where(
                 m.SchoolExamItem.school_exam_id == exam.id,
                 m.SchoolExamItem.confirmed_by_user.is_(False),
                 m.SchoolExamItem.scoring_origin == "ocr_draft",
-                m.SchoolExamItem.question_label.in_(incoming_labels),
             )
-        )
-        db.flush()
+        ).all()
+        del_ids = [
+            row_id
+            for row_id, raw_lbl in unconf_rows
+            if paper_parser.canonicalize_question_label(raw_lbl) in incoming_canonical
+        ]
+        if del_ids:
+            db.execute(delete(m.SchoolExamItem).where(m.SchoolExamItem.id.in_(del_ids)))
+            db.flush()
 
-    occupied_labels = set(
-        db.execute(
-            select(m.SchoolExamItem.question_label).where(m.SchoolExamItem.school_exam_id == exam.id)
-        ).scalars().all()
-    )
+    existing_rows = db.execute(
+        select(m.SchoolExamItem.question_label, m.SchoolExamItem.confirmed_by_user).where(
+            m.SchoolExamItem.school_exam_id == exam.id
+        )
+    ).all()
+    occupied_canonical = {paper_parser.canonicalize_question_label(lbl) for lbl, _ in existing_rows}
+    confirmed_canonical = {
+        paper_parser.canonicalize_question_label(lbl) for lbl, conf in existing_rows if conf
+    }
     created: list[m.SchoolExamItem] = []
     skipped_labels: list[str] = []
     for entry in draft_dicts:
-        label = str(entry.get("question_label") or "").strip()
-        if not label:
+        raw_label = str(entry.get("question_label") or "").strip()
+        if not raw_label:
             continue
-        if label in occupied_labels:
+        label = paper_parser.canonicalize_question_label(raw_label)
+        parent_lbl = paper_parser.parent_question_label(label)
+        has_confirmed_parent = bool(parent_lbl and parent_lbl in confirmed_canonical)
+        has_confirmed_child = any(
+            paper_parser.parent_question_label(c) == label for c in confirmed_canonical
+        )
+        if label in occupied_canonical or has_confirmed_parent or has_confirmed_child:
             skipped_labels.append(label)
             continue
-        occupied_labels.add(label)
+        occupied_canonical.add(label)
         earned = float(entry.get("earned_points") or 0.0)
         max_pts = float(entry.get("max_points") or 2.0)
         err_cat = entry.get("error_category") if earned < max_pts else None
@@ -882,6 +911,7 @@ def parse_school_exam_drafts(
                 text, item_subj, _catalog_for(item_subj), attachment_id=item["id"]
             ):
                 row = _prefix_if_all(item_subj, raw_row)
+                row["question_label"] = paper_parser.canonicalize_question_label(row["question_label"])
                 if row["question_label"] not in seen_lbls:
                     seen_lbls.add(row["question_label"])
                     combined.append(row)
@@ -916,6 +946,7 @@ def parse_school_exam_drafts(
                     meta["model"] = sub_meta.get("model")
                     for raw_row in sub_items:
                         row = _prefix_if_all(vis_subj, raw_row)
+                        row["question_label"] = paper_parser.canonicalize_question_label(row["question_label"])
                         if row["question_label"] not in seen_v_lbls:
                             seen_v_lbls.add(row["question_label"])
                             draft_items.append(row)
@@ -984,6 +1015,79 @@ def sync_school_exam_drafts(
         "skipped_labels": skipped_labels,
         "evidence_created": 0,
     }
+
+
+@app.post("/api/school-exams/{exam_id}/incremental-backfill")
+def incremental_backfill_school_exam(
+    exam_id: str,
+    payload: SchoolExamIncrementalBackfillIn,
+    owner: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """非破坏性增量补全 K12100 题型/作答/答案/外部题号及听口排除标记，保证幂等与冲突保留。"""
+    exam = db.get(m.SchoolExam, exam_id)
+    if exam is None or exam.learner_id != owner:
+        raise HTTPException(404, detail="exam not found")
+    return incremental_backfill.run_incremental_backfill(
+        db, exam, payload.bundle or {}, dry_run=payload.dry_run
+    )
+
+
+@app.post("/api/school-exams/{exam_id}/audit-duplicates")
+def audit_duplicates_school_exam(
+    exam_id: str,
+    payload: SchoolExamAuditDuplicatesIn,
+    owner: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """审计并受控清理确认无效的重复草稿（先落快照，父子题冲突与独立草稿交待核实队列）。"""
+    exam = db.get(m.SchoolExam, exam_id)
+    if exam is None or exam.learner_id != owner:
+        raise HTTPException(404, detail="exam not found")
+    return incremental_backfill.audit_and_clean_duplicate_drafts(
+        db, exam, dry_run=payload.dry_run
+    )
+
+
+@app.post("/api/school-exams/{exam_id}/items/{item_id}/resolve-conflict")
+def resolve_item_backfill_conflict(
+    exam_id: str,
+    item_id: str,
+    payload: SchoolExamResolveConflictIn,
+    owner: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """管理端裁决单题增量补全冲突：保留原值或采纳 K12100 来值。"""
+    exam = db.get(m.SchoolExam, exam_id)
+    if exam is None or exam.learner_id != owner:
+        raise HTTPException(404, detail="exam not found")
+    item = db.get(m.SchoolExamItem, item_id)
+    if item is None or item.school_exam_id != exam.id:
+        raise HTTPException(404, detail="item not found")
+    conflicts = list(item.backfill_conflicts or [])
+    matched = None
+    for c in conflicts:
+        if c.get("field") == payload.field and not c.get("resolved"):
+            if payload.incoming_value is None or str(c.get("incoming_value")) == str(payload.incoming_value):
+                matched = c
+                break
+    if matched is None:
+        raise HTTPException(404, detail="CONFLICT_NOT_FOUND")
+    if payload.action == "accept_incoming":
+        val = matched.get("incoming_value")
+        if payload.field == "student_answer_text":
+            item.student_answer_text = str(val or "") or None
+        elif payload.field == "correct_answer_text":
+            item.correct_answer_text = str(val or "") or None
+        elif payload.field == "earned_points" and val is not None:
+            item.earned_points = float(val)
+    matched["resolved"] = True
+    matched["resolution"] = payload.action
+    matched["resolved_at"] = datetime.now(timezone.utc).isoformat()
+    item.backfill_conflicts = conflicts
+    db.commit()
+    db.refresh(item)
+    return _serialize_school_exam_item(item)
 
 
 @app.get("/api/school-exams/k12100-sync/status")
@@ -1924,11 +2028,54 @@ def extract_school_exam_item_stems(
                     raise HTTPException(500, detail="VISION_PARSER_UNAVAILABLE") from exc
                 ai_unavailable_reason = "VISION_PARSER_UNAVAILABLE"
             else:
+                batch_id = uuid4().hex
                 for row in remaining:
                     hit = extracted.get(row.question_label)
                     if hit and hit.get("stem_text"):
                         row.stem_text = hit["stem_text"]
                         row.student_answer_text = hit.get("student_answer_text")
+                        if hit.get("question_kind") and not row.question_kind:
+                            row.question_kind = hit["question_kind"]
+                        if hit.get("structured_content"):
+                            row.structured_content = hit["structured_content"]
+                            sm_grp = hit["structured_content"].get("shared_material_group")
+                            sm_txt = hit["structured_content"].get("shared_material_text")
+                            if sm_grp and sm_txt:
+                                exists_sm = db.execute(
+                                    select(m.SchoolExamItemAsset).where(
+                                        m.SchoolExamItemAsset.school_exam_id == exam_id,
+                                        m.SchoolExamItemAsset.material_group_key == sm_grp,
+                                        m.SchoolExamItemAsset.asset_kind == "shared_material",
+                                    )
+                                ).scalar_one_or_none()
+                                if exists_sm is None:
+                                    db.add(
+                                        m.SchoolExamItemAsset(
+                                            school_exam_id=exam_id,
+                                            school_exam_item_id=None,
+                                            material_group_key=sm_grp,
+                                            asset_kind="shared_material",
+                                            material_text=sm_txt,
+                                            batch_id=batch_id,
+                                        )
+                                    )
+                        for crop in hit.get("derived_crops") or []:
+                            png_bytes = crop.get("png_bytes") or b""
+                            if not png_bytes:
+                                continue
+                            skey = files.write_blob(png_bytes)
+                            db.add(
+                                m.SchoolExamItemAsset(
+                                    school_exam_id=exam_id,
+                                    school_exam_item_id=row.id,
+                                    asset_kind=str(crop.get("asset_kind") or "stem_figure"),
+                                    storage_key=skey,
+                                    sha256=sha256(png_bytes).hexdigest(),
+                                    bbox_json=crop.get("bbox_json"),
+                                    source_attachment_id=crop.get("source_attachment_id"),
+                                    batch_id=batch_id,
+                                )
+                            )
                         row.stem_state = "vision_draft"
                         row.stem_source = "vision"
                         row.stem_state_at = m.now()
@@ -1995,6 +2142,13 @@ def patch_school_exam_item_stem(
         edited = True
     if "correct_answer_text" in payload.model_fields_set and payload.correct_answer_text != item.correct_answer_text:
         item.correct_answer_text = payload.correct_answer_text
+        states = dict(item.answer_states or {})
+        if payload.correct_answer_text:
+            states["correct_answer_state"] = "verified_manual"
+            states["correct_answer_source"] = "owner_confirmed"
+        else:
+            states["correct_answer_state"] = "missing"
+        item.answer_states = states
         edited = True
     if edited:
         item.stem_source = "owner_edited"
@@ -2011,6 +2165,79 @@ def patch_school_exam_item_stem(
     db.commit()
     db.refresh(item)
     return _serialize_school_exam_items_with_names(db, exam.subject, [item])[0]
+
+
+@app.post("/api/school-exams/{exam_id}/items/{item_id}/recrop")
+def recrop_school_exam_item_asset(
+    exam_id: str,
+    item_id: str,
+    payload: SchoolExamRecropIn,
+    owner: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """管理端按归一化坐标对已脱敏派生图或源页执行微调重裁（生成新 batch_id 资产）。"""
+    exam = db.get(m.SchoolExam, exam_id)
+    if exam is None or exam.learner_id != owner:
+        raise HTTPException(404, detail="exam not found")
+    item = db.get(m.SchoolExamItem, item_id)
+    if item is None or item.school_exam_id != exam_id:
+        raise HTTPException(404, detail="item not found")
+    asset = db.get(m.SchoolExamItemAsset, payload.asset_id)
+    if asset is None or asset.school_exam_id != exam_id or not asset.storage_key:
+        raise HTTPException(404, detail="asset not found")
+    src_path = files.blob_path(asset.storage_key)
+    if not src_path.exists():
+        raise HTTPException(404, detail="asset blob missing")
+    cropped_bytes = paper_parser.crop_normalized_region(src_path.read_bytes(), payload.bbox_norm)
+    new_key = files.write_blob(cropped_bytes)
+    new_asset = m.SchoolExamItemAsset(
+        school_exam_id=exam_id,
+        school_exam_item_id=item.id,
+        asset_kind=asset.asset_kind,
+        storage_key=new_key,
+        sha256=sha256(cropped_bytes).hexdigest(),
+        bbox_json={"bbox_norm": payload.bbox_norm, "parent_asset_id": asset.id},
+        source_attachment_id=asset.source_attachment_id,
+        batch_id=uuid4().hex,
+    )
+    db.add(new_asset)
+    db.commit()
+    db.refresh(new_asset)
+    return {
+        "asset_id": new_asset.id,
+        "asset_kind": new_asset.asset_kind,
+        "batch_id": new_asset.batch_id,
+        "bbox_json": new_asset.bbox_json,
+    }
+
+
+@app.post("/api/school-exams/{exam_id}/assets/rollback-batch/{batch_id}")
+def rollback_school_exam_asset_batch(
+    exam_id: str,
+    batch_id: str,
+    owner: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """按 batch_id 精准回滚单批派生图像，绝不误删其他批次有效资产。"""
+    exam = db.get(m.SchoolExam, exam_id)
+    if exam is None or exam.learner_id != owner:
+        raise HTTPException(404, detail="exam not found")
+    rows = list(
+        db.execute(
+            select(m.SchoolExamItemAsset).where(
+                m.SchoolExamItemAsset.school_exam_id == exam_id,
+                m.SchoolExamItemAsset.batch_id == batch_id,
+            )
+        ).scalars().all()
+    )
+    deleted = 0
+    for row in rows:
+        if row.storage_key:
+            files.blob_path(row.storage_key).unlink(missing_ok=True)
+        db.delete(row)
+        deleted += 1
+    db.commit()
+    return {"exam_id": exam_id, "batch_id": batch_id, "deleted_assets": deleted}
 
 
 @app.post("/api/school-exams/{exam_id}/confirm-stems", response_model=SchoolExamStemsConfirmOut)

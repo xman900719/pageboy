@@ -512,6 +512,63 @@ export interface StudentSchoolReflectionItem {
   return_reason?: string | null
   ai_audit_mode?: string | null
   coach_turn_count?: number
+  question_kind?: 'objective' | 'subjective' | 'unknown' | null
+  structured_content?: {
+    options?: string[]
+    shared_material_group?: string | null
+    shared_material_text?: string | null
+    render_mode?: 'structured' | 'image_fallback'
+    extraction_confidence?: 'high' | 'medium' | 'low'
+  } | null
+  answer_states?: {
+    student_answer_state?: string
+    student_answer_source?: string
+    correct_answer_state?: string
+    correct_answer_source?: string
+    correct_answer_verify?: {
+      status: string
+      reason: string
+      basis: string
+      checked_at: string
+    }
+  } | null
+  reflection_rubric?: {
+    rubric_source: 'school_official' | 'ai_derived_reflection'
+    ai_disclaimer: string
+    rubric: Record<string, unknown>
+    step_evaluations: Array<{
+      step_id: string
+      requirement: string
+      max_points: number
+      status: string
+      certainty?: string
+      note?: string
+    }>
+    cause_certainty?: string
+    ethics_breakdown?: {
+      textbook_location: string
+      knowledge_application: string
+    } | null
+    targeted_tasks: Array<{ id: string; label: string; completed: boolean }>
+    correction_completed_at?: string | null
+  } | null
+  assets?: Array<{
+    id: string
+    asset_kind: string
+    material_group_key?: string | null
+    material_text?: string | null
+    bbox_json?: Record<string, unknown> | null
+    batch_id: string
+  }>
+  capability_boundary?: {
+    reflection_completed: boolean
+    targeted_correction_completed: boolean
+    targeted_practice_completed: boolean
+    independent_verification_passed: boolean | null
+    independent_verification_supported: boolean
+    training_entry_mode: 'math_function' | 'ethics_open_book' | 'practice_view_only'
+    boundary_label: string
+  } | null
 }
 
 export interface StudentSchoolReflectionsPayload {
@@ -1348,10 +1405,61 @@ export interface Client {
   patchSchoolExamItemStem(
     examId: string,
     itemId: string,
-    input: { stem_text?: string | null; student_answer_text?: string | null; confirm?: boolean },
+    input: {
+      stem_text?: string | null
+      student_answer_text?: string | null
+      correct_answer_text?: string | null
+      confirm?: boolean
+    },
   ): Promise<SchoolExamItem>
   confirmSchoolExamStems(examId: string): Promise<{ confirmed_count: number }>
   schoolExamReflections(subject?: SchoolSubject): Promise<StudentSchoolReflectionsPayload>
+  updateSchoolExamAnswerDraft(
+    itemId: string,
+    input: { correct_answer_text?: string | null; action: 'save_draft' | 'verify' | 'request_manual_confirm' },
+  ): Promise<{ item_id: string; correct_answer_text?: string | null; answer_states?: Record<string, unknown> }>
+  diagnoseSchoolExamRubric(
+    itemId: string,
+    input?: { rubric_source?: 'school_official' | 'ai_derived_reflection' },
+  ): Promise<{ item_id: string; reflection_rubric: NonNullable<StudentSchoolReflectionItem['reflection_rubric']> }>
+  updateSchoolExamRubricDraft(
+    itemId: string,
+    input: {
+      step_evaluations?: Array<Record<string, unknown>>
+      targeted_tasks?: Array<Record<string, unknown>>
+      mark_correction_completed?: boolean
+    },
+  ): Promise<{ item_id: string; reflection_rubric: NonNullable<StudentSchoolReflectionItem['reflection_rubric']> }>
+  fetchSchoolExamItemAssetBlob(itemId: string, assetId: string): Promise<Blob>
+  incrementalBackfillSchoolExam(
+    examId: string,
+    input: { dry_run?: boolean; bundle?: Record<string, unknown> },
+  ): Promise<{
+    dry_run: boolean
+    exam_id: string
+    matched_records: number
+    filled: number
+    conflicts_added: number
+    skipped_unchanged: number
+    scope_excluded_marked: number
+  }>
+  auditDuplicatesSchoolExam(
+    examId: string,
+    input: { dry_run?: boolean },
+  ): Promise<{
+    dry_run: boolean
+    exam_id: string
+    duplicate_candidates: number
+    deleted_duplicates: number
+    protected_with_valid_info: number
+    parent_child_conflict_count: number
+    standalone_unconfirmed_count: number
+  }>
+  resolveSchoolExamItemConflict(
+    examId: string,
+    itemId: string,
+    input: { field: string; action: 'keep_existing' | 'accept_incoming'; incoming_value?: unknown },
+  ): Promise<SchoolExamItem>
   submitSchoolExamReflection(
     itemId: string,
     input: { errorCategory: SchoolErrorCategory; stuckPoint: string; fixStrategy: string },
@@ -1743,6 +1851,26 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
           ? `/api/student/school-exam-reflections?subject=${encodeURIComponent(subject)}`
           : '/api/student/school-exam-reflections',
       ),
+    updateSchoolExamAnswerDraft: (itemId, input) =>
+      call(`/api/student/school-exam-reflections/${encodeURIComponent(itemId)}/answer-draft`, 'PUT', input),
+    diagnoseSchoolExamRubric: (itemId, input = {}) =>
+      call(`/api/student/school-exam-reflections/${encodeURIComponent(itemId)}/rubric-diagnose`, 'POST', input),
+    updateSchoolExamRubricDraft: (itemId, input) =>
+      call(`/api/student/school-exam-reflections/${encodeURIComponent(itemId)}/rubric-draft`, 'PUT', input),
+    fetchSchoolExamItemAssetBlob: async (itemId, assetId) => {
+      const res = await fetch(
+        `/api/student/school-exam-reflections/${encodeURIComponent(itemId)}/assets/${encodeURIComponent(assetId)}`,
+        { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' },
+      )
+      if (!res.ok) throw new Error(`HTTP_${res.status}`)
+      return res.blob()
+    },
+    incrementalBackfillSchoolExam: (examId, input) =>
+      call(`/api/school-exams/${encodeURIComponent(examId)}/incremental-backfill`, 'POST', input),
+    auditDuplicatesSchoolExam: (examId, input) =>
+      call(`/api/school-exams/${encodeURIComponent(examId)}/audit-duplicates`, 'POST', input),
+    resolveSchoolExamItemConflict: (examId, itemId, input) =>
+      call(`/api/school-exams/${encodeURIComponent(examId)}/items/${encodeURIComponent(itemId)}/resolve-conflict`, 'POST', input),
     submitSchoolExamReflection: (itemId, { errorCategory, stuckPoint, fixStrategy }) =>
       call<StudentSchoolReflectionItem>(
         `/api/student/school-exam-reflections/${encodeURIComponent(itemId)}`,

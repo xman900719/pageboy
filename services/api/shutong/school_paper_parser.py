@@ -282,6 +282,46 @@ def normalize_question_label(raw: str) -> str:
     return text[:160]
 
 
+def canonicalize_question_label(raw: str) -> str:
+    """将题号规范化为判重与存储统一的 `<学科>·<题号>` 或 `<题号>` 形式（如 '数学·第1题' -> '数学·1'）。"""
+    text = re.sub(r"\s+", "", str(raw or "")).strip("．.、:：")
+    if not text:
+        return "未命名题"
+    prefix = ""
+    body = text
+    if "·" in text:
+        subj, rest = text.split("·", 1)
+        prefix = f"{subj}·"
+        body = rest
+    body = body.replace("（", "(").replace("）", ")")
+    # 处理如 '第五大题·文段表达(第38题)'
+    m_sec = re.search(r"\(第(\d{1,3})题\)$", body)
+    if m_sec and ("大题" in body or "表达" in body or "·" in body):
+        return f"{prefix}{int(m_sec.group(1))}"[:160]
+    # 处理 '第22(1)题' / '第24题(2)' / '第24(3)①' / '第1题' / '1'
+    m_full = re.fullmatch(r"第?(\d{1,3})题?((?:\([^\)]+\)|[①②③④⑤⑥⑦⑧⑨⑩])*)题?", body)
+    if m_full:
+        num = int(m_full.group(1))
+        tail = m_full.group(2) or ""
+        return f"{prefix}{num}{tail}"[:160]
+    return f"{prefix}{body}"[:160]
+
+
+def parent_question_label(canonical: str) -> str | None:
+    """若规范化题号为小题（如 '数学·24(1)' 或 '数学·24(3)①'），返回所属大题号 '数学·24'。"""
+    if not canonical:
+        return None
+    prefix = ""
+    body = canonical
+    if "·" in canonical:
+        subj, body = canonical.split("·", 1)
+        prefix = f"{subj}·"
+    m = re.fullmatch(r"(\d{1,3})(?:\([^\)]+\)|[①②③④⑤⑥⑦⑧⑨⑩])+", body)
+    if m:
+        return f"{prefix}{int(m.group(1))}"
+    return None
+
+
 def _tokenize_chinese_text(text: str) -> set[str]:
     """提取简单稳定的中英文 bigram 与词片用于本地知识点相似度打分。"""
     cleaned = re.sub(r"[^\u4e00-\u9fffA-Za-z0-9]+", " ", text or "").lower()
@@ -1015,6 +1055,127 @@ def _looks_like_answer_sheet(filename: str, data: bytes, first_page_path: Path |
     return False
 
 
+_PII_KEYWORDS = ("姓名", "考号", "准考证", "班级", "学校", "条形码", "学号", "考场", "座位")
+
+
+def _run_tesseract_osd_and_tsv(im: Image.Image) -> tuple[int, float, list[dict[str, Any]]]:
+    """本地离线运行 tesseract osd 朝向检测与 chi_sim+eng TSV 坐标识别。"""
+    with TemporaryDirectory(prefix="pageboy-pii-") as td:
+        img_path = Path(td) / "page.png"
+        im.save(img_path, format="PNG")
+        osd = subprocess.run(
+            ["tesseract", str(img_path), "stdout", "--psm", "0", "-l", "osd"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        rot, conf = 0, 0.0
+        for line in (osd.stdout or "").splitlines():
+            if line.startswith("Rotate:"):
+                rot = int(line.split(":", 1)[1].strip())
+            elif line.startswith("Orientation confidence:"):
+                conf = float(line.split(":", 1)[1].strip())
+
+        im_up = im.rotate(-rot, expand=True) if (rot in (90, 180, 270) and conf >= 0.5) else im
+        up_path = Path(td) / "upright.png"
+        im_up.save(up_path, format="PNG")
+        tsv_res = subprocess.run(
+            ["tesseract", str(up_path), "stdout", "-l", "chi_sim+eng", "--psm", "6", "tsv"],
+            capture_output=True,
+            text=True,
+            timeout=25,
+        )
+    rows: list[dict[str, Any]] = []
+    for line in (tsv_res.stdout or "").splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        txt = parts[11].strip()
+        if not txt:
+            continue
+        rows.append(
+            {
+                "text": txt,
+                "left": int(parts[6]),
+                "top": int(parts[7]),
+                "width": int(parts[8]),
+                "height": int(parts[9]),
+            }
+        )
+    return rot, conf, rows
+
+
+def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
+    """离线 tesseract 朝向校正 + 全页多区域 PII 脱敏 + 脱敏后二次核验；无法确认安全时返回 safe=False。"""
+    with Image.open(BytesIO(png_bytes)) as raw_im:
+        im = raw_im.convert("RGB")
+    try:
+        rot, conf, tsv = _run_tesseract_osd_and_tsv(im)
+    except Exception as exc:
+        return b"", {"safe": False, "reason": f"tesseract_unavailable:{exc}"}
+
+    im_up = im.rotate(-rot, expand=True) if (rot in (90, 180, 270) and conf >= 0.5) else im.copy()
+    w, h = im_up.size
+    draw = ImageDraw.Draw(im_up)
+    pre_hits: list[str] = []
+    for item in tsv:
+        txt = item["text"]
+        if any(k in txt for k in _PII_KEYWORDS) or re.search(r"\d{8,}", txt):
+            pre_hits.append(txt)
+            x0 = max(0, item["left"] - 60)
+            y0 = max(0, item["top"] - 25)
+            x1 = min(w, item["left"] + item["width"] + 260)
+            y1 = min(h, item["top"] + item["height"] + 35)
+            draw.rectangle([(x0, y0), (x1, y1)], fill=(255, 255, 255))
+
+    # 额外遮盖顶部 HEADER_MASK_RATIO 栏位，消除未识别手写姓名或条形码残留
+    draw.rectangle([(0, 0), (w, max(1, int(h * HEADER_MASK_RATIO)))], fill=(255, 255, 255))
+
+    # 脱敏后二次核验
+    try:
+        _, _, post_tsv = _run_tesseract_osd_and_tsv(im_up)
+    except Exception as exc:
+        return b"", {"safe": False, "reason": f"post_verify_failed:{exc}"}
+
+    post_hits = [
+        it["text"]
+        for it in post_tsv
+        if any(k in it["text"] for k in _PII_KEYWORDS) or re.search(r"\d{8,}", it["text"])
+    ]
+    if post_hits:
+        return b"", {"safe": False, "reason": "pii_residual_detected", "post_hits": post_hits}
+
+    out = BytesIO()
+    im_up.save(out, format="PNG")
+    return out.getvalue(), {
+        "safe": True,
+        "osd_rotate": rot,
+        "osd_conf": conf,
+        "pre_hits": pre_hits,
+        "post_hits": [],
+    }
+
+
+def crop_normalized_region(png_bytes: bytes, bbox_norm: list[float]) -> bytes:
+    """按 [x0, y0, x1, y1] 归一化坐标（0..1 或 0..1000）安全裁剪派生图。"""
+    if len(bbox_norm) != 4:
+        raise ValueError("bbox_norm must have 4 coordinates")
+    vals = [float(v) for v in bbox_norm]
+    scale = 1000.0 if max(vals) > 1.0 else 1.0
+    x0_n, y0_n, x1_n, y1_n = [max(0.0, min(1.0, v / scale)) for v in vals]
+    with Image.open(BytesIO(png_bytes)) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        left = max(0, min(w - 1, int(round(x0_n * w))))
+        top = max(0, min(h - 1, int(round(y0_n * h))))
+        right = max(left + 1, min(w, int(round(x1_n * w))))
+        bottom = max(top + 1, min(h, int(round(y1_n * h))))
+        cropped = rgb.crop((left, top, right, bottom))
+        out = BytesIO()
+        cropped.save(out, format="PNG")
+        return out.getvalue()
+
+
 def mask_top_student_header(png_bytes: bytes, ratio: float = HEADER_MASK_RATIO) -> bytes:
     """将图片顶部指定比例（默认 24%）遮白脱敏，用于屏蔽学生姓名、班级与座位号 PII。"""
     clamped_ratio = max(0.05, min(0.5, float(ratio)))
@@ -1042,7 +1203,12 @@ def _encode_vision_frame(
     if mask_header:
         buf = BytesIO()
         rgb.save(buf, format="PNG")
-        with Image.open(BytesIO(mask_top_student_header(buf.getvalue()))) as masked_im:
+        redacted_bytes, redaction_meta = redact_sheet_image_offline(buf.getvalue())
+        if not redaction_meta.get("safe"):
+            raise VisionParserUnavailableError(
+                f"PII_REDACTION_UNVERIFIED:{redaction_meta.get('reason', 'unknown')}"
+            )
+        with Image.open(BytesIO(redacted_bytes)) as masked_im:
             rgb = masked_im.convert("RGB")
 
     if compress_jpeg:
@@ -1491,10 +1657,10 @@ def extract_lost_item_stems_with_deepseek(
         f"你是严谨的初中【{subject_cn}】教研辅助助手。请查看上传的学校考试原卷与（或）学生答题卡图像，"
         f"仅转写以下指定失分题号的题干与学生作答：{labels_text}。\n"
         "【硬性纪律】\n"
-        "1. 只输出严格 JSON 对象，格式为 {\"stems\": [{\"question_label\": \"...\", \"stem\": \"...\", \"student_answer\": \"...或null\"}]}。\n"
+        "1. 只输出严格 JSON 对象，格式为 {\"stems\": [{\"question_label\": \"...\", \"question_kind\": \"objective|subjective|unknown\", \"stem\": \"...\", \"options\": [\"A. ...\"], \"shared_material_group\": \"M1或null\", \"shared_material_text\": \"共用材料原文或null\", \"student_answer\": \"...或null\", \"confidence\": \"high|medium|low\", \"page_index\": 1, \"question_bbox\": [x0,y0,x1,y1], \"figure_bbox\": [x0,y0,x1,y1], \"handwriting_bbox\": [x0,y0,x1,y1]}]}。\n"
         "2. question_label 请保留原始题号（如 \"8\" 或 \"第8题\"）；找不到的题号不要编造，直接省略。\n"
-        "3. stem：逐字转写原题题干（750字以内），数学/物理公式使用 $...$ 或 $$...$$ LaTeX 写法（JSON 字符串内所有 LaTeX 反斜杠必须双写，例如 \\\\frac、\\\\sqrt、\\\\triangle、\\\\angle）；若题干含几何图/电路图/图表，在对应位置写 [图：简述关键已知条件]；语文/英语长阅读理解可写“材料概要（120字内）+ 设问原文”。\n"
-        "4. student_answer：若能在答题卡或卷面上看清学生针对该题号的作答笔迹（含划掉重写的痕迹），请客观转写（350字以内）；若未上传答题卡、未作答或字迹看不清，填 null。\n"
+        "3. stem：逐字转写原题题干（750字以内），数学/物理公式使用 $...$ 或 $$...$$ LaTeX 写法（JSON 字符串内所有 LaTeX 反斜杠必须双写，例如 \\\\frac、\\\\sqrt、\\\\triangle、\\\\angle）；若题干含几何图/电路图/图表，在对应位置写 [图：简述关键已知条件] 并尽可能给出 figure_bbox（0..1000 归一化坐标）；语文/英语共用阅读材料请填 shared_material_group 与 shared_material_text。\n"
+        "4. student_answer：若能在答题卡或卷面上看清学生针对该题号的作答笔迹（含划掉重写的痕迹），请客观转写（350字以内）并尽量给出 handwriting_bbox（0..1000）；若未上传答题卡、未作答或字迹看不清，填 null。\n"
         "5. 严禁解答题目、推算正确答案、给出解题思路或评价对错；不要输出“参考答案”“解析”字样，也不要用 Markdown 代码块包裹 JSON。\n"
     )
 
@@ -1563,9 +1729,59 @@ def extract_lost_item_stems_with_deepseek(
         ans = str(raw_ans).strip()[:400] if raw_ans is not None else None
         if ans == "":
             ans = None
+        conf = str(entry.get("confidence") or "high").strip().lower()
+        if conf not in ("high", "medium", "low"):
+            conf = "medium"
+        q_kind = str(entry.get("question_kind") or "").strip().lower()
+        if q_kind not in ("objective", "subjective", "unknown"):
+            q_kind = "unknown"
+        options = [str(o).strip() for o in (entry.get("options") or []) if str(o).strip()]
+        sm_group = str(entry.get("shared_material_group") or "").strip() or None
+        sm_text = str(entry.get("shared_material_text") or "").strip() or None
+        derived_crops: list[dict[str, Any]] = []
+        p_idx = int(entry.get("page_index") or 1) - 1
+        frame_obj = frames[p_idx] if 0 <= p_idx < len(frames) else frames[0]
+        frame_bytes = b""
+        du = str(frame_obj.get("data_url") or "")
+        if "," in du:
+            try:
+                frame_bytes = base64.b64decode(du.split(",", 1)[1])
+            except Exception:
+                frame_bytes = b""
+
+        def _try_crop(bbox_key: str, asset_kind: str) -> None:
+            bbox = entry.get(bbox_key)
+            if frame_bytes and isinstance(bbox, list) and len(bbox) == 4:
+                try:
+                    png_crop = crop_normalized_region(frame_bytes, bbox)
+                    derived_crops.append(
+                        {
+                            "asset_kind": asset_kind,
+                            "png_bytes": png_crop,
+                            "bbox_json": {"bbox_norm": bbox, "page": frame_obj.get("page")},
+                            "source_attachment_id": frame_obj.get("attachment_id"),
+                        }
+                    )
+                except Exception:
+                    pass
+
+        _try_crop("figure_bbox", "stem_figure")
+        if conf == "low":
+            _try_crop("question_bbox", "stem_fallback_crop")
+        _try_crop("handwriting_bbox", "handwriting_crop")
+
         result[target_lbl] = {
             "stem_text": stem[:800],
             "student_answer_text": ans,
+            "question_kind": q_kind,
+            "structured_content": {
+                "options": options,
+                "shared_material_group": sm_group,
+                "shared_material_text": sm_text,
+                "render_mode": "image_fallback" if conf == "low" else "structured",
+                "extraction_confidence": conf,
+            },
+            "derived_crops": derived_crops,
         }
     return result
 

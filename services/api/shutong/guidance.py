@@ -516,7 +516,7 @@ def _aggregate_recurring_losses(
         confirmed = [
             it
             for it in (ex.get("items") or [])
-            if it.get("confirmed_by_user") and float(it.get("max_points", 0.0)) > 0
+            if it.get("confirmed_by_user") and not it.get("scope_excluded") and float(it.get("max_points", 0.0)) > 0
         ]
         if confirmed:
             exams_with_confirmed_items += 1
@@ -614,9 +614,11 @@ def analyze_school_exam_errors(
     confirmed_items = [
         it
         for it in exam_items
-        if it.get("confirmed_by_user") and float(it.get("max_points", 0.0)) > 0
+        if it.get("confirmed_by_user") and not it.get("scope_excluded") and float(it.get("max_points", 0.0)) > 0
     ]
-    unconfirmed_draft_count = sum(1 for it in exam_items if not it.get("confirmed_by_user"))
+    unconfirmed_draft_count = sum(
+        1 for it in exam_items if not it.get("confirmed_by_user") and not it.get("scope_excluded")
+    )
 
     # 合并本场与同科历史场次（按 exam_id 去重，确保无论调用方是否已含本场都能精确统计跨场次重复扣分）
     exams_by_id: dict[str, dict] = {}

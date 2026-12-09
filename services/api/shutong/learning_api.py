@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -62,6 +63,9 @@ from .schemas import (
     SchoolCoachStartIn,
     SchoolCoachTurnOut,
     SchoolExamSubject,
+    StudentAnswerDraftIn,
+    StudentRubricDiagnoseIn,
+    StudentRubricDraftIn,
     StudentSchoolReflectionItemOut,
     StudentSchoolReflectionsResponseOut,
     StudentSchoolReflectionSubmitIn,
@@ -139,6 +143,7 @@ def get_evidence(
                 m.SchoolExam.learner_id == learner_id,
                 m.SchoolExam.subject.in_([subject, "all"]),
                 m.SchoolExamItem.confirmed_by_user.is_(True),
+                m.SchoolExamItem.scope_excluded.is_(False),
                 m.SchoolExamItem.max_points > 0,
             )
         ).all()
@@ -537,6 +542,7 @@ def create_practice_session(
         source = db.get(m.SchoolExamItem, item_id)
         exam = db.get(m.SchoolExam, source.school_exam_id) if source else None
         if (exam is None or exam.learner_id != owner or not source.confirmed_by_user
+                or source.scope_excluded
                 or not item_matches_subject(exam, source, payload.subject)):
             raise HTTPException(404, detail="SCHOOL_ITEM_NOT_FOUND")
         if not payload.focus_knowledge_code:
@@ -1384,6 +1390,7 @@ def list_student_school_exam_reflections(
         .where(
             m.SchoolExam.learner_id == student,
             m.SchoolExamItem.confirmed_by_user.is_(True),
+            m.SchoolExamItem.scope_excluded.is_(False),
             m.SchoolExamItem.max_points > 0,
             m.SchoolExamItem.earned_points < m.SchoolExamItem.max_points,
         )
@@ -1404,6 +1411,27 @@ def list_student_school_exam_reflections(
     out_items: list[StudentSchoolReflectionItemOut] = []
 
     item_ids = [pair[0].id for pair in filtered_rows]
+    exam_ids = list({pair[1].id for pair in filtered_rows})
+    assets_by_item: dict[str, list[dict[str, Any]]] = {}
+    shared_assets_by_exam_group: dict[tuple[str, str], dict[str, Any]] = {}
+    if exam_ids:
+        asset_rows = db.execute(
+            select(m.SchoolExamItemAsset).where(m.SchoolExamItemAsset.school_exam_id.in_(exam_ids))
+        ).scalars().all()
+        for ar in asset_rows:
+            safe_meta = {
+                "id": ar.id,
+                "asset_kind": ar.asset_kind,
+                "material_group_key": ar.material_group_key,
+                "material_text": ar.material_text,
+                "bbox_json": ar.bbox_json,
+                "batch_id": ar.batch_id,
+            }
+            if ar.school_exam_item_id:
+                assets_by_item.setdefault(ar.school_exam_item_id, []).append(safe_meta)
+            elif ar.material_group_key:
+                shared_assets_by_exam_group[(ar.school_exam_id, ar.material_group_key)] = safe_meta
+
     coach_turn_counts: dict[str, int] = {}
     if item_ids:
         cnt_rows = db.execute(
@@ -1443,6 +1471,33 @@ def list_student_school_exam_reflections(
             item.correct_answer_text if is_stem_confirmed and item.correct_answer_text else None
         )
 
+        item_assets = list(assets_by_item.get(item.id, []))
+        sm_grp = (item.structured_content or {}).get("shared_material_group")
+        if sm_grp and (exam.id, sm_grp) in shared_assets_by_exam_group:
+            item_assets.append(shared_assets_by_exam_group[(exam.id, sm_grp)])
+
+        is_math_func = effective_subject == "math" and "func" in str(item.knowledge_id or "").lower()
+        if is_math_func:
+            training_entry_mode = "math_function"
+            boundary_label = "支持数学函数专项（含限时独立未见题 85% Step Rubric 检验，需保留题池发布）"
+        elif effective_subject == "ethics":
+            training_entry_mode = "ethics_open_book"
+            boundary_label = "支持道法开卷四步训练与教材索引自检（暂无限时独立达标检验）"
+        else:
+            training_entry_mode = "practice_view_only"
+            boundary_label = "支持知识点定向练习与自评（暂无独立检验题池，不将普通练习认定为能力达标）"
+
+        rubric_obj = item.reflection_rubric or {}
+        capability_boundary = {
+            "reflection_completed": parsed["reflection_status"] == "completed",
+            "targeted_correction_completed": bool(rubric_obj.get("correction_completed_at")),
+            "targeted_practice_completed": False,
+            "independent_verification_passed": None,
+            "independent_verification_supported": is_math_func,
+            "training_entry_mode": training_entry_mode,
+            "boundary_label": boundary_label,
+        }
+
         out_items.append(
             StudentSchoolReflectionItemOut(
                 item_id=item.id,
@@ -1464,6 +1519,12 @@ def list_student_school_exam_reflections(
                 fix_strategy=parsed["fix_strategy"],
                 return_reason=parsed["return_reason"],
                 coach_turn_count=coach_turn_counts.get(item.id, 0),
+                question_kind=item.question_kind,
+                structured_content=item.structured_content,
+                answer_states=item.answer_states,
+                reflection_rubric=item.reflection_rubric,
+                assets=item_assets,
+                capability_boundary=capability_boundary,
             )
         )
 
@@ -1472,6 +1533,142 @@ def list_student_school_exam_reflections(
         pending_counts_by_subject=pending_counts,
         total_pending=sum(pending_counts.values()),
     )
+
+
+@router.get("/api/student/school-exam-reflections/{item_id}/assets/{asset_id}")
+def get_student_school_exam_item_asset(
+    item_id: str,
+    asset_id: str,
+    student: str = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """学生端安全读取单题派生图片（本人+非听口鉴权；原题图表须过 stem_state 确认门禁，绝不暴露原卷或 storage_key）。"""
+    item = db.get(m.SchoolExamItem, item_id)
+    if item is None or item.scope_excluded or not item.confirmed_by_user:
+        raise HTTPException(status_code=404, detail="item not found")
+    exam = db.get(m.SchoolExam, item.school_exam_id)
+    if exam is None or exam.learner_id != student:
+        raise HTTPException(status_code=404, detail="item not found")
+
+    asset = db.get(m.SchoolExamItemAsset, asset_id)
+    if asset is None or asset.school_exam_id != exam.id:
+        raise HTTPException(status_code=404, detail="asset not found")
+    if asset.school_exam_item_id not in (None, item.id) or not asset.storage_key:
+        raise HTTPException(status_code=404, detail="asset not found")
+
+    if asset.asset_kind in ("stem_figure", "stem_fallback_crop", "shared_material"):
+        if item.stem_state != "confirmed":
+            raise HTTPException(status_code=403, detail="STEM_NOT_CONFIRMED")
+
+    path = files.blob_path(asset.storage_key)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="asset file missing")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+@router.put("/api/student/school-exam-reflections/{item_id}/answer-draft")
+def update_student_school_exam_answer_draft(
+    item_id: str,
+    payload: StudentAnswerDraftIn,
+    student: str = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """学生端填写/暂存/双层核验或申请人工确认主观题正确答案（绝不覆盖官方答案）。"""
+    item, exam, topic = _load_owned_lost_school_item(db, item_id, student)
+    states = dict(item.answer_states or {})
+    if states.get("correct_answer_source") == "k12100" and states.get("correct_answer_state") == "verified_official":
+        raise HTTPException(status_code=409, detail="OFFICIAL_ANSWER_ALREADY_VERIFIED")
+
+    candidate = (payload.correct_answer_text or "").strip() or None
+    if payload.action == "save_draft":
+        if candidate is not None:
+            item.correct_answer_text = candidate
+        states["correct_answer_state"] = "draft" if candidate else "missing"
+        states["correct_answer_source"] = "student_draft"
+    elif payload.action == "request_manual_confirm":
+        if candidate is not None:
+            item.correct_answer_text = candidate
+        states["correct_answer_state"] = "pending_manual_confirm"
+        states["correct_answer_source"] = "student_draft"
+    elif payload.action == "verify":
+        if not candidate:
+            raise HTTPException(status_code=422, detail="CORRECT_ANSWER_REQUIRED")
+        item.correct_answer_text = candidate
+        effective_subject = _resolve_reflection_subject(exam.subject, item.knowledge_id)
+        verify_res = ai_tutor.verify_student_correct_answer_draft(
+            subject=effective_subject,
+            stem_text=item.stem_text,
+            candidate_answer=candidate,
+            topic=topic,
+        )
+        states["correct_answer_source"] = "student_draft"
+        states["correct_answer_verify"] = verify_res
+        if verify_res["status"] == "passed":
+            states["correct_answer_state"] = "verified_ai"
+        elif verify_res["status"] == "rejected":
+            states["correct_answer_state"] = "rejected"
+        else:
+            states["correct_answer_state"] = "pending_manual_confirm"
+
+    item.answer_states = states
+    db.commit()
+    db.refresh(item)
+    return {
+        "item_id": item.id,
+        "correct_answer_text": item.correct_answer_text,
+        "answer_states": item.answer_states,
+    }
+
+
+@router.post("/api/student/school-exam-reflections/{item_id}/rubric-diagnose")
+def diagnose_student_school_exam_rubric(
+    item_id: str,
+    payload: StudentRubricDiagnoseIn | None = None,
+    student: str = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """生成兼容 P2 validate_rubric 契约的单题采分点对照诊断与针对性薄弱点纠错任务。"""
+    item, exam, _topic = _load_owned_lost_school_item(db, item_id, student)
+    opts = payload or StudentRubricDiagnoseIn()
+    effective_subject = _resolve_reflection_subject(exam.subject, item.knowledge_id)
+    rubric_payload = ai_tutor.build_p2_compatible_reflection_rubric(
+        subject=effective_subject,
+        stem_text=item.stem_text,
+        student_answer=item.student_answer_text,
+        correct_answer=item.correct_answer_text,
+        max_points=item.max_points,
+        earned_points=item.earned_points,
+        rubric_source=opts.rubric_source,
+        official_rubric=opts.official_rubric,
+    )
+    item.reflection_rubric = rubric_payload
+    db.commit()
+    db.refresh(item)
+    return {"item_id": item.id, "reflection_rubric": item.reflection_rubric}
+
+
+@router.put("/api/student/school-exam-reflections/{item_id}/rubric-draft")
+def update_student_school_exam_rubric_draft(
+    item_id: str,
+    payload: StudentRubricDraftIn,
+    student: str = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """暂存或完成采分点自检与针对性薄弱点纠错任务。"""
+    item, _exam, _topic = _load_owned_lost_school_item(db, item_id, student)
+    rubric_obj = dict(item.reflection_rubric or {})
+    if not rubric_obj:
+        raise HTTPException(status_code=409, detail="RUBRIC_DIAGNOSIS_REQUIRED")
+    if payload.step_evaluations:
+        rubric_obj["step_evaluations"] = payload.step_evaluations
+    if payload.targeted_tasks:
+        rubric_obj["targeted_tasks"] = payload.targeted_tasks
+    if payload.mark_correction_completed:
+        rubric_obj["correction_completed_at"] = datetime.now(timezone.utc).isoformat()
+    item.reflection_rubric = rubric_obj
+    db.commit()
+    db.refresh(item)
+    return {"item_id": item.id, "reflection_rubric": item.reflection_rubric}
 
 
 @router.post("/api/student/school-exam-reflections/{item_id}", response_model=StudentSchoolReflectionItemOut)
@@ -1486,12 +1683,17 @@ def submit_student_school_exam_reflection(
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     exam = db.get(m.SchoolExam, item.school_exam_id)
-    if exam is None or exam.learner_id != student:
+    if exam is None or exam.learner_id != student or item.scope_excluded:
         raise HTTPException(status_code=404, detail="item not found")
     if not item.confirmed_by_user:
         raise HTTPException(status_code=409, detail="SCHOOL_ITEM_NOT_CONFIRMED")
     if item.earned_points >= item.max_points:
         raise HTTPException(status_code=422, detail="FULL_SCORE_ITEM_HAS_NO_ERROR_CATEGORY")
+
+    # 主观题若显式标记为缺失或未通过核验，拦截正式完成（支持暂存草稿或先过答案核验/人工确认）
+    ans_state = (item.answer_states or {}).get("correct_answer_state")
+    if item.question_kind == "subjective" and ans_state in ("missing", "rejected"):
+        raise HTTPException(status_code=409, detail="ANSWER_VERIFICATION_REQUIRED")
 
     # Stage 1: 本地反敷衍硬规则校验
     local_err = validate_reflection_not_perfunctory(payload.stuck_point, payload.fix_strategy)
@@ -1567,7 +1769,7 @@ def _load_owned_lost_school_item(
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     exam = db.get(m.SchoolExam, item.school_exam_id)
-    if exam is None or exam.learner_id != learner_id:
+    if exam is None or exam.learner_id != learner_id or item.scope_excluded:
         raise HTTPException(status_code=404, detail="item not found")
     if not item.confirmed_by_user:
         raise HTTPException(status_code=409, detail="SCHOOL_ITEM_NOT_CONFIRMED")
