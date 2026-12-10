@@ -2638,6 +2638,15 @@ components:
       - created_at
       title: SchoolCoachTurnOut
       type: object
+    SchoolExamAuditDuplicatesIn:
+      description: 重复草稿审计与受控清理请求。
+      properties:
+        dry_run:
+          default: true
+          title: Dry Run
+          type: boolean
+      title: SchoolExamAuditDuplicatesIn
+      type: object
     SchoolExamAutoAssociateIn:
       description: 按三层混合管线为校考待核对明细补全所属知识点与 Top-3 候选考点。
       properties:
@@ -3151,6 +3160,19 @@ components:
       - max_points
       title: SchoolExamIn
       type: object
+    SchoolExamIncrementalBackfillIn:
+      description: K12100 非破坏性增量补全请求。
+      properties:
+        bundle:
+          additionalProperties: true
+          title: Bundle
+          type: object
+        dry_run:
+          default: false
+          title: Dry Run
+          type: boolean
+      title: SchoolExamIncrementalBackfillIn
+      type: object
     SchoolExamItemAnalysisIn:
       description: 补充或修订校考失分小题的结构化错因与复盘备注（不改写已锁定得分）。
       properties:
@@ -3310,6 +3332,26 @@ components:
       required:
       - confirmed_by_human
       title: SchoolExamRankConfirmIn
+      type: object
+    SchoolExamRecropIn:
+      description: 管理端微调重裁单题或手写派生图。
+      properties:
+        asset_id:
+          maxLength: 36
+          minLength: 1
+          title: Asset Id
+          type: string
+        bbox_norm:
+          items:
+            type: number
+          maxItems: 4
+          minItems: 4
+          title: Bbox Norm
+          type: array
+      required:
+      - asset_id
+      - bbox_norm
+      title: SchoolExamRecropIn
       type: object
     SchoolExamRecurringHitOut:
       properties:
@@ -3483,6 +3525,30 @@ components:
       - score
       - max_score
       title: SchoolExamReportSubjectIn
+      type: object
+    SchoolExamResolveConflictIn:
+      description: 管理端裁决增量补全冲突记录。
+      properties:
+        action:
+          enum:
+          - keep_existing
+          - accept_incoming
+          title: Action
+          type: string
+        field:
+          maxLength: 64
+          minLength: 1
+          title: Field
+          type: string
+        incoming_value:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Incoming Value
+      required:
+      - field
+      - action
+      title: SchoolExamResolveConflictIn
       type: object
     SchoolExamStemsConfirmOut:
       description: 批量确认待核对题干草稿结果。
@@ -4212,6 +4278,64 @@ components:
           title: Review Status
       title: SourceStatusIn
       type: object
+    StudentAnswerDraftIn:
+      description: 学生端填写/暂存/核验或申请人工确认主观题正确答案。
+      properties:
+        action:
+          default: save_draft
+          enum:
+          - save_draft
+          - verify
+          - request_manual_confirm
+          title: Action
+          type: string
+        correct_answer_text:
+          anyOf:
+          - maxLength: 4000
+            type: string
+          - type: 'null'
+          title: Correct Answer Text
+      title: StudentAnswerDraftIn
+      type: object
+    StudentRubricDiagnoseIn:
+      description: 触发生成兼容 P2 契约的采分点对照诊断与薄弱点纠错任务。
+      properties:
+        official_rubric:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Official Rubric
+        rubric_source:
+          default: ai_derived_reflection
+          enum:
+          - school_official
+          - ai_derived_reflection
+          title: Rubric Source
+          type: string
+      title: StudentRubricDiagnoseIn
+      type: object
+    StudentRubricDraftIn:
+      description: 学生暂存或提交采分点对照自检与针对性纠错完成状态。
+      properties:
+        mark_correction_completed:
+          default: false
+          title: Mark Correction Completed
+          type: boolean
+        step_evaluations:
+          items:
+            additionalProperties: true
+            type: object
+          title: Step Evaluations
+          type: array
+        targeted_tasks:
+          items:
+            additionalProperties: true
+            type: object
+          title: Targeted Tasks
+          type: array
+      title: StudentRubricDraftIn
+      type: object
     StudentSchoolReflectionItemOut:
       description: 面向学生端的校考失分复盘条目（严禁泄露内部 knowledge_id）。
       properties:
@@ -4220,6 +4344,24 @@ components:
           - type: string
           - type: 'null'
           title: Ai Audit Mode
+        answer_states:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Answer States
+        assets:
+          items:
+            additionalProperties: true
+            type: object
+          title: Assets
+          type: array
+        capability_boundary:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Capability Boundary
         coach_turn_count:
           default: 0
           title: Coach Turn Count
@@ -4266,9 +4408,20 @@ components:
         max_points:
           title: Max Points
           type: number
+        question_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Question Kind
         question_label:
           title: Question Label
           type: string
+        reflection_rubric:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Reflection Rubric
         reflection_status:
           enum:
           - not_required
@@ -4287,6 +4440,12 @@ components:
           - type: string
           - type: 'null'
           title: Stem Excerpt
+        structured_content:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Structured Content
         stuck_point:
           default: ''
           title: Stuck Point
@@ -8532,6 +8691,82 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Get School Exam Detail
+  /api/school-exams/{exam_id}/assets/rollback-batch/{batch_id}:
+    post:
+      description: 按 batch_id 精准回滚单批派生图像，绝不误删其他批次有效资产。
+      operationId: rollback_school_exam_asset_batch_api_school_exams__exam_id__assets_rollback_batch__batch_id__post
+      parameters:
+      - in: path
+        name: exam_id
+        required: true
+        schema:
+          title: Exam Id
+          type: string
+      - in: path
+        name: batch_id
+        required: true
+        schema:
+          title: Batch Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Rollback School Exam Asset Batch
+  /api/school-exams/{exam_id}/audit-duplicates:
+    post:
+      description: 审计并受控清理确认无效的重复草稿（先落快照，父子题冲突与独立草稿交待核实队列）。
+      operationId: audit_duplicates_school_exam_api_school_exams__exam_id__audit_duplicates_post
+      parameters:
+      - in: path
+        name: exam_id
+        required: true
+        schema:
+          title: Exam Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolExamAuditDuplicatesIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Audit Duplicates School Exam
   /api/school-exams/{exam_id}/confirm:
     post:
       description: 待核对校考总分的人工补充与确认；确认后不可变，且永不产生考点证据（INV-05）。
@@ -8691,6 +8926,44 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Extract School Exam Item Stems
+  /api/school-exams/{exam_id}/incremental-backfill:
+    post:
+      description: 非破坏性增量补全 K12100 题型/作答/答案/外部题号及听口排除标记，保证幂等与冲突保留。
+      operationId: incremental_backfill_school_exam_api_school_exams__exam_id__incremental_backfill_post
+      parameters:
+      - in: path
+        name: exam_id
+        required: true
+        schema:
+          title: Exam Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolExamIncrementalBackfillIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Incremental Backfill School Exam
   /api/school-exams/{exam_id}/items:
     post:
       description: 逐题得分录入：manual_entry 即人工确认；ocr_draft 须再走人工确认（AC-EVI-02）。
@@ -8973,6 +9246,94 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Discard School Exam Item
+  /api/school-exams/{exam_id}/items/{item_id}/recrop:
+    post:
+      description: 管理端按归一化坐标对已脱敏派生图或源页执行微调重裁（生成新 batch_id 资产）。
+      operationId: recrop_school_exam_item_asset_api_school_exams__exam_id__items__item_id__recrop_post
+      parameters:
+      - in: path
+        name: exam_id
+        required: true
+        schema:
+          title: Exam Id
+          type: string
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolExamRecropIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Recrop School Exam Item Asset
+  /api/school-exams/{exam_id}/items/{item_id}/resolve-conflict:
+    post:
+      description: 管理端裁决单题增量补全冲突：保留原值或采纳 K12100 来值。
+      operationId: resolve_item_backfill_conflict_api_school_exams__exam_id__items__item_id__resolve_conflict_post
+      parameters:
+      - in: path
+        name: exam_id
+        required: true
+        schema:
+          title: Exam Id
+          type: string
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolExamResolveConflictIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Resolve Item Backfill Conflict
   /api/school-exams/{exam_id}/items/{item_id}/return-reflection:
     post:
       description: 管理端退回学生的校考失分复盘，要求重写；绝不改写已核对得分与知识点（INV-04）。
@@ -9454,6 +9815,86 @@ paths:
       summary: Submit Student School Exam Reflection
       tags:
       - learning
+  /api/student/school-exam-reflections/{item_id}/answer-draft:
+    put:
+      description: 学生端填写/暂存/双层核验或申请人工确认主观题正确答案（绝不覆盖官方答案）。
+      operationId: update_student_school_exam_answer_draft_api_student_school_exam_reflections__item_id__answer_draft_put
+      parameters:
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentAnswerDraftIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Student School Exam Answer Draft
+      tags:
+      - learning
+  /api/student/school-exam-reflections/{item_id}/assets/{asset_id}:
+    get:
+      description: 学生端安全读取单题派生图片（本人+非听口鉴权；原题图表须过 stem_state 确认门禁，绝不暴露原卷或 storage_key）。
+      operationId: get_student_school_exam_item_asset_api_student_school_exam_reflections__item_id__assets__asset_id__get
+      parameters:
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: string
+      - in: path
+        name: asset_id
+        required: true
+        schema:
+          title: Asset Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Student School Exam Item Asset
+      tags:
+      - learning
   /api/student/school-exam-reflections/{item_id}/coach:
     get:
       description: 只读读取校考失分题的「书童陪你想」历史对话（零 AI 调用）。
@@ -9606,6 +10047,88 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Summarize Student School Reflection Coach
+      tags:
+      - learning
+  /api/student/school-exam-reflections/{item_id}/rubric-diagnose:
+    post:
+      description: 生成兼容 P2 validate_rubric 契约的单题采分点对照诊断与针对性薄弱点纠错任务。
+      operationId: diagnose_student_school_exam_rubric_api_student_school_exam_reflections__item_id__rubric_diagnose_post
+      parameters:
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/StudentRubricDiagnoseIn'
+              - type: 'null'
+              title: Payload
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Diagnose Student School Exam Rubric
+      tags:
+      - learning
+  /api/student/school-exam-reflections/{item_id}/rubric-draft:
+    put:
+      description: 暂存或完成采分点自检与针对性薄弱点纠错任务。
+      operationId: update_student_school_exam_rubric_draft_api_student_school_exam_reflections__item_id__rubric_draft_put
+      parameters:
+      - in: path
+        name: item_id
+        required: true
+        schema:
+          title: Item Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentRubricDraftIn'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Student School Exam Rubric Draft
       tags:
       - learning
   /api/student/textbook-annotations:

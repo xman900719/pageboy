@@ -379,6 +379,31 @@ class StudentSchoolReflectionItemOut(BaseModel):
     return_reason: str | None = None
     ai_audit_mode: str | None = None
     coach_turn_count: int = 0
+    question_kind: str | None = None
+    structured_content: dict[str, Any] | None = None
+    answer_states: dict[str, Any] | None = None
+    reflection_rubric: dict[str, Any] | None = None
+    assets: list[dict[str, Any]] = Field(default_factory=list)
+    capability_boundary: dict[str, Any] | None = None
+
+
+class StudentAnswerDraftIn(BaseModel):
+    """学生端填写/暂存/核验或申请人工确认主观题正确答案。"""
+    correct_answer_text: str | None = Field(default=None, max_length=4000)
+    action: Literal["save_draft", "verify", "request_manual_confirm"] = "save_draft"
+
+
+class StudentRubricDiagnoseIn(BaseModel):
+    """触发生成兼容 P2 契约的采分点对照诊断与薄弱点纠错任务。"""
+    rubric_source: Literal["school_official", "ai_derived_reflection"] = "ai_derived_reflection"
+    official_rubric: dict[str, Any] | None = None
+
+
+class StudentRubricDraftIn(BaseModel):
+    """学生暂存或提交采分点对照自检与针对性纠错完成状态。"""
+    step_evaluations: list[dict[str, Any]] = Field(default_factory=list)
+    targeted_tasks: list[dict[str, Any]] = Field(default_factory=list)
+    mark_correction_completed: bool = False
 
 
 class SchoolCoachStartIn(BaseModel):
@@ -517,6 +542,30 @@ class SchoolExamAutoAssociateIn(BaseModel):
     """按三层混合管线为校考待核对明细补全所属知识点与 Top-3 候选考点。"""
     use_ai: bool = True
     overwrite_existing: bool = False
+
+
+class SchoolExamIncrementalBackfillIn(BaseModel):
+    """K12100 非破坏性增量补全请求。"""
+    dry_run: bool = False
+    bundle: dict[str, Any] = Field(default_factory=dict)
+
+
+class SchoolExamAuditDuplicatesIn(BaseModel):
+    """重复草稿审计与受控清理请求。"""
+    dry_run: bool = True
+
+
+class SchoolExamResolveConflictIn(BaseModel):
+    """管理端裁决增量补全冲突记录。"""
+    field: str = Field(min_length=1, max_length=64)
+    action: Literal["keep_existing", "accept_incoming"]
+    incoming_value: Any | None = None
+
+
+class SchoolExamRecropIn(BaseModel):
+    """管理端微调重裁单题或手写派生图。"""
+    asset_id: str = Field(min_length=1, max_length=36)
+    bbox_norm: list[float] = Field(min_length=4, max_length=4)
 
 
 class SchoolExamAutoAssociateOut(BaseModel):

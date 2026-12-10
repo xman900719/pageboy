@@ -45,7 +45,7 @@ def _is_valid_ethics_source(db: Session, learner_id: str, source_item_id: str) -
     exam = db.get(m.SchoolExam, item.school_exam_id) if item else None
     if not exam or exam.learner_id != learner_id:
         return False
-    if not exam.confirmed_by_user or not item.confirmed_by_user:
+    if not exam.confirmed_by_user or not item.confirmed_by_user or item.scope_excluded:
         return False
     if not item_matches_subject(exam, item, "ethics"):
         return False
@@ -149,6 +149,7 @@ def _collect_school_items(
             select(m.SchoolExamItem).where(
                 m.SchoolExamItem.school_exam_id == exam.id,
                 m.SchoolExamItem.confirmed_by_user.is_(True),
+                m.SchoolExamItem.scope_excluded.is_(False),
             )
         ).all()
         for item in exam_items:

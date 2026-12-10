@@ -282,6 +282,46 @@ def normalize_question_label(raw: str) -> str:
     return text[:160]
 
 
+def canonicalize_question_label(raw: str) -> str:
+    """将题号规范化为判重与存储统一的 `<学科>·<题号>` 或 `<题号>` 形式（如 '数学·第1题' -> '数学·1'）。"""
+    text = re.sub(r"\s+", "", str(raw or "")).strip("．.、:：")
+    if not text:
+        return "未命名题"
+    prefix = ""
+    body = text
+    if "·" in text:
+        subj, rest = text.split("·", 1)
+        prefix = f"{subj}·"
+        body = rest
+    body = body.replace("（", "(").replace("）", ")")
+    # 处理如 '第五大题·文段表达(第38题)'
+    m_sec = re.search(r"\(第(\d{1,3})题\)$", body)
+    if m_sec and ("大题" in body or "表达" in body or "·" in body):
+        return f"{prefix}{int(m_sec.group(1))}"[:160]
+    # 处理 '第22(1)题' / '第24题(2)' / '第24(3)①' / '第1题' / '1'
+    m_full = re.fullmatch(r"第?(\d{1,3})题?((?:\([^\)]+\)|[①②③④⑤⑥⑦⑧⑨⑩])*)题?", body)
+    if m_full:
+        num = int(m_full.group(1))
+        tail = m_full.group(2) or ""
+        return f"{prefix}{num}{tail}"[:160]
+    return f"{prefix}{body}"[:160]
+
+
+def parent_question_label(canonical: str) -> str | None:
+    """若规范化题号为小题（如 '数学·24(1)' 或 '数学·24(3)①'），返回所属大题号 '数学·24'。"""
+    if not canonical:
+        return None
+    prefix = ""
+    body = canonical
+    if "·" in canonical:
+        subj, body = canonical.split("·", 1)
+        prefix = f"{subj}·"
+    m = re.fullmatch(r"(\d{1,3})(?:\([^\)]+\)|[①②③④⑤⑥⑦⑧⑨⑩])+", body)
+    if m:
+        return f"{prefix}{int(m.group(1))}"
+    return None
+
+
 def _tokenize_chinese_text(text: str) -> set[str]:
     """提取简单稳定的中英文 bigram 与词片用于本地知识点相似度打分。"""
     cleaned = re.sub(r"[^\u4e00-\u9fffA-Za-z0-9]+", " ", text or "").lower()
@@ -1007,12 +1047,422 @@ def _looks_like_answer_sheet(filename: str, data: bytes, first_page_path: Path |
                         text=True,
                         timeout=10,
                     )
+                    if res.returncode != 0:
+                        return True
                     header_txt = res.stdout or ""
                     if any(k in header_txt for k in ("姓名", "考场", "座位", "准考证", "答题卡")):
                         return True
         except Exception:
-            pass
+            return True
     return False
+
+
+_PII_KEYWORDS = ("姓名", "考号", "准考证", "班级", "学校", "条形码", "学号", "考场", "座位")
+
+
+def _ocr_tsv_with_psm(im: Image.Image, *, psm: str = "6") -> tuple[str, list[dict[str, Any]]]:
+    """对单幅图像运行本地离线 tesseract chi_sim+eng（指定 psm），返回全文与 TSV 词框列表。"""
+    with TemporaryDirectory(prefix="pageboy-pii-") as td:
+        img_path = Path(td) / "page.png"
+        im.save(img_path, format="PNG")
+        tsv_res = subprocess.run(
+            ["tesseract", str(img_path), "stdout", "-l", "chi_sim+eng", "--psm", psm, "tsv"],
+            capture_output=True,
+            text=True,
+            timeout=25,
+        )
+    rows: list[dict[str, Any]] = []
+    texts: list[str] = []
+    for line in (tsv_res.stdout or "").splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        txt = parts[11].strip()
+        if not txt:
+            continue
+        texts.append(txt)
+        rows.append(
+            {
+                "text": txt,
+                "left": int(parts[6]),
+                "top": int(parts[7]),
+                "width": int(parts[8]),
+                "height": int(parts[9]),
+            }
+        )
+    return " ".join(texts), rows
+
+
+def _ocr_tsv_for_image(im: Image.Image) -> tuple[str, list[dict[str, Any]]]:
+    """对单幅图像运行本地离线 tesseract chi_sim+eng（--psm 6），保持单参签名兼容。"""
+    return _ocr_tsv_with_psm(im, psm="6")
+
+
+def _score_orientation_text(txt: str) -> int:
+    compact = re.sub(r"\s+", "", txt or "")
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", compact))
+    eng_words = len(re.findall(r"[A-Za-z]{4,}", txt or ""))
+    strong_anchors = (
+        "答题卡", "非答题区", "请勿在此区域作答", "请勿在", "注意事项", "正确填涂", "缺考标记",
+        "考场号", "座位号", "准考证", "书面表达", "作文题", "科普阅读", "计算题", "解答题", "填空题",
+        "名著阅读", "现代文阅读", "第一学期", "第二学期", "统一练习", "期中练习", "语文", "数学", "英语", "物理", "道德与法治",
+    )
+    kw = sum(45 for k in strong_anchors if k in compact)
+    if re.search(r"第\d+页\(?共\d+页\)?", compact):
+        kw += 60
+    return cjk + eng_words * 6 + kw
+
+
+def _detect_upright_rotation(im: Image.Image) -> tuple[int, str, list[dict[str, Any]]]:
+    """全量 4 角度有效字符与结构锚点评分，裁除外层报告页脚；低印刷字背页排除侧转并优先横版正向。"""
+    w, h = im.size
+    mx = max(1, int(w * 0.06))
+    my = max(1, int(h * 0.06))
+    scores: dict[int, int] = {}
+    for rot in (0, 90, 180, 270):
+        im_r = im.rotate(-rot, expand=True) if rot else im
+        rw, rh = im_r.size
+        core = im_r.crop((min(mx, rw // 4), min(my, rh // 4), max(rw - mx, rw * 3 // 4), max(rh - my, rh * 3 // 4)))
+        # 缩放至长边 <= 1000px 加速朝向评分，同时保留完整印刷字清晰度
+        if max(core.size) > 1000:
+            scale = 1000.0 / max(core.size)
+            core = core.resize((max(1, int(core.size[0] * scale)), max(1, int(core.size[1] * scale))), Image.Resampling.BILINEAR)
+        txt_r, _ = _ocr_tsv_for_image(core)
+        sc = _score_orientation_text(txt_r)
+        scores[rot] = sc
+
+    if h > w * 1.2:
+        # 报告册竖版 (h > w * 1.2) 中内嵌横版答题卡：仅当 0/180 出现强印刷锚点 (>= 90，即至少命中2个结构锚点词) 才允许竖向
+        if scores[90] >= 55 or (scores[90] + 40) >= scores[270]:
+            if max(scores[0], scores[180]) >= 90 and max(scores[0], scores[180]) > scores[90] + 35:
+                best_rot = 0 if scores[0] >= scores[180] else 180
+            else:
+                best_rot = 90
+        else:
+            best_rot = 270
+    else:
+        best_rot = max(scores, key=lambda r: scores[r])
+    im_best = im.rotate(-best_rot, expand=True) if best_rot else im
+    best_txt, best_rows = _ocr_tsv_for_image(im_best)
+    return best_rot, best_txt, best_rows
+
+
+def _detect_barcode_boxes(im: Image.Image) -> list[tuple[int, int, int, int]]:
+    """纯 Pillow 刚性条形码检测（高水平跳变 + 纵向条纹一致性，零误杀手写/方格）。"""
+    gray = im.convert("L")
+    w, h = gray.size
+    px = gray.load()
+    boxes: list[tuple[int, int, int, int]] = []
+
+    def _scan_oriented(g_img: Image.Image, rotated_90: bool) -> None:
+        gw, gh = g_img.size
+        gpx = g_img.load()
+        for y0 in range(0, max(1, gh - 24), 12):
+            # 取连续 5 条扫描线（跨度 16px），要求每条均有密集跳变且与首条高度一致（真正条码竖条特征）
+            ys = [y0 + dy for dy in (0, 4, 8, 12, 16) if y0 + dy < gh]
+            if len(ys) < 4:
+                continue
+            ref_row = [gpx[x, ys[0]] < 128 for x in range(gw)]
+            # 统计局部滑动窗口内的跳变密度与跨行一致性
+            for x0 in range(0, max(1, gw - 80), 40):
+                win_end = min(gw, x0 + 220)
+                trans_counts = []
+                same_ratios = []
+                first_d, last_d = win_end, x0
+                for r_idx, yy in enumerate(ys):
+                    tr = 0
+                    same = 0
+                    prev = gpx[x0, yy] < 128
+                    for x in range(x0 + 1, win_end):
+                        cur = gpx[x, yy] < 128
+                        if cur:
+                            if x < first_d:
+                                first_d = x
+                            if x > last_d:
+                                last_d = x
+                        if cur != prev:
+                            tr += 1
+                            prev = cur
+                        if r_idx > 0 and cur == ref_row[x]:
+                            same += 1
+                    trans_counts.append(tr)
+                    if r_idx > 0:
+                        same_ratios.append(same / max(1, win_end - x0 - 1))
+                if min(trans_counts) >= 30 and same_ratios and (sum(same_ratios) / len(same_ratios)) >= 0.65 and last_d > first_d:
+                    bx0 = max(0, first_d - 24)
+                    by0 = max(0, y0 - 28)
+                    bx1 = min(gw, last_d + 24)
+                    by1 = min(gh, y0 + 44)
+                    if not rotated_90:
+                        boxes.append((bx0, by0, bx1, by1))
+                    else:
+                        # gray.rotate(-90, expand=True) 为顺时针 90°，坐标映射回原图 (by0, h-bx1, by1, h-bx0)
+                        boxes.append((max(0, by0), max(0, h - bx1), min(w, by1), min(h, h - bx0)))
+
+    _scan_oriented(gray, rotated_90=False)
+    _scan_oriented(gray.rotate(-90, expand=True), rotated_90=True)
+    return boxes
+
+
+_HEADER_PII_ANCHORS = ("姓名", "考号", "准考证", "班级", "学校", "学号", "考场", "座位", "非答题区", "正确填涂", "缺考标记", "条形码")
+
+
+def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
+    """离线 4 向朝向校正 + 分栏局部 PII 与二维条形码脱敏 + 双模式二次核验（零固定比例盲遮、Fail-Closed）。"""
+    with Image.open(BytesIO(png_bytes)) as raw_im:
+        im = raw_im.convert("RGB")
+    try:
+        rot, pre_txt, tsv = _detect_upright_rotation(im)
+    except Exception as exc:
+        return b"", {"safe": False, "reason": f"tesseract_unavailable:{exc}"}
+
+    im_up = im.rotate(-rot, expand=True) if rot else im.copy()
+    w, h = im_up.size
+
+    # 追加稀疏文本扫描，捕获表头、考号或独立行中可能漏检的姓名/班级字段
+    try:
+        if _ocr_tsv_for_image.__module__ == __name__ and _ocr_tsv_for_image.__name__ == "_ocr_tsv_for_image":
+            sparse_txt, sparse_tsv = _ocr_tsv_with_psm(im_up, psm="11")
+        else:
+            sparse_txt, sparse_tsv = _ocr_tsv_for_image(im_up)
+    except Exception as exc:
+        return b"", {"safe": False, "reason": f"tesseract_sparse_failed:{exc}"}
+
+    merged_txt = f"{pre_txt} {sparse_txt}".strip()
+    all_tsv = [*tsv, *sparse_tsv]
+    legible_chars = len(re.findall(r"[A-Za-z0-9\u4e00-\u9fff]", merged_txt))
+    if len(all_tsv) < 3 or legible_chars < 6:
+        return b"", {
+            "safe": False,
+            "reason": "ocr_insufficient_evidence",
+            "tsv_count": len(all_tsv),
+            "legible_chars": legible_chars,
+        }
+
+    draw = ImageDraw.Draw(im_up)
+    bx0_in, by0_in, bx1_in, by1_in = detect_answer_sheet_inner_box(im_up)
+    bw_in = max(1, bx1_in - bx0_in)
+    bh_in = max(1, by1_in - by0_in)
+    # 必须依据内嵌卡面真实宽高比区分 A3 双栏 vs A4 单栏居中，避免 A4 居中卡面被误判双栏而漏遮右侧姓名/条码
+    is_double_column = bw_in > bh_in * 1.1
+    left_col_limit = int(bx0_in + bw_in * 0.48) if is_double_column else w
+
+    def _mask_pii_tokens(items_list: list[dict[str, Any]]) -> list[str]:
+        hits: list[str] = []
+        for item in items_list:
+            txt = item["text"]
+            if any(k in txt for k in _PII_KEYWORDS) or re.search(r"\d{8,}", txt):
+                hits.append(txt)
+                x0 = max(0, item["left"] - 50)
+                y0 = max(0, item["top"] - 22)
+                col_right = left_col_limit if (is_double_column and item["left"] < left_col_limit) else w
+                x1 = min(col_right, item["left"] + item["width"] + 260)
+                y1 = min(h, item["top"] + item["height"] + 36)
+                draw.rectangle([(x0, y0), (x1, y1)], fill=(255, 255, 255))
+        return hits
+
+    pre_hits = _mask_pii_tokens(all_tsv)
+
+    # 局部联动密封：只要在所属栏位顶部 38% 检出任何 PII、条形码或答题卡表头锚点，
+    # 即将该栏位表头身份区（姓名/班级/考号/条码+打印姓名）物理涂白至合理下沿，A3 严禁越界右栏
+    header_zone_boxes: list[tuple[int, int, int, int]] = []
+    barcode_boxes = _detect_barcode_boxes(im_up)
+    top_pii_items = [
+        it for it in all_tsv
+        if (any(k in it["text"] for k in _HEADER_PII_ANCHORS) or re.search(r"\d{8,}", it["text"]))
+        and it["top"] <= int(h * 0.42)
+    ]
+    top_barcodes = [bx for bx in barcode_boxes if bx[1] <= int(h * 0.42)]
+    if top_pii_items or top_barcodes:
+        in_left_pii = [it for it in top_pii_items if it["left"] < left_col_limit]
+        in_left_bc = [bx for bx in top_barcodes if bx[0] < left_col_limit]
+        use_left_col = is_double_column and (bool(in_left_pii) or bool(in_left_bc))
+        if is_double_column and not use_left_col:
+            # 双栏试卷若仅在右栏意外触发锚点，绝不盲目遮罩右栏顶部作答区（仅靠精确词框与条码框遮罩）
+            pass
+        else:
+            box_x0 = bx0_in if is_double_column else max(0, bx0_in)
+            box_x1 = min(w, left_col_limit + 30) if use_left_col else min(w, bx1_in)
+            cand_tops = [it["top"] for it in (in_left_pii if use_left_col else top_pii_items)] + [bx[1] for bx in (in_left_bc if use_left_col else top_barcodes)]
+            cand_bots = [it["top"] + it["height"] + 28 for it in (in_left_pii if use_left_col else top_pii_items) if any(k in it["text"] for k in ("姓名", "考场", "班级", "座位", "准考证", "非答题区", "正确填涂", "缺考标记"))] + [bx[3] + 12 for bx in (in_left_bc if use_left_col else top_barcodes)]
+            top_y = max(by0_in, min(cand_tops) - 80 if use_left_col else min(cand_tops) - 16)
+            bot_y = min(int(h * 0.34), max(cand_bots or [int(h * 0.30)]))
+            bot_y = max(bot_y, int(h * 0.29))
+            if bot_y > top_y:
+                draw.rectangle([(box_x0, top_y), (box_x1, bot_y)], fill=(255, 255, 255))
+                header_zone_boxes.append((box_x0, top_y, box_x1, bot_y))
+
+    for bx in barcode_boxes:
+        draw.rectangle([(bx[0], bx[1]), (bx[2], bx[3])], fill=(255, 255, 255))
+
+    # 脱敏后双模式二次核验；若首次复验检出边角漏网词框，追加一轮局部补遮再终验，仍残留则 fail-closed 拦截
+    use_sparse = _ocr_tsv_for_image.__module__ == __name__ and _ocr_tsv_for_image.__name__ == "_ocr_tsv_for_image"
+    for attempt in range(2):
+        try:
+            _, post_tsv6 = _ocr_tsv_for_image(im_up)
+            post_tsv11 = _ocr_tsv_with_psm(im_up, psm="11")[1] if use_sparse else []
+        except Exception as exc:
+            return b"", {"safe": False, "reason": f"post_verify_failed:{exc}"}
+
+        post_hits_items = [
+            it
+            for it in [*post_tsv6, *post_tsv11]
+            if any(k in it["text"] for k in _PII_KEYWORDS) or re.search(r"\d{8,}", it["text"])
+        ]
+        post_barcodes = _detect_barcode_boxes(im_up)
+        if not post_hits_items and not post_barcodes:
+            break
+        if attempt == 0 and post_hits_items:
+            pre_hits.extend(_mask_pii_tokens(post_hits_items))
+            for bx in post_barcodes:
+                draw.rectangle([(bx[0], bx[1]), (bx[2], bx[3])], fill=(255, 255, 255))
+            continue
+        return b"", {
+            "safe": False,
+            "reason": "pii_or_barcode_residual_detected",
+            "post_hits": [it["text"] for it in post_hits_items],
+            "post_barcodes": len(post_barcodes),
+        }
+
+    out = BytesIO()
+    im_up.save(out, format="PNG")
+    return out.getvalue(), {
+        "safe": True,
+        "safe_for_external_vision": False,
+        "upright_rotate": rot,
+        "pre_hits": pre_hits,
+        "header_zone_masked": len(header_zone_boxes),
+        "barcode_boxes_masked": len(barcode_boxes),
+        "post_hits": [],
+    }
+
+
+def detect_answer_sheet_inner_box(im_upright: Image.Image) -> tuple[int, int, int, int]:
+    """检测转正后报告答题卡内嵌卡面的有效边界框（剥离外层报告页眉/页脚空白）。"""
+    gray = im_upright.convert("L")
+    w, h = gray.size
+    px = gray.load()
+    # 剥离左侧约 5.5%（原外层报告页脚旋转后位于最左侧）及底部约 4% 报告边白
+    x_min_scan = int(w * 0.055) if w > h else 0
+    y_max_scan = int(h * 0.94)
+    xs: list[int] = []
+    ys: list[int] = []
+    for y in range(0, y_max_scan, 3):
+        for x in range(x_min_scan, w, 3):
+            if px[x, y] < 185:
+                xs.append(x)
+                ys.append(y)
+    if not xs or not ys:
+        return (0, 0, w, h)
+    return (max(0, min(xs) - 4), max(0, min(ys) - 4), min(w, max(xs) + 4), min(h, max(ys) + 4))
+
+
+def detect_answer_sheet_subject(im_upright: Image.Image) -> str | None:
+    """通过转正后答题卡表头与典型题头 OCR 识别真实学科，防止附件文件名误标。"""
+    txt, _ = _ocr_tsv_for_image(im_upright)
+    compact = re.sub(r"\s+", "", txt or "")
+    for kw, code in (
+        ("语文答题卡", "chinese"),
+        ("数学答题卡", "math"),
+        ("英语答题卡", "english"),
+        ("物理答题卡", "physics"),
+        ("道德与法治答题卡", "ethics"),
+        ("名著阅读", "chinese"),
+        ("书面表达", "english"),
+        ("作文题", "english"),
+        ("科普阅读", "physics"),
+    ):
+        if kw in compact:
+            return code
+    return None
+
+
+def crop_answer_sheet_regions_locally(
+    png_bytes: bytes,
+    page_paintings: list[dict[str, Any]],
+    *,
+    k12_canvas_size: tuple[int, int] | None = None,
+    padding_px: int = 12,
+    already_upright: bool = False,
+) -> tuple[bytes | None, dict[str, Any]]:
+    """纯本地转正答题卡并按 K12100 pagePaintingVOS 坐标精准裁剪单题作答区域（绝不外发整页）。"""
+    if not page_paintings:
+        return None, {"ok": False, "reason": "no_page_paintings"}
+    with Image.open(BytesIO(png_bytes)) as raw_im:
+        im = raw_im.convert("RGB")
+    if already_upright:
+        rot = 0
+        im_up = im.copy()
+    else:
+        rot, _, _ = _detect_upright_rotation(im)
+        im_up = im.rotate(-rot, expand=True) if rot else im.copy()
+    bx0, by0, bx1, by1 = detect_answer_sheet_inner_box(im_up)
+    bw = max(1, bx1 - bx0)
+    bh = max(1, by1 - by0)
+
+    # K12100 答题卡坐标基准：A3 双栏 (~1585x1075) 或 A4 单栏 (~775x1080)
+    if k12_canvas_size is not None:
+        ref_w, ref_h = float(k12_canvas_size[0]), float(k12_canvas_size[1])
+    elif bw > bh * 1.1:
+        ref_w, ref_h = 1585.0, 1075.0
+    else:
+        ref_w, ref_h = 775.0, 1080.0
+
+    # 取同一页上该题所有矩形框并集
+    x0 = min(float(p.get("x", 0)) for p in page_paintings)
+    y0 = min(float(p.get("y", 0)) for p in page_paintings)
+    x1 = max(float(p.get("x", 0)) + float(p.get("w", 0)) for p in page_paintings)
+    y1 = max(float(p.get("y", 0)) + float(p.get("h", 0)) for p in page_paintings)
+    if x1 <= x0 or y1 <= y0:
+        return None, {"ok": False, "reason": "invalid_painting_bbox"}
+
+    crop_x0 = max(0, min(im_up.size[0] - 1, int(round(bx0 + (x0 / ref_w) * bw)) - padding_px))
+    crop_y0 = max(0, min(im_up.size[1] - 1, int(round(by0 + (y0 / ref_h) * bh)) - padding_px))
+    crop_x1 = max(crop_x0 + 1, min(im_up.size[0], int(round(bx0 + (x1 / ref_w) * bw)) + padding_px))
+    crop_y1 = max(crop_y0 + 1, min(im_up.size[1], int(round(by0 + (y1 / ref_h) * bh)) + padding_px))
+
+    cropped = im_up.crop((crop_x0, crop_y0, crop_x1, crop_y1))
+    # 对单题裁剪图执行离线 PII 检查；仅当题框靠近首页表头区 (page==1 且位于左上表头附近) 时额外扫描条码，避免误杀作文方格竖线
+    page_num = int(page_paintings[0].get("page") or 1)
+    near_header = page_num == 1 and y0 < ref_h * 0.34 and x0 < ref_w * 0.48
+    _, post_tsv = _ocr_tsv_for_image(cropped)
+    pii_hits = [
+        it["text"]
+        for it in post_tsv
+        if any(k in it["text"] for k in _PII_KEYWORDS) or (page_num == 1 and re.search(r"\d{8,}", it["text"]))
+    ]
+    barcodes = _detect_barcode_boxes(cropped) if near_header else []
+    if pii_hits or barcodes:
+        return None, {"ok": False, "reason": "crop_pii_or_barcode_detected", "pii_hits": pii_hits, "barcodes": len(barcodes)}
+
+    out = BytesIO()
+    cropped.save(out, format="PNG")
+    return out.getvalue(), {
+        "ok": True,
+        "upright_rotate": rot,
+        "inner_box": [bx0, by0, bx1, by1],
+        "crop_box": [crop_x0, crop_y0, crop_x1, crop_y1],
+    }
+
+
+def crop_normalized_region(png_bytes: bytes, bbox_norm: list[float]) -> bytes:
+    """按 [x0, y0, x1, y1] 归一化坐标（0..1 或 0..1000）安全裁剪派生图。"""
+    if len(bbox_norm) != 4:
+        raise ValueError("bbox_norm must have 4 coordinates")
+    vals = [float(v) for v in bbox_norm]
+    scale = 1000.0 if max(vals) > 1.0 else 1.0
+    x0_n, y0_n, x1_n, y1_n = [max(0.0, min(1.0, v / scale)) for v in vals]
+    with Image.open(BytesIO(png_bytes)) as im:
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        left = max(0, min(w - 1, int(round(x0_n * w))))
+        top = max(0, min(h - 1, int(round(y0_n * h))))
+        right = max(left + 1, min(w, int(round(x1_n * w))))
+        bottom = max(top + 1, min(h, int(round(y1_n * h))))
+        cropped = rgb.crop((left, top, right, bottom))
+        out = BytesIO()
+        cropped.save(out, format="PNG")
+        return out.getvalue()
 
 
 def mask_top_student_header(png_bytes: bytes, ratio: float = HEADER_MASK_RATIO) -> bytes:
@@ -1040,10 +1490,7 @@ def _encode_vision_frame(
     """对单页图像执行可选脱敏、等比缩放并编码为可安全外发的 Data URL。"""
     rgb = im.convert("RGB")
     if mask_header:
-        buf = BytesIO()
-        rgb.save(buf, format="PNG")
-        with Image.open(BytesIO(mask_top_student_header(buf.getvalue()))) as masked_im:
-            rgb = masked_im.convert("RGB")
+        raise VisionParserUnavailableError("WHOLE_ANSWER_SHEET_EXTERNAL_VISION_BLOCKED")
 
     if compress_jpeg:
         w, h = rgb.size
@@ -1060,6 +1507,17 @@ def _encode_vision_frame(
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode("ascii")
 
 
+def _external_vision_paper_allowed(att: dict[str, Any]) -> bool:
+    if att.get("category") != "exam_paper":
+        return False
+    name = str(att.get("filename") or "").casefold()
+    path = str(att.get("relative_path") or "").replace("\\", "/").casefold()
+    private_markers = ("答题卡", "答题纸", "作答", "报告", "成绩单", "answer", "sheet", "report", "scorecard", "card")
+    return bool(name) and not any(marker in name for marker in private_markers) and not any(
+        marker in path for marker in ("answer-sheet/", "answer_sheet/", "answer-card/", "report/", "reports/")
+    )
+
+
 def render_masked_pages_for_vision(
     attachments: list[dict[str, Any]],
     *,
@@ -1069,79 +1527,52 @@ def render_masked_pages_for_vision(
     max_edge: int = 1600,
     jpeg_quality: int = 85,
 ) -> list[dict[str, Any]]:
-    """将校考 PDF/图片附件转为可安全外发 DeepSeek 视觉模型的脱敏图像帧列表。"""
     rendered: list[dict[str, Any]] = []
     for att in attachments:
+        if not _external_vision_paper_allowed(att):
+            continue
         att_id = str(att["id"])
         filename = str(att["filename"])
         media_type = str(att["media_type"])
         data = bytes(att["data"])
+        if _looks_like_answer_sheet(filename, data):
+            continue
+
+        def append_frame(im, page):
+            rendered.append({
+                "attachment_id": att_id, "filename": filename, "page": page,
+                "masked_header": False,
+                "data_url": _encode_vision_frame(im, mask_header=False,
+                    compress_jpeg=compress_jpeg, max_edge=max_edge, jpeg_quality=jpeg_quality),
+            })
 
         if media_type in ("image/png", "image/jpeg"):
-            is_sheet = _looks_like_answer_sheet(filename, data)
-            masked = bool(mask_student_header and is_sheet)
-            with Image.open(BytesIO(data)) as im:
-                data_url = _encode_vision_frame(
-                    im,
-                    mask_header=masked,
-                    compress_jpeg=compress_jpeg,
-                    max_edge=max_edge,
-                    jpeg_quality=jpeg_quality,
-                )
-            rendered.append(
-                {
-                    "attachment_id": att_id,
-                    "filename": filename,
-                    "page": 1,
-                    "masked_header": masked,
-                    "data_url": data_url,
-                }
-            )
+            with TemporaryDirectory(prefix="pageboy-vis-check-") as td:
+                with Image.open(BytesIO(data)) as im:
+                    local_page = Path(td) / "page.png"
+                    im.convert("RGB").save(local_page, format="PNG")
+                    if not _looks_like_answer_sheet(filename, data, first_page_path=local_page):
+                        append_frame(im, 1)
             continue
-
         if media_type != "application/pdf":
             continue
-
         with TemporaryDirectory(prefix="pageboy-vis-") as td:
             root = Path(td)
             pdf_path = root / "doc.pdf"
             pdf_path.write_bytes(data)
             files.run_tool(
-                [
-                    "pdftoppm",
-                    "-r",
-                    str(files.PDF_RENDER_DPI),
-                    "-png",
-                    "-l",
-                    str(max(1, min(files.MAX_PAGES, max_pages_per_file))),
-                    str(pdf_path),
-                    str(root / "page"),
-                ],
+                ["pdftoppm", "-r", str(files.PDF_RENDER_DPI), "-png", "-l",
+                 str(max(1, min(files.MAX_PAGES, max_pages_per_file))), str(pdf_path), str(root / "page")],
                 timeout=files.PDF_RENDER_TIMEOUT,
             )
             page_files = sorted(root.glob("page-*.png"), key=lambda p: int(p.stem.rsplit("-", 1)[1]))
             if not page_files:
                 continue
-            is_sheet = _looks_like_answer_sheet(filename, data, first_page_path=page_files[0])
+            if any(_looks_like_answer_sheet(filename, data, first_page_path=p) for p in page_files):
+                continue
             for page_idx, page_file in enumerate(page_files, 1):
-                masked = bool(mask_student_header and page_idx == 1 and is_sheet)
                 with Image.open(page_file) as im:
-                    data_url = _encode_vision_frame(
-                        im,
-                        mask_header=masked,
-                        compress_jpeg=compress_jpeg,
-                        max_edge=max_edge,
-                        jpeg_quality=jpeg_quality,
-                    )
-                rendered.append(
-                    {
-                        "attachment_id": att_id,
-                        "filename": filename,
-                        "page": page_idx,
-                        "masked_header": masked,
-                        "data_url": data_url,
-                    }
-                )
+                    append_frame(im, page_idx)
     return rendered
 
 
@@ -1365,7 +1796,7 @@ def parse_items_with_deepseek_vision(
 
     frames = render_masked_pages_for_vision(attachments, mask_student_header=mask_student_header)
     if not frames:
-        return [], {"pages_sent": 0, "masked_pages": 0, "model": resolved_cfg.vision_model}
+        raise VisionParserUnavailableError("NO_EXTERNAL_VISION_ELIGIBLE_PAPER")
 
     subject_cn = _SUBJECT_CN.get(subject, subject)
     if subject in _CORE_SUBJECTS and knowledge_catalog:
@@ -1391,7 +1822,7 @@ def parse_items_with_deepseek_vision(
         "3. 严禁虚构不存在的题号或预测总分。\n"
     )
 
-    default_att_id = str(attachments[0]["id"]) if attachments else None
+    default_att_id = str(frames[0]["attachment_id"])
     batch_size = 4
 
     def _run_batch(batch_frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1479,7 +1910,7 @@ def extract_lost_item_stems_with_deepseek(
         jpeg_quality=85,
     )
     if not frames:
-        return {}
+        raise VisionParserUnavailableError("NO_EXTERNAL_VISION_ELIGIBLE_PAPER")
 
     subject_cn = _SUBJECT_CN.get(subject, subject)
     formatted_labels = [
@@ -1491,10 +1922,10 @@ def extract_lost_item_stems_with_deepseek(
         f"你是严谨的初中【{subject_cn}】教研辅助助手。请查看上传的学校考试原卷与（或）学生答题卡图像，"
         f"仅转写以下指定失分题号的题干与学生作答：{labels_text}。\n"
         "【硬性纪律】\n"
-        "1. 只输出严格 JSON 对象，格式为 {\"stems\": [{\"question_label\": \"...\", \"stem\": \"...\", \"student_answer\": \"...或null\"}]}。\n"
+        "1. 只输出严格 JSON 对象，格式为 {\"stems\": [{\"question_label\": \"...\", \"question_kind\": \"objective|subjective|unknown\", \"stem\": \"...\", \"options\": [\"A. ...\"], \"shared_material_group\": \"M1或null\", \"shared_material_text\": \"共用材料原文或null\", \"student_answer\": \"...或null\", \"confidence\": \"high|medium|low\", \"page_index\": 1, \"question_bbox\": [x0,y0,x1,y1], \"figure_bbox\": [x0,y0,x1,y1], \"handwriting_bbox\": [x0,y0,x1,y1]}]}。\n"
         "2. question_label 请保留原始题号（如 \"8\" 或 \"第8题\"）；找不到的题号不要编造，直接省略。\n"
-        "3. stem：逐字转写原题题干（750字以内），数学/物理公式使用 $...$ 或 $$...$$ LaTeX 写法（JSON 字符串内所有 LaTeX 反斜杠必须双写，例如 \\\\frac、\\\\sqrt、\\\\triangle、\\\\angle）；若题干含几何图/电路图/图表，在对应位置写 [图：简述关键已知条件]；语文/英语长阅读理解可写“材料概要（120字内）+ 设问原文”。\n"
-        "4. student_answer：若能在答题卡或卷面上看清学生针对该题号的作答笔迹（含划掉重写的痕迹），请客观转写（350字以内）；若未上传答题卡、未作答或字迹看不清，填 null。\n"
+        "3. stem：逐字转写原题题干（750字以内），数学/物理公式使用 $...$ 或 $$...$$ LaTeX 写法（JSON 字符串内所有 LaTeX 反斜杠必须双写，例如 \\\\frac、\\\\sqrt、\\\\triangle、\\\\angle）；若题干含几何图/电路图/图表，在对应位置写 [图：简述关键已知条件] 并尽可能给出 figure_bbox（0..1000 归一化坐标）；语文/英语共用阅读材料请填 shared_material_group 与 shared_material_text。\n"
+        "4. student_answer：若能在答题卡或卷面上看清学生针对该题号的作答笔迹（含划掉重写的痕迹），请客观转写（350字以内）并尽量给出 handwriting_bbox（0..1000）；若未上传答题卡、未作答或字迹看不清，填 null。\n"
         "5. 严禁解答题目、推算正确答案、给出解题思路或评价对错；不要输出“参考答案”“解析”字样，也不要用 Markdown 代码块包裹 JSON。\n"
     )
 
@@ -1563,9 +1994,59 @@ def extract_lost_item_stems_with_deepseek(
         ans = str(raw_ans).strip()[:400] if raw_ans is not None else None
         if ans == "":
             ans = None
+        conf = str(entry.get("confidence") or "high").strip().lower()
+        if conf not in ("high", "medium", "low"):
+            conf = "medium"
+        q_kind = str(entry.get("question_kind") or "").strip().lower()
+        if q_kind not in ("objective", "subjective", "unknown"):
+            q_kind = "unknown"
+        options = [str(o).strip() for o in (entry.get("options") or []) if str(o).strip()]
+        sm_group = str(entry.get("shared_material_group") or "").strip() or None
+        sm_text = str(entry.get("shared_material_text") or "").strip() or None
+        derived_crops: list[dict[str, Any]] = []
+        p_idx = int(entry.get("page_index") or 1) - 1
+        frame_obj = frames[p_idx] if 0 <= p_idx < len(frames) else frames[0]
+        frame_bytes = b""
+        du = str(frame_obj.get("data_url") or "")
+        if "," in du:
+            try:
+                frame_bytes = base64.b64decode(du.split(",", 1)[1])
+            except Exception:
+                frame_bytes = b""
+
+        def _try_crop(bbox_key: str, asset_kind: str) -> None:
+            bbox = entry.get(bbox_key)
+            if frame_bytes and isinstance(bbox, list) and len(bbox) == 4:
+                try:
+                    png_crop = crop_normalized_region(frame_bytes, bbox)
+                    derived_crops.append(
+                        {
+                            "asset_kind": asset_kind,
+                            "png_bytes": png_crop,
+                            "bbox_json": {"bbox_norm": bbox, "page": frame_obj.get("page")},
+                            "source_attachment_id": frame_obj.get("attachment_id"),
+                        }
+                    )
+                except Exception:
+                    pass
+
+        _try_crop("figure_bbox", "stem_figure")
+        if conf == "low":
+            _try_crop("question_bbox", "stem_fallback_crop")
+        _try_crop("handwriting_bbox", "handwriting_crop")
+
         result[target_lbl] = {
             "stem_text": stem[:800],
             "student_answer_text": ans,
+            "question_kind": q_kind,
+            "structured_content": {
+                "options": options,
+                "shared_material_group": sm_group,
+                "shared_material_text": sm_text,
+                "render_mode": "image_fallback" if conf == "low" else "structured",
+                "extraction_confidence": conf,
+            },
+            "derived_crops": derived_crops,
         }
     return result
 

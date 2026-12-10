@@ -556,7 +556,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     skel_body = skel.json()
     assert skel_body["parser_mode_used"] == "local_text_skeleton"
     assert skel_body["evidence_created"] == 0
-    assert [i["question_label"] for i in skel_body["created_items"]] == ["第1题", "第2题"]
+    assert [i["question_label"] for i in skel_body["created_items"]] == ["1", "2"]
     assert all(i["scoring_origin"] == "ocr_draft" and i["confirmed_by_user"] is False for i in skel_body["created_items"])
     assert profile_knowledge(client, student_auth) == []
 
@@ -653,6 +653,19 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
         return real_post(self, url, *args, **kwargs)
 
     monkeypatch.setattr(_httpx.Client, "post", _selective_fake_post)
+    from shutong import school_paper_parser as parser
+    monkeypatch.setattr(
+        parser,
+        "_ocr_tsv_for_image",
+        lambda _im: (
+            "第1题 解答过程",
+            [
+                {"text": "第1题", "left": 10, "top": 80, "width": 30, "height": 20},
+                {"text": "解答", "left": 50, "top": 80, "width": 30, "height": 20},
+                {"text": "过程", "left": 90, "top": 80, "width": 30, "height": 20},
+            ],
+        ),
+    )
     vis = client.post(
         f"/api/school-exams/{exam_id}/parse-drafts",
         json={"attachment_ids": [att_pdf_id, att_png_id], "mode": "auto", "mask_student_header": True},
@@ -661,10 +674,10 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert vis.status_code == 200
     vis_body = vis.json()
     assert vis_body["parser_mode_used"].startswith("deepseek_vision:")
-    assert vis_body["meta"]["pages_sent"] >= 2
-    assert vis_body["meta"]["masked_pages"] == 1
-    assert vis_body["skipped_labels"] == ["第1题"]
-    assert [i["question_label"] for i in vis_body["created_items"]] == ["第2题", "第3题"]
+    assert vis_body["meta"]["pages_sent"] >= 1
+    assert vis_body["meta"]["masked_pages"] == 0
+    assert vis_body["skipped_labels"] == ["1"]
+    assert [i["question_label"] for i in vis_body["created_items"]] == ["2", "3"]
 
     vis_q2_id = vis_body["created_items"][0]["id"]
     vis_q3_id = vis_body["created_items"][1]["id"]
@@ -683,7 +696,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert bad_batch.status_code == 409
     detail_before = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
     by_lbl = {it["question_label"]: it for it in detail_before["items"]}
-    assert by_lbl["第2题"]["confirmed_by_user"] is False
+    assert by_lbl["2"]["confirmed_by_user"] is False
 
     # 批量确认正例
     good_batch = client.post(
@@ -732,8 +745,8 @@ def test_sync_drafts_enrichment_and_replace_guardrails(client, auth, student_aut
     body = synced.json()
     assert body["parser_mode_used"] == "external_local_rules"
     assert body["evidence_created"] == 0
-    assert body["skipped_labels"] == ["第1题"]  # 已确认第1题绝不被外部同步覆盖
-    assert [it["question_label"] for it in body["created_items"]] == ["第4题", "第5题"]
+    assert body["skipped_labels"] == ["1"]  # 已确认1绝不被外部同步覆盖
+    assert [it["question_label"] for it in body["created_items"]] == ["4", "5"]
     assert body["created_items"][0]["draft_confidence"] == "external_sync"
     assert body["created_items"][0]["confirmed_by_user"] is False
 
@@ -752,7 +765,7 @@ def test_sync_drafts_enrichment_and_replace_guardrails(client, auth, student_aut
         headers=auth,
     )
     assert resynced.status_code == 200
-    assert resynced.json()["skipped_labels"] == ["第1题"]
+    assert resynced.json()["skipped_labels"] == ["1"]
     assert resynced.json()["created_items"][0]["earned_points"] == 2.0
 
 
@@ -1106,6 +1119,18 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     # 配置测试 Key 并模拟上游先失败一次（应释放认领以便重试）
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-dummy")
     calls: list[list[str]] = []
+    from shutong.database import get_db
+    from shutong.main import app
+
+    detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
+    q8_id = next(it["id"] for it in detail["items"] if it["question_label"] == "第8题")
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.get(m.SchoolExamItem, q8_id).student_answer_text = "已保存的原始学生作答"
+        db.commit()
+    finally:
+        gen.close()
 
     def fail_then_ok(*, subject, attachments, lost_labels, cfg):
         calls.append(list(lost_labels))
@@ -1188,7 +1213,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     stu_after = client.get("/api/student/school-exam-reflections?subject=math", headers=student_auth).json()
     q8_stu_after = next(x for x in stu_after["items"] if x["question_label"] == "第8题")
     assert q8_stu_after["stem_excerpt"] == "解方程 $\\frac{1}{x-2}=1$"
-    assert q8_stu_after["student_answer_excerpt"] == "x=3"
+    assert q8_stu_after["student_answer_excerpt"] == "已保存的原始学生作答"
     assert q8_stu_after["correct_answer_excerpt"] == "无解（x=2为增根）"
 
     # 再次调用抽取仍不重复解析且不覆盖已确认内容
@@ -1256,7 +1281,7 @@ def test_extract_lost_item_stems_filters_whitelist_and_answer_leaks(monkeypatch)
     )
     out = parser.extract_lost_item_stems_with_deepseek(
         subject="math",
-        attachments=[{"id": "a1", "filename": "p.png", "media_type": "image/png", "data": buf.getvalue()}],
+        attachments=[{"id": "a1", "filename": "p.png", "category": "exam_paper", "media_type": "image/png", "data": buf.getvalue()}],
         lost_labels=["第8题", "第9题"],
         cfg=cfg,
     )
@@ -1275,7 +1300,7 @@ def test_extract_stems_batched_persists_partial_and_compresses_jpeg(client, auth
     buf = BytesIO()
     Image.new("RGB", (2400, 1200), color=(255, 255, 255)).save(buf, format="PNG")
     frames = parser.render_masked_pages_for_vision(
-        [{"id": "a1", "filename": "卷.png", "media_type": "image/png", "data": buf.getvalue()}],
+        [{"id": "a1", "filename": "卷.png", "category": "exam_paper", "media_type": "image/png", "data": buf.getvalue()}],
         compress_jpeg=True,
         max_edge=1600,
     )

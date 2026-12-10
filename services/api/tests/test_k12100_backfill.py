@@ -258,7 +258,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
     assert all(it["scoring_origin"] == "ocr_draft" and it["confirmed_by_user"] is False for it in eng_detail["items"])
     ch_detail = client.get(f"/api/school-exams/{chinese_id}", headers=auth).json()
     ch_labels = [it["question_label"] for it in ch_detail["items"]]
-    assert set(ch_labels) == {"第1题", "默写", "第11题(1)"}
+    assert set(ch_labels) == {"1", "默写", "11(1)"}
     math_detail = client.get(f"/api/school-exams/{math_id}", headers=auth).json()
     assert math_detail["earned_points"] == 88.0
     assert math_detail["confirmed_by_user"] is True

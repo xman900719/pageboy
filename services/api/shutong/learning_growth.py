@@ -58,7 +58,7 @@ def school_facts(db, learner, subject, names):
                           earned_points=score, max_points=maximum, confirmed_by_user=confirmed,
                           missing_reason=None if confirmed else '不足以判断：缺少已确认的本学科有效成绩'))
         for item in db.scalars(select(m.SchoolExamItem).where(m.SchoolExamItem.school_exam_id == exam.id)):
-            if (not item.confirmed_by_user or not item_matches_subject(exam, item, subject)
+            if (not item.confirmed_by_user or item.scope_excluded or not item_matches_subject(exam, item, subject)
                     or not valid_score(item.earned_points, item.max_points)
                     or item.knowledge_id in ('unmapped', 'unknown', '') or item.earned_points >= item.max_points):
                 continue

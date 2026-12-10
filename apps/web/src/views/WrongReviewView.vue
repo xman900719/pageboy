@@ -69,6 +69,115 @@ const activeItemId = ref<string | null>(null)
 const loading = ref(false)
 const items = ref<StudentSchoolReflectionItem[]>([])
 const drafts = ref<Record<string, ReflectionDraft>>({})
+const assetUrls = ref<Record<string, string>>({})
+const zoomImageUrl = ref<string | null>(null)
+const answerDraftInputs = ref<Record<string, string>>({})
+const answerDraftBusy = ref<Record<string, boolean>>({})
+const rubricBusy = ref<Record<string, boolean>>({})
+
+async function loadItemAssets(item: StudentSchoolReflectionItem) {
+  for (const a of item.assets || []) {
+    if (a.asset_kind === 'shared_material' || assetUrls.value[a.id]) continue
+    try {
+      const blob = await props.client.fetchSchoolExamItemAssetBlob(item.item_id, a.id)
+      assetUrls.value = { ...assetUrls.value, [a.id]: URL.createObjectURL(blob) }
+    } catch {
+      // 未确认题干或暂不可见时不展示图片
+    }
+  }
+}
+
+watch(
+  () => [activeItemId.value, items.value.length],
+  () => {
+    const cur = items.value.find(x => x.item_id === activeItemId.value)
+    if (cur) {
+      void loadItemAssets(cur)
+      if (answerDraftInputs.value[cur.item_id] === undefined) {
+        answerDraftInputs.value[cur.item_id] = cur.correct_answer_excerpt ?? ''
+      }
+    }
+  },
+)
+
+function isSubjectiveAnswerVerified(item: StudentSchoolReflectionItem): boolean {
+  if (item.question_kind !== 'subjective') return true
+  const st = item.answer_states?.correct_answer_state
+  return Boolean(
+    item.correct_answer_excerpt?.trim() &&
+      (st === 'verified_official' || st === 'verified_ai' || st === 'verified_manual'),
+  )
+}
+
+function isSubjectiveAnswerBlocked(item: StudentSchoolReflectionItem): boolean {
+  return item.question_kind === 'subjective' && !isSubjectiveAnswerVerified(item)
+}
+
+function isSubjectiveCorrectionBlocked(item: StudentSchoolReflectionItem): boolean {
+  if (item.question_kind !== 'subjective') return false
+  return !Boolean(item.reflection_rubric?.correction_completed_at)
+}
+
+async function handleAnswerDraftAction(
+  item: StudentSchoolReflectionItem,
+  action: 'save_draft' | 'verify' | 'request_manual_confirm',
+) {
+  answerDraftBusy.value[item.item_id] = true
+  try {
+    const text = answerDraftInputs.value[item.item_id] ?? ''
+    const res = await props.client.updateSchoolExamAnswerDraft(item.item_id, {
+      correct_answer_text: text,
+      action,
+    })
+    item.correct_answer_excerpt = res.correct_answer_text ?? null
+    item.answer_states = (res.answer_states ?? null) as StudentSchoolReflectionItem['answer_states']
+    const st = item.answer_states?.correct_answer_state
+    if (st === 'verified_ai') props.notify('正确答案已通过双层核验', 'success')
+    else if (st === 'rejected') props.notify(item.answer_states?.correct_answer_verify?.reason || '答案未通过核验，请修改', 'error')
+    else if (st === 'pending_manual_confirm') props.notify('已提交管理端人工确认', 'info')
+    else props.notify('正确答案草稿已暂存', 'info')
+  } catch (err) {
+    props.notify(describeError(err), 'error')
+  } finally {
+    answerDraftBusy.value[item.item_id] = false
+  }
+}
+
+async function handleDiagnoseRubric(item: StudentSchoolReflectionItem) {
+  rubricBusy.value[item.item_id] = true
+  try {
+    const res = await props.client.diagnoseSchoolExamRubric(item.item_id, {})
+    item.reflection_rubric = res.reflection_rubric
+    props.notify('已生成采分点对照与薄弱点纠错任务', 'success')
+  } catch (err) {
+    props.notify(describeError(err), 'error')
+  } finally {
+    rubricBusy.value[item.item_id] = false
+  }
+}
+
+async function handleToggleTargetedTask(item: StudentSchoolReflectionItem, taskId: string) {
+  if (!item.reflection_rubric) return
+  const nextTasks = item.reflection_rubric.targeted_tasks.map(t =>
+    t.id === taskId ? { ...t, completed: !t.completed } : t,
+  )
+  const allDone = nextTasks.length > 0 && nextTasks.every(t => t.completed)
+  rubricBusy.value[item.item_id] = true
+  try {
+    const res = await props.client.updateSchoolExamRubricDraft(item.item_id, {
+      targeted_tasks: nextTasks,
+      mark_correction_completed: allDone,
+    })
+    item.reflection_rubric = res.reflection_rubric
+    if (item.capability_boundary) {
+      item.capability_boundary.targeted_correction_completed = Boolean(res.reflection_rubric.correction_completed_at)
+    }
+  } catch (err) {
+    props.notify(describeError(err), 'error')
+  } finally {
+    rubricBusy.value[item.item_id] = false
+  }
+}
 let loadVersion = 0
 const useInitialContext = ref(true)
 const matchingContext = computed(() => useInitialContext.value && props.learningContext?.subject === activeSubject.value ? props.learningContext : null)
@@ -500,12 +609,33 @@ watch(
             </p>
 
             <div class="reflection-stem-box">
+              <details v-if="it.structured_content?.shared_material_text" class="reflection-shared-material">
+                <summary class="tiny">展开共用阅读材料（{{ it.structured_content.shared_material_group || '材料' }}）</summary>
+                <div class="reflection-stem-body"><RichText :text="it.structured_content.shared_material_text" /></div>
+              </details>
               <div class="reflection-stem-row">
                 <span class="reflection-stem-tag">题目内容</span>
                 <div v-if="it.stem_excerpt" class="reflection-stem-body"><RichText :text="it.stem_excerpt" /></div>
                 <p v-else class="reflection-stem-placeholder muted tiny">
                   对照纸质原卷 {{ formatQuestionLabelHeading(it.question_label) }}
                 </p>
+                <ul v-if="it.structured_content?.options?.length" class="reflection-options-list">
+                  <li v-for="(opt, idx) in it.structured_content.options" :key="idx" class="tiny">
+                    <RichText :text="opt" />
+                  </li>
+                </ul>
+              </div>
+              <div v-if="(it.assets || []).some(a => assetUrls[a.id])" class="reflection-asset-gallery">
+                <button
+                  v-for="a in (it.assets || []).filter(x => assetUrls[x.id])"
+                  :key="a.id"
+                  type="button"
+                  class="reflection-asset-thumb"
+                  @click="zoomImageUrl = assetUrls[a.id]"
+                >
+                  <img :src="assetUrls[a.id]" :alt="a.asset_kind" />
+                  <span class="tiny muted">{{ a.asset_kind === 'handwriting_crop' ? '手写作答（点击放大）' : a.asset_kind === 'masked_sheet_fallback' ? '脱敏答题卡整页' : a.asset_kind === 'stem_fallback_crop' ? '原题完整截图（点击放大）' : '原题配图（点击放大）' }}</span>
+                </button>
               </div>
               <div class="reflection-answer-compare">
                 <div class="answer-panel correct">
@@ -513,16 +643,72 @@ watch(
                   <div v-if="it.correct_answer_excerpt" class="reflection-stem-body">
                     <RichText :text="it.correct_answer_excerpt" />
                   </div>
-                  <p v-else class="reflection-stem-placeholder muted tiny">待家长核对补充</p>
+                  <p v-else class="reflection-stem-placeholder muted tiny">待补充或核对</p>
+                  <div v-if="it.question_kind === 'subjective' && it.answer_states?.correct_answer_source !== 'k12100'" class="answer-draft-editor">
+                    <textarea
+                      v-model="answerDraftInputs[it.item_id]"
+                      rows="2"
+                      placeholder="填写你的规范解答或参考答案…"
+                    />
+                    <div class="reflection-actions">
+                      <button type="button" class="ghost small" :disabled="answerDraftBusy[it.item_id]" @click="handleAnswerDraftAction(it, 'save_draft')">暂存草稿</button>
+                      <button type="button" class="primary small" :disabled="answerDraftBusy[it.item_id]" @click="handleAnswerDraftAction(it, 'verify')">书童核验</button>
+                      <button type="button" class="ghost small" :disabled="answerDraftBusy[it.item_id]" @click="handleAnswerDraftAction(it, 'request_manual_confirm')">申请人工确认</button>
+                    </div>
+                    <p v-if="it.answer_states?.correct_answer_verify?.reason" class="tiny muted">
+                      {{ it.answer_states.correct_answer_verify.reason }}
+                    </p>
+                  </div>
                 </div>
                 <div class="answer-panel wrong">
-                  <span class="reflection-stem-tag wrong">✗ 错误答案（我的作答）</span>
+                  <span class="reflection-stem-tag wrong">✗ 我的作答</span>
                   <div v-if="it.student_answer_excerpt" class="reflection-stem-body">
                     <RichText :text="it.student_answer_excerpt" />
                   </div>
-                  <p v-else class="reflection-stem-placeholder muted tiny">未作答 / 待补充</p>
+                  <p v-else class="reflection-stem-placeholder muted tiny">未作答 / 见上方手写裁剪图</p>
                 </div>
               </div>
+
+              <!-- 主观题 Step Rubric 采分点对照与针对性纠错 -->
+              <div v-if="it.question_kind === 'subjective'" class="reflection-rubric-box">
+                <div class="space-between">
+                  <span class="tiny"><strong>主观题采分点对照</strong></span>
+                  <button type="button" class="ghost small" :disabled="rubricBusy[it.item_id] || isSubjectiveAnswerBlocked(it)" @click="handleDiagnoseRubric(it)">
+                    {{ it.reflection_rubric ? '重新生成采分点' : '生成采分点对照' }}
+                  </button>
+                </div>
+                <template v-if="it.reflection_rubric">
+                  <p class="tiny muted">{{ it.reflection_rubric.ai_disclaimer }}</p>
+                  <div v-if="it.reflection_rubric.ethics_breakdown" class="tiny">
+                    <p>教材定位：{{ it.reflection_rubric.ethics_breakdown.textbook_location }}</p>
+                    <p>知识运用：{{ it.reflection_rubric.ethics_breakdown.knowledge_application }}</p>
+                  </div>
+                  <ul class="reflection-rubric-steps">
+                    <li v-for="st in it.reflection_rubric.step_evaluations" :key="st.step_id" class="tiny">
+                      <strong>[{{ st.max_points }}分]</strong> {{ st.requirement }}
+                    </li>
+                  </ul>
+                  <div v-for="tk in it.reflection_rubric.targeted_tasks" :key="tk.id" class="tiny">
+                    <label>
+                      <input type="checkbox" :checked="tk.completed" :disabled="rubricBusy[it.item_id]" @change="handleToggleTargetedTask(it, tk.id)" />
+                      {{ tk.label }}
+                    </label>
+                  </div>
+                </template>
+              </div>
+
+              <!-- 四态能力边界提示 -->
+              <div v-if="it.capability_boundary" class="reflection-boundary-bar tiny">
+                <span class="chip subtle">{{ it.capability_boundary.reflection_completed ? '① 复盘完成' : '① 待复盘' }}</span>
+                <span class="chip subtle">{{ it.capability_boundary.targeted_correction_completed ? '② 纠错完成' : '② 待纠错' }}</span>
+                <span class="chip subtle">{{ it.capability_boundary.boundary_label }}</span>
+              </div>
+              <p v-if="isSubjectiveAnswerBlocked(it)" class="reflection-reject-alert tiny" role="alert">
+                主观题需先完成正确答案核验（或等待管理端人工确认），才能生成采分点与提交正式复盘（当前可先暂存草稿）。
+              </p>
+              <p v-else-if="isSubjectiveCorrectionBlocked(it)" class="reflection-reject-alert tiny" role="alert">
+                请先生成采分点对照并勾选完成针对性纠错任务，再提交本题正式复盘。
+              </p>
             </div>
 
             <!-- 已完成且未开启编辑：展示清爽的「给下次的提醒卡」 -->
@@ -737,7 +923,7 @@ watch(
                     <button
                       type="button"
                       class="primary small"
-                      :disabled="drafts[it.item_id].submitting"
+                      :disabled="drafts[it.item_id].submitting || isSubjectiveAnswerBlocked(it) || isSubjectiveCorrectionBlocked(it)"
                       @click="submitReflection(it)"
                     >
                       {{
@@ -758,5 +944,11 @@ watch(
         </div>
       </template>
     </section>
+    <div v-if="zoomImageUrl" class="reflection-zoom-backdrop" role="dialog" aria-modal="true" @click.self="zoomImageUrl = null">
+      <div class="reflection-zoom-dialog">
+        <img :src="zoomImageUrl" alt="题目或作答放大图" />
+        <button type="button" class="primary small" @click="zoomImageUrl = null">关闭大图</button>
+      </div>
+    </div>
   </div>
 </template>

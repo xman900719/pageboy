@@ -1506,6 +1506,30 @@ async function confirmAllStems() {
   }
 }
 
+async function runDuplicateAuditPreview() {
+  if (!selectedDetail.value) return
+  try {
+    const res = await props.client.auditDuplicatesSchoolExam(selectedDetail.value.id, { dry_run: true })
+    props.notify(
+      `重复草稿预检：可清理重复 ${res.duplicate_candidates} 条，父子题冲突 ${res.parent_child_conflict_count} 条，独立待核实 ${res.standalone_unconfirmed_count} 条`,
+      'info',
+    )
+  } catch (e) {
+    props.notify(describeError(e), 'error')
+  }
+}
+
+async function runIncrementalBackfill() {
+  if (!selectedDetail.value) return
+  try {
+    const res = await props.client.incrementalBackfillSchoolExam(selectedDetail.value.id, { dry_run: false, bundle: {} })
+    props.notify(`增量补全完成：补全 ${res.filled} 条，冲突保留 ${res.conflicts_added} 条，听口隔离 ${res.scope_excluded_marked} 条`, 'success')
+    await loadDetail(selectedDetail.value.id)
+  } catch (e) {
+    props.notify(describeError(e), 'error')
+  }
+}
+
 async function openExamFromSync(examId: string, tab: 'scores' | 'papers' | 'items' | 'analysis') {
   if (examId) {
     await selectExam(examId)
@@ -2970,6 +2994,12 @@ async function handleSyncPapersImported(examId: string) {
                   @click="confirmAllStems"
                 >
                   {{ confirmingAllStems ? '确认中…' : `全部确认题干 (${stemStats.draft})` }}
+                </button>
+                <button type="button" class="ghost small" @click="runDuplicateAuditPreview">
+                  重复草稿预检
+                </button>
+                <button type="button" class="ghost small" @click="runIncrementalBackfill">
+                  增量补全与听口隔离
                 </button>
               </div>
             </div>

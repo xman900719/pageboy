@@ -211,6 +211,33 @@ class SchoolExamItem(Base):
     stem_state: Mapped[str | None] = mapped_column(String(24), nullable=True)
     stem_source: Mapped[str | None] = mapped_column(String(24), nullable=True)
     stem_state_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0027：学校考试复盘完整性与主观题精准复盘扩展字段
+    external_question_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    question_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    scope_excluded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    structured_content: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    answer_states: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    reflection_rubric: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    backfill_conflicts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SchoolExamItemAsset(Base):
+    """单题派生图像与共享阅读材料（按 batch_id 支持精准回滚，storage_key 绝不暴露给前端）。"""
+    __tablename__ = "school_exam_item_assets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    school_exam_id: Mapped[str] = mapped_column(ForeignKey("school_exams.id"), index=True)
+    school_exam_item_id: Mapped[str | None] = mapped_column(
+        ForeignKey("school_exam_items.id"), nullable=True, index=True
+    )
+    material_group_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    asset_kind: Mapped[str] = mapped_column(String(32))
+    material_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    storage_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    bbox_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    source_attachment_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    batch_id: Mapped[str] = mapped_column(String(36), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 class SchoolPaperAttachment(Base):

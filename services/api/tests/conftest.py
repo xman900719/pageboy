@@ -63,8 +63,13 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("SHUTONG_ALLOW_SYNTHETIC_STANDARDS", "1")
     monkeypatch.setenv("SHUTONG_SCHOOL_EXAMS_DIR", str(tmp_path / "school-exams"))
     monkeypatch.setenv("SHUTONG_PRIVATE_DIR", str(tmp_path / "attachments"))
+    from sqlalchemy.orm import sessionmaker as _sessionmaker
+    from shutong import database as _shutong_db
+
     engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
+    monkeypatch.setattr(_shutong_db, "engine", engine)
+    monkeypatch.setattr(_shutong_db, "SessionLocal", _sessionmaker(bind=engine, expire_on_commit=False))
     def override():
         with Session(engine) as session:
             yield session
