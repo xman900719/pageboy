@@ -459,6 +459,8 @@ export interface SchoolExamItem {
   student_answer_text?: string | null
   stem_state?: StemState | null
   stem_source?: string | null
+  scope_excluded?: boolean
+  correct_answer_text?: string | null
   coach_turn_count?: number
 }
 
@@ -848,6 +850,38 @@ export interface K12100SyncedReportUnlinkedSubject {
   max_score: number | null
 }
 
+export interface K12100ReflectionReadiness {
+  exam_id: string
+  subject: SchoolArchiveSubject
+  eligible: number
+  excluded: number
+  complete: number
+  pending_stem: number
+  pending_correct: number
+  pending_actual: number
+  pending_kind: number
+  conflicts: number
+  unconfirmed: number
+  ready: boolean
+  all_complete: boolean
+}
+
+export interface K12100ReflectionResult {
+  exam_id: string
+  filled: number
+  student_answer_filled: number
+  correct_answer_filled: number
+  blocked_matches?: number
+  conflicts_added: number
+  scope_excluded_marked: number
+  materials?: {
+    status?: string
+    stem_drafts_added?: number
+    handwriting_assets_added?: number
+    pending?: Array<{ item_id: string; label: string; reason: string }>
+  }
+}
+
 export interface K12100SyncedReportSummary {
   id: string
   title: string | null
@@ -869,6 +903,7 @@ export interface K12100SyncedReportSummary {
   updated_at: string | null
   exams: K12100SyncedReportExam[]
   unlinked_subjects: K12100SyncedReportUnlinkedSubject[]
+  reflection_targets?: K12100ReflectionReadiness[]
   completeness?: {
     complete: boolean
     missing: string[]
@@ -1088,7 +1123,7 @@ export interface K12100ReportJobResult {
 
 export interface K12100SyncJob {
   job_id: string
-  kind?: 'report' | 'legacy_collect'
+  kind?: 'report' | 'legacy_collect' | 'reflection'
   state: 'queued' | 'collecting' | 'backfilling' | 'completed' | 'failed'
   stage_message: string
   progress_percent?: number
@@ -1100,6 +1135,7 @@ export interface K12100SyncJob {
   error_message: string | null
   result: K12100BackfillResult | null
   report_result?: K12100ReportJobResult | null
+  reflection_result?: K12100ReflectionResult | null
 }
 
 export interface K12100RuntimeStatus {
@@ -1499,6 +1535,7 @@ export interface Client {
   rejectSchoolExamPaper(paperId: string): Promise<{ paper: SchoolExamPaper }>
   schoolExamRanks(examId: string): Promise<SchoolExamRanksPayload>
   confirmSchoolExamRank(examId: string, rankId: string): Promise<SchoolExamRank>
+  startK12100ReflectionJob(examId: string): Promise<K12100SyncJob>
   startK12100SyncJob(options?: K12100BackfillOptions): Promise<K12100SyncJob>
   startK12100ReportJob(options?: { maxExams?: number; headless?: boolean; archiveExamId?: string }): Promise<K12100SyncJob>
   hydrateK12100LocalReports(): Promise<{
@@ -2026,6 +2063,8 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
         headless: options.headless ?? true,
         ...(options.archiveExamId ? { archive_exam_id: options.archiveExamId } : {}),
       }),
+    startK12100ReflectionJob: examId =>
+      call<K12100SyncJob>(`/api/school-exams/${encodeURIComponent(examId)}/reflection-sync`, 'POST'),
     startK12100ReportJob: (options = {}) =>
       call<K12100SyncJob>('/api/school-exams/k12100-sync/report-jobs', 'POST', {
         max_exams: options.maxExams ?? 3,
@@ -2236,6 +2275,9 @@ const API_CODE_TEXT: Record<string, string> = {
   NO_EMBEDDED_TEXT_FOR_SKELETON: '所选附件不含可机读文字层（属纯扫描件），无法本地提取骨架；请改用智能多模态模式。',
   UNSUPPORTED_ATTACHMENT_FOR_PARSING: '所选附件格式不支持自动提取（支持文档或图片格式）。',
   ATTACHMENT_NOT_FOUND: '未找到选中的附件，请刷新列表后重试。',
+  K12100_REFLECTION_IDENTITY_REQUIRED: '请先核对考试档案及平台考试身份。',
+  K12100_REFLECTION_NO_VERIFIED_MATCH: '没有身份及得分均一致的题目，请核对来源。',
+  K12100_REFLECTION_SYNC_FAILED: '复盘同步未完成，请检查同步状态。',
   K12100_LOCAL_RUNNER_UNAVAILABLE: '当前后端处于容器隔离或未部署宿主机浏览器，请上传宿主机导出的脱敏采集数据包，或在宿主机终端直连补全。',
   K12100_CREDENTIALS_NOT_CONFIGURED: '宿主机尚未配置校考平台账号与私密目录权限，请先在宿主机完成凭据初始化，或直接导入脱敏采集包。',
   K12100_SYNC_ALREADY_RUNNING: '已有全科校考同步任务正在运行中，请等待当前任务完成，避免触发平台限流。',

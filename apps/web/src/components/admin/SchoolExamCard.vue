@@ -250,7 +250,7 @@ const confirmedItems = computed(() => {
   return [...filtered].sort((x, y) => compareQuestionLabel(x.question_label, y.question_label))
 })
 const lostConfirmedItems = computed(() =>
-  confirmedItems.value.filter(it => it.earned_points < it.max_points),
+  confirmedItems.value.filter(it => !it.scope_excluded && it.earned_points < it.max_points),
 )
 const extractingStems = ref(false)
 const extractStemProgress = ref('')
@@ -274,6 +274,7 @@ const stemEdits = ref<
     {
       stemText: string
       studentAnswerText: string
+      correctAnswerText: string
       expanded: boolean
       saving: boolean
     }
@@ -1315,6 +1316,7 @@ function syncStemEditsFromDetail(detail: SchoolExamDetail) {
     next[it.id] = {
       stemText: it.stem_text ?? '',
       studentAnswerText: it.student_answer_text ?? '',
+      correctAnswerText: it.correct_answer_text ?? '',
       expanded: prev?.expanded ?? Boolean(it.stem_state === 'vision_draft' || it.stem_state === 'embedded_draft'),
       saving: false,
     }
@@ -1458,6 +1460,7 @@ async function saveItemStem(it: SchoolExamItem, confirm: boolean) {
     await props.client.patchSchoolExamItemStem(selectedDetail.value.id, it.id, {
       stem_text: edit.stemText.trim() || null,
       student_answer_text: edit.studentAnswerText.trim() || null,
+      ...(edit.correctAnswerText.trim() !== (it.correct_answer_text ?? '').trim() ? { correct_answer_text: edit.correctAnswerText.trim() || null } : {}),
       confirm,
     })
     props.notify(
@@ -1519,15 +1522,9 @@ async function runDuplicateAuditPreview() {
   }
 }
 
-async function runIncrementalBackfill() {
-  if (!selectedDetail.value) return
-  try {
-    const res = await props.client.incrementalBackfillSchoolExam(selectedDetail.value.id, { dry_run: false, bundle: {} })
-    props.notify(`增量补全完成：补全 ${res.filled} 条，冲突保留 ${res.conflicts_added} 条，听口隔离 ${res.scope_excluded_marked} 条`, 'success')
-    await loadDetail(selectedDetail.value.id)
-  } catch (e) {
-    props.notify(describeError(e), 'error')
-  }
+function goReflectionSync() {
+  activeTab.value = 'scores'
+  scoreStep.value = 'sync'
 }
 
 async function openExamFromSync(examId: string, tab: 'scores' | 'papers' | 'items' | 'analysis') {
@@ -1541,6 +1538,7 @@ async function openExamFromSync(examId: string, tab: 'scores' | 'papers' | 'item
     }
   }
   activeTab.value = tab
+  if (tab === 'analysis') analysisStep.value = 'reflection'
   if (tab === 'papers' && unconfirmedDrafts.value.length > 0) {
     paperStep.value = 'drafts'
   } else if (tab === 'scores' && selectedDetail.value) {
@@ -2975,6 +2973,7 @@ async function handleSyncPapersImported(examId: string) {
                 <button
                   type="button"
                   class="primary small"
+                  v-if="!selectedDetail.external_exam_id"
                   :disabled="extractingStems || stemStats.allRecognized || lostConfirmedItems.length === 0"
                   @click="extractStems"
                 >
@@ -2998,8 +2997,8 @@ async function handleSyncPapersImported(examId: string) {
                 <button type="button" class="ghost small" @click="runDuplicateAuditPreview">
                   重复草稿预检
                 </button>
-                <button type="button" class="ghost small" @click="runIncrementalBackfill">
-                  增量补全与听口隔离
+                <button type="button" class="ghost small" @click="goReflectionSync">
+                  前往 K12100 复盘增量同步
                 </button>
               </div>
             </div>
@@ -3186,6 +3185,12 @@ async function handleSyncPapersImported(examId: string) {
                           :aria-label="`${it.question_label} 学生当时作答`"
                           placeholder="选填：学生在答题卡上的作答过程或答案"
                         />
+                      </label>
+                      <label style="grid-column: 1 / -1;">
+                        {{ it.question_label }} 正确答案（核实后填写）
+                        <textarea v-model="stemEdits[it.id].correctAnswerText" rows="3"
+                          :aria-label="`${it.question_label} 正确答案`"
+                          placeholder="仅填写已核实答案；未知则留空" />
                       </label>
                     </div>
                     <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">

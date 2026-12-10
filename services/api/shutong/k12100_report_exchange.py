@@ -170,7 +170,8 @@ def _publish(root: Path, key: str, bundle: dict, private: Path, max_exams: int, 
         "bundle": {"status": "collected", "home_exams": clean_home, "downloads": out, "failures": clean_failures}})
 
 
-def serve_once(root: Path, private_root: Path, downloader: Callable) -> bool:
+def serve_once(root: Path, private_root: Path, downloader: Callable, *,
+               reflection_collector: Callable | None = None) -> bool:
     """One host worker (caller holds private flock). Downloader returns (bundle, error)."""
     check_root(root)
     for request in sorted(root.glob("request-*.json")):
@@ -190,18 +191,34 @@ def serve_once(root: Path, private_root: Path, downloader: Callable) -> bool:
         (root / "heartbeat.json").unlink(missing_ok=True)
         error = "K12100_REPORT_EXCHANGE_INVALID"
         try:
-            args = _request_args(_read_json(claim))
-            error = "K12100_BROWSER_FAILED"
-            with tempfile.TemporaryDirectory(prefix="report-run-", dir=private_root) as directory:
-                private = Path(directory)
-                bundle, reported_error = downloader(private, args)
+            raw_request = _read_json(claim)
+            if raw_request.get("kind") == "reflection":
+                target = _reflection_args(raw_request)
+                if reflection_collector is None:
+                    raise ValueError("reflection collector not enabled")
+                error = "K12100_BROWSER_FAILED"
+                bundle, reported_error = reflection_collector(target)
                 if reported_error not in _ERRORS | {None}:
-                    raise ValueError("unknown download error")
-                if bundle is None:
+                    raise ValueError("unknown collection error")
+                if reported_error is not None or bundle is None:
                     error = reported_error or error
-                    raise RuntimeError("download failed")
+                    raise RuntimeError("reflection collection failed")
                 error = "K12100_REPORT_EXCHANGE_INVALID"
-                _publish(root, key, bundle, private, args["max_exams"], reported_error)
+                _write_json(root / f"result-{key}.json", {"version": VERSION, "kind": "reflection",
+                    "error": None, "bundle": _reflection_packet(bundle, target)})
+            else:
+                args = _request_args(raw_request)
+                error = "K12100_BROWSER_FAILED"
+                with tempfile.TemporaryDirectory(prefix="report-run-", dir=private_root) as directory:
+                    private = Path(directory)
+                    bundle, reported_error = downloader(private, args)
+                    if reported_error not in _ERRORS | {None}:
+                        raise ValueError("unknown download error")
+                    if bundle is None:
+                        error = reported_error or error
+                        raise RuntimeError("download failed")
+                    error = "K12100_REPORT_EXCHANGE_INVALID"
+                    _publish(root, key, bundle, private, args["max_exams"], reported_error)
         except Exception:
             for index in range(3):
                 (root / f"{key}-{index}.pdf").unlink(missing_ok=True)
@@ -273,3 +290,184 @@ def purge_stale(root: Path) -> None:
                     path.unlink(missing_ok=True)
             except FileNotFoundError:
                 pass
+
+
+# Reflection packets use the same private request/claim/result channel as reports.
+# Only the fields consumed by incremental matching and local cropping may cross it.
+_REFLECTION_EXAM_FIELDS = ("examName", "exam_name", "title", "examDate", "exam_date",
+                           "external_exam_id", "examId", "platformExamId", "externalExamId")
+_REFLECTION_QUESTION_FIELDS = ("id", "questionId", "questionName", "question_label", "titleType",
+                               "questionTypeName", "question_type", "answer", "questionAnswer",
+                               "student_answer_text", "correct_answer_text", "score", "fullScore",
+                               "earned_points", "max_points")
+_REFLECTION_SUBJECT_FIELDS = ("subjectName", "subject_cn", "subject", "subjectCode",
+                              "external_exam_id", "examId", "platformExamId", "externalExamId")
+
+
+def _reflection_args(value: dict) -> dict:
+    from datetime import date
+
+    if set(value) != {"version", "time", "kind", "exam_name", "exam_date", "external_exam_id"}:
+        raise ValueError("unexpected reflection request fields")
+    if value["kind"] != "reflection" or value["version"] != VERSION:
+        raise ValueError("invalid reflection request")
+    if not 0 <= time.time() - float(value["time"]) <= REQUEST_TTL:
+        raise ValueError("expired reflection request")
+    name = _text(value["exam_name"]).strip()
+    day = _text(value["exam_date"], 10)
+    external_id = _text(value["external_exam_id"]).strip()
+    if not name or date.fromisoformat(day).isoformat() != day:
+        raise ValueError("missing exact reflection identity")
+    return {"exam_name": name, "exam_date": day, "external_exam_id": external_id}
+
+
+def _reflection_identity(value):
+    import unicodedata
+
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(value or ""))).casefold()
+
+
+def _reflection_scalars(row: dict, fields: tuple) -> dict:
+    import math
+
+    if not isinstance(row, dict):
+        raise ValueError("invalid reflection row")
+    clean = {}
+    for key in fields:
+        value = row.get(key)
+        if value is None:
+            continue
+        if isinstance(value, str):
+            clean[key] = _text(value, 16384 if key in {"answer", "questionAnswer", "student_answer_text", "correct_answer_text"} else 256)
+        elif type(value) in (int, float) and math.isfinite(value):
+            clean[key] = value
+        else:
+            raise ValueError("invalid reflection scalar")
+    return clean
+
+
+def _reflection_rows(value, limit: int) -> list:
+    if not isinstance(value, list) or len(value) > limit or any(not isinstance(row, dict) for row in value):
+        raise ValueError("invalid reflection rows")
+    return value
+
+
+def reflection_source_id(packet: dict) -> str:
+    keys = ("external_exam_id", "examId", "platformExamId", "externalExamId")
+    def read_ids(row):
+        if not isinstance(row, dict):
+            raise ValueError("invalid reflection identity row")
+        found = set()
+        for key in keys:
+            value = row.get(key)
+            if value is None or value == "":
+                continue
+            if type(value) not in (str, int):
+                raise ValueError("invalid reflection ID")
+            if type(value) is int and abs(value) > 9007199254740991:
+                raise ValueError("unsafe numeric reflection ID")
+            value = str(value).strip()
+            if value:
+                found.add(value)
+        if len(found) > 1:
+            raise ValueError("conflicting reflection IDs")
+        return found
+    top = read_ids(packet)
+    subjects = packet.get("subjects")
+    if subjects is None:
+        subjects = []
+    if not isinstance(subjects, list):
+        raise ValueError("invalid reflection subjects")
+    per_subject = [read_ids(s) for s in subjects]
+    all_ids = top.union(*per_subject)
+    if len(all_ids) > 1:
+        raise ValueError("conflicting reflection IDs")
+    if all_ids and not top and not all(per_subject):
+        raise ValueError("incomplete reflection subject identity")
+    return next(iter(all_ids), "")
+
+
+def _reflection_packet(bundle: dict, target: dict) -> dict:
+    """Project a single independently identified exam; never synthesize source identity."""
+    if not isinstance(bundle, dict) or bundle.get("status") != "collected":
+        raise ValueError("invalid reflection collection")
+    exams = _reflection_rows(bundle.get("exams"), 1)
+    if len(exams) != 1:
+        raise ValueError("reflection exam identity ambiguous")
+    raw = exams[0]
+    clean = _reflection_scalars(raw, _REFLECTION_EXAM_FIELDS)
+    source_id = reflection_source_id(raw)
+    dates = {str(clean[k]).strip().replace("/", "-").replace(".", "-") for k in ("examDate", "exam_date") if clean.get(k)}
+    names = {_reflection_identity(clean[k]) for k in ("examName", "exam_name", "title") if clean.get(k)}
+    target_id = target["external_exam_id"]
+    if target_id and source_id != target_id:
+        raise ValueError("reflection external identity mismatch")
+    if dates != {target["exam_date"]} or len(names) != 1 or "" in names:
+        raise ValueError("reflection date or name mismatch")
+    if not target_id and names != {_reflection_identity(target["exam_name"])}:
+        raise ValueError("reflection name mismatch")
+    subjects = []
+    seen = set()
+    for subject in _reflection_rows(raw.get("subjects"), 8):
+        projected = _reflection_scalars(subject, _REFLECTION_SUBJECT_FIELDS)
+        name = _reflection_identity(projected.get("subjectName") or projected.get("subject_cn") or projected.get("subject"))
+        if not name or name in seen:
+            raise ValueError("reflection subject missing or repeated")
+        seen.add(name)
+        questions = _reflection_rows((subject.get("small_questions") or subject.get("smallQuestions") or []), 400)
+        if not questions:
+            raise ValueError("reflection subject has no questions")
+        projected["smallQuestions"] = [_reflection_scalars(q, _REFLECTION_QUESTION_FIELDS) for q in questions]
+        pages = []
+        for page in _reflection_rows((subject.get("card_pages") or subject.get("cardPages") or []), 20):
+            qvos = []
+            for question in _reflection_rows((page.get("questionVOS") or []), 400):
+                q = _reflection_scalars(question, _REFLECTION_QUESTION_FIELDS)
+                q["pagePaintingVOS"] = [_reflection_scalars(region, ("page", "x", "y", "w", "h"))
+                    for region in _reflection_rows((question.get("pagePaintingVOS") or []), 32)]
+                qvos.append(q)
+            pages.append({"questionVOS": qvos})
+        projected["cardPages"] = pages
+        subjects.append(projected)
+    if not subjects:
+        raise ValueError("reflection collection has no subjects")
+    clean["subjects"] = subjects
+    return {"status": "collected", "exams": [clean]}
+
+
+def collect_reflection(root: Path, *, exam_name: str, exam_date: str, external_exam_id: str = "",
+                       wait_seconds: float = WAIT_SECONDS) -> tuple[dict | None, str | None]:
+    """API side of the same exchange; no PDFs, card URLs or credentials are transferred."""
+    if not ready(root):
+        raise RuntimeError("K12100_LOCAL_RUNNER_UNAVAILABLE: 宿主机执行器未就绪")
+    key = uuid4().hex
+    request, result = root / f"request-{key}.json", root / f"result-{key}.json"
+    payload = {"version": VERSION, "time": time.time(), "kind": "reflection", "exam_name": exam_name,
+               "exam_date": exam_date, "external_exam_id": external_exam_id}
+    target = _reflection_args(payload)
+    try:
+        _write_json(request, payload)
+        deadline = time.monotonic() + wait_seconds
+        while time.monotonic() < deadline:
+            try:
+                response = _read_json(result)
+            except FileNotFoundError:
+                time.sleep(0.2)
+                continue
+            error, bundle = response.get("error"), response.get("bundle")
+            if response.get("version") != VERSION or error not in _ERRORS | {None}:
+                raise ValueError("invalid reflection response")
+            if bundle is None and error:
+                return None, error
+            if error is not None or response.get("kind") != "reflection":
+                raise ValueError("invalid reflection response kind or partial result")
+            projected = _reflection_packet(bundle, target)
+            if projected != bundle:
+                raise ValueError("unexpected reflection fields")
+            return projected, None
+        raise RuntimeError("K12100_BROWSER_FAILED: 等待宿主机复盘采集超时")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise RuntimeError("K12100_REPORT_EXCHANGE_INVALID: 复盘交接校验失败") from exc
+    finally:
+        request.unlink(missing_ok=True)
+        result.unlink(missing_ok=True)

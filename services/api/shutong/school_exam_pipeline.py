@@ -906,6 +906,36 @@ def select_canonical_reports(all_reports: list[m.SchoolExamReport]) -> list[m.Sc
     )
 
 
+def _reflection_readiness(exam, items, kinds):
+    lost = [i for i in items if i.confirmed_by_user and i.max_points > i.earned_points]
+    excluded = sum(bool(i.scope_excluded) for i in lost)
+    eligible = [i for i in lost if not i.scope_excluded]
+    stats = dict(exam_id=exam.id, subject=exam.subject, eligible=len(eligible), excluded=excluded,
+                 complete=0, pending_stem=0, pending_correct=0, pending_actual=0,
+                 pending_kind=0, conflicts=0, unconfirmed=sum(not i.confirmed_by_user for i in items))
+    for item in eligible:
+        assets = kinds.get(item.id, set())
+        structured = item.structured_content or {}
+        stem_ok = bool(item.stem_text and item.stem_state == "confirmed" and
+                       (structured.get("render_mode") != "image_fallback" or "stem_fallback_crop" in assets))
+        kind_ok = item.question_kind in ("objective", "subjective")
+        answer_ok = bool(item.correct_answer_text and (item.answer_states or {}).get("correct_answer_state") in
+                         ("verified_official", "verified_manual", "verified_ai"))
+        actual_ok = bool(item.student_answer_text) if item.question_kind == "objective" else (
+            "handwriting_crop" in assets if item.question_kind == "subjective" else False)
+        conflict = any(not c.get("resolved") for c in (item.backfill_conflicts or []) if isinstance(c, dict))
+        stats["pending_stem"] += not stem_ok
+        stats["pending_correct"] += not answer_ok
+        stats["pending_actual"] += not actual_ok
+        stats["pending_kind"] += not kind_ok
+        stats["conflicts"] += conflict
+        stats["complete"] += bool(stem_ok and kind_ok and answer_ok and actual_ok and not conflict)
+    stats["ready"] = bool(exam.confirmed_by_user and exam.external_exam_id and exam.exam_date and
+                          items and not stats["unconfirmed"])
+    stats["all_complete"] = bool(stats["ready"] and stats["complete"] == stats["eligible"])
+    return stats
+
+
 def _serialize_synced_reports(db: Session, *, owner: str) -> list[dict[str, Any]]:
     """从数据库读取已同步的 k12100/报告册及其关联各科实时档案状态，避免依赖易失任务内存。"""
     all_reports = [
@@ -993,6 +1023,18 @@ def _serialize_synced_reports(db: Session, *, owner: str) -> list[dict[str, Any]
             ).where(m.SchoolExamRankSnapshot.school_exam_id.in_(fetched_ids))
         ).all():
             rank_keys_by_exam.setdefault(exam_id, set()).add((str(s_scope), str(r_scope)))
+
+    reflection_items = {exam_id: [] for exam_id in fetched_ids}
+    reflection_assets = {}
+    if fetched_ids:
+        for item in db.scalars(select(m.SchoolExamItem).where(m.SchoolExamItem.school_exam_id.in_(fetched_ids))).all():
+            reflection_items[item.school_exam_id].append(item)
+        for asset in db.scalars(select(m.SchoolExamItemAsset).where(
+                m.SchoolExamItemAsset.school_exam_id.in_(fetched_ids),
+                m.SchoolExamItemAsset.asset_kind.in_(("stem_fallback_crop", "handwriting_crop")))).all():
+            if asset.storage_key and asset.sha256:
+                reflection_assets.setdefault(asset.school_exam_item_id, set()).add(asset.asset_kind)
+    reflection_stats = {ex.id: _reflection_readiness(ex, reflection_items[ex.id], reflection_assets) for ex in exams}
 
     subj_rank = {code: idx for idx, code in enumerate(_SCHOOL_SUBJECT_ORDER)}
     out: list[dict[str, Any]] = []
@@ -1125,6 +1167,7 @@ def _serialize_synced_reports(db: Session, *, owner: str) -> list[dict[str, Any]
                 "exams": exams_out,
                 "unlinked_subjects": unlinked_subjects,
                 "completeness": completeness,
+                "reflection_targets": [reflection_stats[exam_id] for exam_id in dict.fromkeys(ex.id for ex in by_subj.values())],
             }
         )
     return out

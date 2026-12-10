@@ -9613,6 +9613,37 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Confirm School Exam Rank
+  /api/school-exams/{exam_id}/reflection-sync:
+    post:
+      operationId: start_school_exam_reflection_sync_api_school_exams__exam_id__reflection_sync_post
+      parameters:
+      - in: path
+        name: exam_id
+        required: true
+        schema:
+          title: Exam Id
+          type: string
+      - in: header
+        name: authorization
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '202':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Start School Exam Reflection Sync
   /api/school-exams/{exam_id}/sync-drafts:
     post:
       description: 接收外部校考平台（如 k12100.com）安全抓取的逐题得分并生成待人工确认草稿。

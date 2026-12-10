@@ -50,6 +50,23 @@ const emit = defineEmits<{
   (e: 'step-change', step: SyncStep): void
 }>()
 
+const REFLECTION_PENDING_LABELS: Record<string, string> = {
+  source_identity_or_score_unverified: '题目身份或得分待核对',
+  stem_review_required: '原题待确认',
+  existing_handwriting_asset_invalid: '已有作答图完整性待核对',
+  handwriting_source_or_crop_unverified: '作答图来源或裁剪待核对',
+  handwriting_save_recheck_required: '作答图保存结果待核对',
+  correct_answer_review_required: '正确答案待核实',
+  student_answer_review_required: '实际作答待核实',
+  question_kind_review_required: '题型待核实',
+  original_paper_identity_unverified: '原卷身份待核对',
+  original_paper_or_vision_unavailable: '原卷或提取服务不可用',
+  stem_label_ambiguous: '原题题号存在歧义',
+  stem_extraction_unavailable: '原题提取未完成',
+  stem_not_found_review_required: '原题未识别，待人工核实',
+  stem_save_recheck_required: '原题保存结果待核对',
+}
+
 const PAPER_STATUS_META: Record<string, { label: string; tone: string }> = {
   needs_review: { label: '待核对', tone: 'wait' },
   matched: { label: '已匹配', tone: 'mid' },
@@ -265,7 +282,7 @@ const syncSteps = computed<StepDefinition[]>(() => {
     {
       id: '3',
       title: 'k12100 报告同步',
-      subtitle: '一键下载总分报告并补全档案',
+      subtitle: '报告归档与复盘增量同步',
       badge: job.value
         ? getJobStateLabel(job.value.state)
         : syncedReports.value.length > 0
@@ -411,6 +428,14 @@ function startPolling(jobId: string) {
           props.notify(message, summary.hasIssues ? 'caution' : 'success')
           return
         }
+        if (latest.kind === 'reflection') {
+          const result = latest.reflection_result
+          await loadCenter()
+          if (currentExamId.value) await loadReview(currentExamId.value)
+          const issues = !result || result.blocked_matches || result.conflicts_added || result.materials?.pending?.length || result.materials?.status === 'failed'
+          props.notify(latest.stage_message, issues ? 'caution' : 'info')
+          return
+        }
         lastResult.value = latest.result
         const blocked = latest.result?.totals.subjects_blocked ?? 0
         const message = blocked > 0
@@ -434,6 +459,24 @@ function startPolling(jobId: string) {
       collectionError.value = describeError(error)
     }
   }, 1500)
+}
+
+async function startReflectionSync(examId: string) {
+  if (startingJob.value || isJobActive.value || !runtime.value?.report_runner_ready) return
+  startingJob.value = true
+  collectionError.value = ''
+  try {
+    const created = await props.client.startK12100ReflectionJob(examId)
+    job.value = created
+    startPolling(created.job_id)
+    props.notify('已启动复盘增量同步，不重复下载总分报告。', 'info')
+  } catch (error) {
+    collectionError.value = describeError(error)
+    props.notify(collectionError.value, 'error')
+    await loadRuntime()
+  } finally {
+    startingJob.value = false
+  }
 }
 
 async function startReportSync() {
@@ -834,13 +877,13 @@ onBeforeUnmount(() => {
                 }}
               </b>
               <span :class="['chip', syncReadiness.all_complete ? 'good' : 'wait']">
-                {{ syncReadiness.all_complete ? '已完整同步 · 免重下' : '可先本地补全' }}
+                {{ syncReadiness.all_complete ? '档案完整 · 免重下' : '可先本地补全' }}
               </span>
             </div>
             <p class="muted tiny" style="margin: 4px 0 0;">
               {{
                 syncReadiness.all_complete
-                  ? '各场次均已具备日期、全科成绩、待核对明细、答题卡及班/年排名与最高分；点击下方按钮仅检查 k12100 首页是否有新增场次，已完整场次不会重复下载。'
+                  ? '各场次均已具备日期、全科成绩、待核对明细、答题卡及班/年排名与最高分；点击下方按钮仅检查 k12100 首页是否有新增场次，已完整场次不会重复下载；复盘信息请在下方独立同步。'
                   : '建议先点右侧按钮从本地已存 PDF 直接补全排名与最高分，无需重新登录或重复下载。'
               }}
             </p>
@@ -853,7 +896,7 @@ onBeforeUnmount(() => {
               :disabled="startingJob || isJobActive || !canRunReport"
               @click="startReportSync"
             >
-              {{ startingJob ? '正在启动…' : isJobActive ? '报告下载与同步中…' : '从 k12100 下载总分报告并同步' }}
+              {{ startingJob ? '正在启动…' : isJobActive ? '同步任务进行中…' : '从 k12100 下载总分报告并同步' }}
             </button>
             <button
               v-if="syncReadiness && (syncReadiness.incomplete_reports > 0 || syncReadiness.total_reports > 0)"
@@ -887,9 +930,30 @@ onBeforeUnmount(() => {
             </div>
             <dl class="exam-sync-facts compact">
               <div><dt>任务状态</dt><dd>{{ getJobStateLabel(job.state) }}</dd></div>
-              <div><dt>总分确认</dt><dd>默认待人工核对</dd></div>
+              <div><dt>总分确认</dt><dd>{{ job.kind === 'reflection' ? '保持已确认得分' : '默认待人工核对' }}</dd></div>
               <div><dt>失败原因</dt><dd>{{ job.error_message || '无' }}</dd></div>
             </dl>
+          </div>
+
+          <div v-if="job?.kind === 'reflection' && job.reflection_result" class="exam-sync-result" aria-label="本次复盘同步结果">
+            <h4>本次复盘同步结果</h4>
+            <div class="exam-sync-mini-stats">
+              <div><b>{{ job.reflection_result.student_answer_filled }}</b><span>实际作答补全</span></div>
+              <div><b>{{ job.reflection_result.correct_answer_filled }}</b><span>正确答案补全</span></div>
+              <div><b>{{ job.reflection_result.materials?.stem_drafts_added ?? 0 }}</b><span>原题草稿</span></div>
+              <div><b>{{ job.reflection_result.materials?.handwriting_assets_added ?? 0 }}</b><span>单题作答图</span></div>
+            </div>
+            <p class="muted tiny">匹配阻断 {{ job.reflection_result.blocked_matches ?? 0 }} 条 · 冲突 {{ job.reflection_result.conflicts_added }} 条 · 新增范围排除 {{ job.reflection_result.scope_excluded_marked }} 条。任务结束不代表复盘信息全部确认。</p>
+            <p v-if="job.reflection_result.materials?.status === 'failed'" role="alert">素材补全未完成，已保存的逐题答案仍保留。</p>
+            <details v-if="job.reflection_result.materials?.pending?.length">
+              <summary>查看待核实事项（{{ job.reflection_result.materials?.pending?.length ?? 0 }} 条）</summary>
+              <ul class="exam-sync-report-actions" aria-label="复盘待核实事项">
+                <li v-for="(row, index) in (job.reflection_result.materials?.pending ?? [])" :key="`${row.item_id}-${index}`">
+                  {{ row.label }} · {{ REFLECTION_PENDING_LABELS[row.reason] ?? '待人工核实' }}
+                </li>
+              </ul>
+            </details>
+            <button type="button" class="ghost small" @click="emit('open-exam', job.reflection_result?.exam_id ?? '', 'analysis')">核对原题及答案 →</button>
           </div>
 
           <div v-if="lastReportResult" class="exam-sync-result">
@@ -983,7 +1047,7 @@ onBeforeUnmount(() => {
                     >
                       {{
                         rep.completeness.complete
-                          ? '信息完整'
+                          ? '档案完整'
                           : `缺：${rep.completeness.missing.slice(0, 3).join('、')}${rep.completeness.missing.length > 3 ? ` 等 ${rep.completeness.missing.length} 项` : ''}`
                       }}
                     </span>
@@ -1043,6 +1107,26 @@ onBeforeUnmount(() => {
                       >
                         打开档案
                       </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="rep.reflection_targets?.length" class="exam-sync-persisted-subjects" aria-label="复盘信息完整性">
+                  <div v-for="target in rep.reflection_targets" :key="target.exam_id" class="exam-sync-persisted-subject">
+                    <div class="exam-sync-persisted-subject-main">
+                      <b>{{ SUBJECT_LABELS[target.subject] ?? '考试' }}复盘</b>
+                      <span :class="['chip', target.all_complete ? 'good' : 'wait']">{{ target.all_complete ? '复盘记录已就绪' : `已就绪 ${target.complete} / ${target.eligible} 题` }}</span>
+                    </div>
+                    <small class="muted tiny">原题待核 {{ target.pending_stem }} · 正确答案待核 {{ target.pending_correct }} · 实际作答待核 {{ target.pending_actual }} · 题型待核 {{ target.pending_kind }} · 冲突 {{ target.conflicts }} · 排除 {{ target.excluded }}</small>
+                    <p v-if="!target.ready" class="muted tiny">请先核对考试身份、总分及逐题明细（未确认 {{ target.unconfirmed }} 条）。</p>
+                    <p v-else-if="!runtime?.report_runner_ready" class="muted tiny">宿主机同步执行器未就绪。</p>
+                    <div class="exam-sync-action-row">
+                      <button type="button" class="primary small"
+                        :disabled="!target.ready || target.all_complete || startingJob || isJobActive || !runtime?.report_runner_ready"
+                        @click="startReflectionSync(target.exam_id)">
+                        {{ target.all_complete ? '无需重复同步' : '同步复盘信息（不重下报告）' }}
+                      </button>
+                      <button type="button" class="ghost small" @click="emit('open-exam', target.exam_id, 'analysis')">核对复盘信息 →</button>
                     </div>
                   </div>
                 </div>

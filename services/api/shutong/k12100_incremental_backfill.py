@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from . import school_paper_parser as paper_parser
+from .k12100_report_exchange import reflection_source_id
 
 _LISTENING_SPEAKING_PATTERNS = ("听力", "听说", "听口", "口语", "listening_speaking", "listening", "speaking")
 
@@ -91,16 +92,19 @@ def _identity_text(value):
 def _packet_matches_exam(packet, exam):
     if exam is None:
         return False
-    source_ids = {str(packet[k]).strip() for k in ("external_exam_id", "examId", "platformExamId", "externalExamId") if packet.get(k)}
+    try:
+        source_id = reflection_source_id(packet)
+    except ValueError:
+        return False
     local_id = str(getattr(exam, "external_exam_id", "") or "").strip()
-    if len(source_ids) > 1 or (local_id and source_ids and local_id not in source_ids):
+    if local_id and source_id and source_id != local_id:
         return False
     source_dates = {str(packet[k]).strip().replace("/", "-").replace(".", "-") for k in ("examDate", "exam_date") if packet.get(k)}
     local_date = str(getattr(exam, "exam_date", "") or "")
     if len(source_dates) > 1 or (source_dates and local_date not in source_dates):
         return False
-    if local_id and source_ids == {local_id}:
-        return True
+    if local_id and source_id == local_id:
+        return bool(local_date and source_dates == {local_date})
     names = {_identity_text(packet.get(k)) for k in ("examName", "exam_name", "title") if packet.get(k)}
     local_names = {_identity_text(getattr(exam, k, None)) for k in ("title", "series_title")} - {""}
     return bool(local_date and source_dates == {local_date} and len(names) == 1 and names <= local_names)
@@ -221,6 +225,7 @@ def run_incremental_backfill(
     bundle: dict[str, Any],
     *,
     dry_run: bool = False,
+    require_verified_scores: bool = False,
 ) -> dict[str, Any]:
     """执行 K12100 非破坏性增量补全，严格幂等且保留冲突原值。"""
     items = list(
@@ -271,6 +276,18 @@ def run_incremental_backfill(
         if target is None:
             blocked_matches += 1
             continue
+
+        if require_verified_scores:
+            import math
+            score = rec["earned_points"]
+            maximum = rec["max_points"]
+            if (not target.confirmed_by_user or not rec["external_question_id"]
+                    or score is None or maximum is None
+                    or not math.isfinite(score) or not math.isfinite(maximum)
+                    or abs(float(target.earned_points) - score) > 1e-4
+                    or abs(float(target.max_points) - maximum) > 1e-4):
+                blocked_matches += 1
+                continue
 
         item_changed = False
         ext_qid = rec["external_question_id"]

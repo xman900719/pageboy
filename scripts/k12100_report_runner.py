@@ -13,6 +13,20 @@ from shutong.k12100_report_sync import _download_reports_with_browser, _BrowserI
 from shutong.home import get_env_home
 
 
+def collect_reflection(config_dir: Path, target: dict):
+    try:
+        creds = backfill.parse_secure_env_file(config_dir / "k12100.env")
+        bundle = backfill._collect_with_browser(
+            config_dir=config_dir, creds=creds, exam_keyword=target["exam_name"],
+            max_exams=1, fetch_card_images=False, headless=True,
+            exact_exam_date=target["exam_date"], external_exam_id=target["external_exam_id"],
+        )
+        return bundle, None
+    except RuntimeError as exc:
+        code = str(exc).partition(":")[0]
+        return None, code if code in exchange._ERRORS else "K12100_BROWSER_FAILED"
+
+
 def main() -> None:
     if os.geteuid() == 0 or backfill._is_isolated_container():
         raise SystemExit("host-only non-root runner required")
@@ -46,7 +60,7 @@ def main() -> None:
             while True:
                 exchange.purge_stale(root)
                 exchange.mark_ready(root)
-                exchange.serve_once(root, cfg, download)
+                exchange.serve_once(root, cfg, download, reflection_collector=lambda target: collect_reflection(cfg, target))
                 time.sleep(1)
         finally:
             (root / "heartbeat.json").unlink(missing_ok=True)
