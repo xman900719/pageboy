@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from . import models as m
 from . import school_paper_parser as paper_parser
 
-_LISTENING_SPEAKING_PATTERNS = ("听说", "听口", "口语", "listening_speaking")
+_LISTENING_SPEAKING_PATTERNS = ("听力", "听说", "听口", "口语", "listening_speaking", "listening", "speaking")
 
 
 def is_scope_excluded_label(subject: str | None, question_label: str | None) -> bool:
@@ -30,14 +30,27 @@ def is_scope_excluded_label(subject: str | None, question_label: str | None) -> 
 
 
 def infer_question_kind(raw_type: Any, max_points: float | None = None) -> str:
-    """根据 K12100 titleType / questionTypeName 归一化 objective / subjective / unknown。"""
+    """根据 K12100 titleType（1=客观, 2=主观）或 questionTypeName 归一化 objective / subjective / unknown。"""
+    if isinstance(raw_type, int) and not isinstance(raw_type, bool):
+        if raw_type == 1:
+            return "objective"
+        if raw_type == 2:
+            return "subjective"
     text = str(raw_type or "").strip().lower()
+    if text in {"1", "obj", "objective"}:
+        return "objective"
+    if text in {"2", "sub", "subjective"}:
+        return "subjective"
     if any(k in text for k in ("选择", "单选", "多选", "判断", "客观", "objective", "choice")):
         return "objective"
-    if any(k in text for k in ("填空", "解答", "简答", "作文", "实验", "计算", "阅读", "主观", "subjective", "essay")):
+    if any(k in text for k in ("填空", "解答", "简答", "作文", "写作", "实验", "计算", "阅读", "默写", "主观", "subjective", "essay")):
         return "subjective"
-    if max_points is not None and max_points >= 4.0:
-        return "subjective"
+    if max_points is not None:
+        try:
+            if float(max_points) >= 4.0:
+                return "subjective"
+        except (TypeError, ValueError):
+            pass
     return "unknown"
 
 
@@ -69,29 +82,86 @@ def _append_conflict(item: m.SchoolExamItem, field: str, existing_val: Any, inco
     return True
 
 
-def _extract_bundle_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
-    """从 K12100 采集包中提取标准化的逐题补全记录（支持单科或 subjects[] 列表）。"""
-    subjects_raw: list[dict[str, Any]] = []
-    if isinstance(bundle.get("subjects"), list):
-        subjects_raw.extend(s for s in bundle["subjects"] if isinstance(s, dict))
-    elif isinstance(bundle.get("small_questions"), list) or isinstance(bundle.get("smallQuestions"), list):
-        subjects_raw.append(bundle)
+def _identity_text(value):
+    import unicodedata
 
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(value or ""))).casefold()
+
+
+def _packet_matches_exam(packet, exam):
+    if exam is None:
+        return False
+    source_ids = {str(packet[k]).strip() for k in ("external_exam_id", "examId", "platformExamId", "externalExamId") if packet.get(k)}
+    local_id = str(getattr(exam, "external_exam_id", "") or "").strip()
+    if len(source_ids) > 1 or (local_id and source_ids and local_id not in source_ids):
+        return False
+    source_dates = {str(packet[k]).strip().replace("/", "-").replace(".", "-") for k in ("examDate", "exam_date") if packet.get(k)}
+    local_date = str(getattr(exam, "exam_date", "") or "")
+    if len(source_dates) > 1 or (source_dates and local_date not in source_dates):
+        return False
+    if local_id and source_ids == {local_id}:
+        return True
+    names = {_identity_text(packet.get(k)) for k in ("examName", "exam_name", "title") if packet.get(k)}
+    local_names = {_identity_text(getattr(exam, k, None)) for k in ("title", "series_title")} - {""}
+    return bool(local_date and source_dates == {local_date} and len(names) == 1 and names <= local_names)
+
+
+def _select_exam_subjects(bundle: dict[str, Any], exam: m.SchoolExam | None = None) -> list[dict[str, Any]]:
+    if isinstance(bundle.get("exams"), list):
+        candidates = [e for e in bundle["exams"] if isinstance(e, dict) and _packet_matches_exam(e, exam)]
+        if len(candidates) != 1:
+            return []
+        chosen = candidates[0]
+    else:
+        chosen = bundle
+        if not _packet_matches_exam(chosen, exam):
+            return []
+    if isinstance(chosen.get("subjects"), list):
+        return [s for s in chosen["subjects"] if isinstance(s, dict)]
+    if isinstance(chosen.get("small_questions"), list) or isinstance(chosen.get("smallQuestions"), list):
+        return [chosen]
+    return []
+
+
+def _unique_question_target(rec, by_ext_qid, by_canon):
+    ext_id = rec["external_question_id"]
+    label_matches = by_canon.get(rec["canonical_label"], [])
+    id_matches = by_ext_qid.get(ext_id, []) if ext_id else []
+    if len(label_matches) != 1 or len(id_matches) > 1:
+        return None
+    target = label_matches[0]
+    if id_matches and id_matches[0] is not target:
+        return None
+    old_id = str(target.external_question_id or "")
+    if old_id and not old_id.startswith("K12-") and ext_id != old_id:
+        return None
+    return target
+
+
+
+def _extract_bundle_records(bundle: dict[str, Any], exam: m.SchoolExam | None = None) -> list[dict[str, Any]]:
+    """从 K12100 采集包中提取标准化的逐题补全记录（支持 exams[]/subjects[]/单科）。"""
+    subjects_raw = _select_exam_subjects(bundle, exam=exam)
     records: list[dict[str, Any]] = []
     for subj_obj in subjects_raw:
         subj_cn = str(subj_obj.get("subject_cn") or subj_obj.get("subjectName") or subj_obj.get("subject") or "").strip()
-        qvo_map: dict[str, dict[str, Any]] = {}
+        qvo_by_id: dict[str, list[dict[str, Any]]] = {}
+        qvo_by_canon: dict[str, list[dict[str, Any]]] = {}
         for page in subj_obj.get("card_pages") or subj_obj.get("cardPages") or []:
             if not isinstance(page, dict):
                 continue
             for qvo in page.get("questionVOS") or []:
                 if not isinstance(qvo, dict):
                     continue
+                qid = str(qvo.get("questionId") or "").strip()
+                if qid:
+                    qvo_by_id.setdefault(qid, []).append(qvo)
                 qname = str(qvo.get("questionName") or "").strip()
-                canon = paper_parser.canonicalize_question_label(
-                    f"{subj_cn}·{qname}" if subj_cn and "·" not in qname else qname
-                )
-                qvo_map[canon] = qvo
+                if qname:
+                    canon = paper_parser.canonicalize_question_label(
+                        f"{subj_cn}·{qname}" if subj_cn and "·" not in qname else qname
+                    )
+                    qvo_by_canon.setdefault(canon, []).append(qvo)
         for sq in subj_obj.get("small_questions") or subj_obj.get("smallQuestions") or []:
             if not isinstance(sq, dict):
                 continue
@@ -100,12 +170,24 @@ def _extract_bundle_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
             raw_full_lbl = f"{subj_cn}·{qname}" if subj_cn and "·" not in qname else qname
             canon_lbl = paper_parser.canonicalize_question_label(raw_full_lbl)
-            qvo = qvo_map.get(canon_lbl, {})
-            ext_qid = str(sq.get("questionId") or qvo.get("questionId") or "").strip() or None
-            q_kind = infer_question_kind(
-                sq.get("titleType") or sq.get("questionTypeName") or sq.get("question_type"),
-                sq.get("fullScore") or sq.get("max_points"),
+            sq_ids = {str(sq[k]).strip() for k in ("id", "questionId") if sq.get(k)}
+            if len(sq_ids) > 1:
+                continue
+            sq_id = next(iter(sq_ids), "")
+            id_matches = qvo_by_id.get(sq_id, []) if sq_id else []
+            label_matches = qvo_by_canon.get(canon_lbl, [])
+            if len(id_matches) > 1 or len(label_matches) > 1:
+                continue
+            if id_matches and (not label_matches or id_matches[0] is not label_matches[0]):
+                continue
+            qvo = (id_matches or label_matches or [{}])[0]
+            if sq_id and qvo and str(qvo.get("questionId") or "").strip() != sq_id:
+                continue
+            ext_qid = sq_id or str(qvo.get("questionId") or "").strip() or None
+            raw_type = qvo.get("titleType") if qvo.get("titleType") is not None else (
+                sq.get("titleType") if sq.get("titleType") is not None else (sq.get("questionTypeName") or sq.get("question_type"))
             )
+            q_kind = infer_question_kind(raw_type, sq.get("fullScore") or sq.get("max_points"))
             stu_ans = str(sq.get("answer") or qvo.get("answer") or sq.get("student_answer_text") or "").strip() or None
             cor_ans = str(sq.get("questionAnswer") or qvo.get("questionAnswer") or sq.get("correct_answer_text") or "").strip() or None
             earned = sq.get("score") if sq.get("score") is not None else sq.get("earned_points")
@@ -116,11 +198,18 @@ def _extract_bundle_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
                     "subject_cn": subj_cn,
                     "external_question_id": ext_qid,
                     "question_kind": q_kind,
-                    "scope_excluded": is_scope_excluded_label(subj_cn, canon_lbl),
+                    "has_authoritative_kind": qvo.get("titleType") is not None or bool(sq.get("titleType")),
+                    "scope_excluded": is_scope_excluded_label(subj_cn, canon_lbl) or (
+                        subj_cn.lower() in {"英语", "english"}
+                        and any(is_scope_excluded_label(None, str(value or "")) for value in (
+                            sq.get("questionTypeName"), sq.get("question_type"), qvo.get("questionTypeName"),
+                        ))
+                    ),
                     "student_answer_text": stu_ans,
                     "correct_answer_text": cor_ans,
                     "earned_points": float(earned) if earned is not None else None,
                     "max_points": float(max_pts) if max_pts is not None else None,
+                    "page_painting_vos": list(qvo.get("pagePaintingVOS") or []),
                 }
             )
     return records
@@ -139,36 +228,66 @@ def run_incremental_backfill(
             select(m.SchoolExamItem).where(m.SchoolExamItem.school_exam_id == exam.id)
         ).scalars().all()
     )
-    by_ext_qid = {it.external_question_id: it for it in items if it.external_question_id}
-    by_canon: dict[str, m.SchoolExamItem] = {}
+    by_ext_qid: dict[str, list[m.SchoolExamItem]] = {}
+    by_canon: dict[str, list[m.SchoolExamItem]] = {}
+    for it in items:
+        if it.external_question_id:
+            by_ext_qid.setdefault(it.external_question_id, []).append(it)
     for it in sorted(items, key=lambda x: (0 if x.confirmed_by_user else 1, x.question_label)):
         canon = paper_parser.canonicalize_question_label(it.question_label)
-        by_canon.setdefault(canon, it)
+        by_canon.setdefault(canon, []).append(it)
 
-    records = _extract_bundle_records(bundle)
+    records = _extract_bundle_records(bundle, exam=exam)
+    if bundle and not records:
+        return {"dry_run": dry_run, "exam_id": exam.id, "matched_records": 0,
+                "filled": 0, "metadata_updated_count": 0, "student_answer_filled": 0,
+                "correct_answer_filled": 0, "conflicts_added": 0, "skipped_unchanged": 0,
+                "scope_excluded_marked": 0, "identity_blocked": True}
+    from collections import Counter
+    label_counts = Counter(r["canonical_label"] for r in records)
+    id_counts = Counter(r["external_question_id"] for r in records if r["external_question_id"])
+    blocked_matches = 0
     filled = 0
+    metadata_updated_count = 0
+    student_answer_filled = 0
+    correct_answer_filled = 0
     conflicts_added = 0
     skipped_unchanged = 0
     scope_excluded_marked = 0
 
     for rec in records:
-        target = None
-        if rec["external_question_id"] and rec["external_question_id"] in by_ext_qid:
-            target = by_ext_qid[rec["external_question_id"]]
-        elif rec["canonical_label"] in by_canon:
-            target = by_canon[rec["canonical_label"]]
+        if label_counts[rec["canonical_label"]] != 1 or (rec["external_question_id"] and id_counts[rec["external_question_id"]] != 1):
+            blocked_matches += 1
+            continue
+        subject_aliases = {"语文": "chinese", "数学": "math", "英语": "english", "物理": "physics",
+                           "道德与法治": "ethics", "道法": "ethics"}
+        source_subject = subject_aliases.get(rec["subject_cn"], rec["subject_cn"].lower())
+        label_prefix = rec["canonical_label"].split("·", 1)[0]
+        label_subject = subject_aliases.get(label_prefix, label_prefix.lower())
+        if label_subject != source_subject or (exam.subject != "all" and source_subject != exam.subject):
+            blocked_matches += 1
+            continue
+        target = _unique_question_target(rec, by_ext_qid, by_canon)
         if target is None:
+            blocked_matches += 1
             continue
 
         item_changed = False
-        if rec["external_question_id"] and not target.external_question_id:
+        ext_qid = rec["external_question_id"]
+        is_synthetic_ext_id = bool(target.external_question_id and str(target.external_question_id).startswith("K12-"))
+        if ext_qid and (not target.external_question_id or (is_synthetic_ext_id and not ext_qid.startswith("K12-"))):
             if not dry_run:
-                target.external_question_id = rec["external_question_id"]
+                target.external_question_id = ext_qid
+            metadata_updated_count += 1
             item_changed = True
 
-        if rec["question_kind"] != "unknown" and not target.question_kind:
+        if rec["question_kind"] != "unknown" and (
+            not target.question_kind
+            or (rec.get("has_authoritative_kind") and target.question_kind != rec["question_kind"])
+        ):
             if not dry_run:
                 target.question_kind = rec["question_kind"]
+            metadata_updated_count += 1
             item_changed = True
 
         if rec["scope_excluded"] and not target.scope_excluded:
@@ -178,6 +297,13 @@ def run_incremental_backfill(
             item_changed = True
 
         states = dict(target.answer_states or {})
+        effective_kind = rec["question_kind"] if (rec.get("has_authoritative_kind") and rec["question_kind"] != "unknown") else target.question_kind
+        if effective_kind == "subjective" and not target.correct_answer_text and not states.get("correct_answer_state"):
+            if not dry_run:
+                states["correct_answer_state"] = "missing"
+                target.answer_states = states
+            item_changed = True
+
         if rec["student_answer_text"]:
             if not target.student_answer_text:
                 if not dry_run:
@@ -185,6 +311,7 @@ def run_incremental_backfill(
                     states["student_answer_state"] = "answered"
                     states["student_answer_source"] = "k12100"
                     target.answer_states = states
+                student_answer_filled += 1
                 item_changed = True
             elif target.student_answer_text.strip() != rec["student_answer_text"]:
                 if not dry_run:
@@ -206,6 +333,7 @@ def run_incremental_backfill(
                     states["correct_answer_state"] = "verified_official"
                     states["correct_answer_source"] = "k12100"
                     target.answer_states = states
+                correct_answer_filled += 1
                 item_changed = True
             elif target.correct_answer_text.strip() != rec["correct_answer_text"]:
                 if not dry_run:
@@ -252,7 +380,11 @@ def run_incremental_backfill(
         "dry_run": dry_run,
         "exam_id": exam.id,
         "matched_records": len(records),
+        "blocked_matches": blocked_matches,
         "filled": filled,
+        "metadata_updated_count": metadata_updated_count,
+        "student_answer_filled": student_answer_filled,
+        "correct_answer_filled": correct_answer_filled,
         "conflicts_added": conflicts_added,
         "skipped_unchanged": skipped_unchanged,
         "scope_excluded_marked": scope_excluded_marked,

@@ -166,3 +166,22 @@ def test_growth_existing_system_distinguishes_no_evidence(client, student_auth):
     if data['knowledge_status'] == 'no_evidence':
         assert data['summary_counts'] is not None
         assert data['summary_counts']['mastered_count'] == 0
+
+
+def test_scope_excluded_school_items_not_learning_opportunities_or_observation(db):
+    from shutong.effect_observation_api import _collect_school_items
+    from shutong.k12100_incremental_backfill import is_scope_excluded_label
+    parent = exam(db, 'english', score=80)
+    for label, excluded in [('英语·3', True), ('英语·21', False), ('英语·4', True)]:
+        db.add(m.SchoolExamItem(school_exam_id=parent.id, question_label=label,
+            knowledge_id='english_cand.numeral.rules', earned_points=2 if label.endswith('4') else 0,
+            max_points=2, confirmed_by_user=True, scope_excluded=excluded, scoring_origin='manual_entry'))
+    db.flush()
+    facts, opportunities = school_facts(db, 'owner', 'english', {})
+    assert facts[0]['earned_points'] == 80
+    assert [r['question_label'] for o in opportunities for r in o['records']] == ['英语·21']
+    lost, all_items = _collect_school_items(db, 'owner', 'english')
+    assert [r.question_label for r in lost] == ['英语·21']
+    assert [r.question_label for r in all_items] == ['英语·21']
+    assert is_scope_excluded_label('英语', '听力第3题')
+    assert not is_scope_excluded_label('英语', '英语·21')

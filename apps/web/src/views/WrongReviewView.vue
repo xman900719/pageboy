@@ -100,9 +100,22 @@ watch(
   },
 )
 
-function isSubjectiveAnswerBlocked(item: StudentSchoolReflectionItem): boolean {
+function isSubjectiveAnswerVerified(item: StudentSchoolReflectionItem): boolean {
+  if (item.question_kind !== 'subjective') return true
   const st = item.answer_states?.correct_answer_state
-  return item.question_kind === 'subjective' && (st === 'missing' || st === 'rejected')
+  return Boolean(
+    item.correct_answer_excerpt?.trim() &&
+      (st === 'verified_official' || st === 'verified_ai' || st === 'verified_manual'),
+  )
+}
+
+function isSubjectiveAnswerBlocked(item: StudentSchoolReflectionItem): boolean {
+  return item.question_kind === 'subjective' && !isSubjectiveAnswerVerified(item)
+}
+
+function isSubjectiveCorrectionBlocked(item: StudentSchoolReflectionItem): boolean {
+  if (item.question_kind !== 'subjective') return false
+  return !Boolean(item.reflection_rubric?.correction_completed_at)
 }
 
 async function handleAnswerDraftAction(
@@ -621,7 +634,7 @@ watch(
                   @click="zoomImageUrl = assetUrls[a.id]"
                 >
                   <img :src="assetUrls[a.id]" :alt="a.asset_kind" />
-                  <span class="tiny muted">{{ a.asset_kind === 'handwriting_crop' ? '手写作答（点击放大）' : a.asset_kind === 'masked_sheet_fallback' ? '脱敏答题卡整页' : '原题配图（点击放大）' }}</span>
+                  <span class="tiny muted">{{ a.asset_kind === 'handwriting_crop' ? '手写作答（点击放大）' : a.asset_kind === 'masked_sheet_fallback' ? '脱敏答题卡整页' : a.asset_kind === 'stem_fallback_crop' ? '原题完整截图（点击放大）' : '原题配图（点击放大）' }}</span>
                 </button>
               </div>
               <div class="reflection-answer-compare">
@@ -660,7 +673,7 @@ watch(
               <div v-if="it.question_kind === 'subjective'" class="reflection-rubric-box">
                 <div class="space-between">
                   <span class="tiny"><strong>主观题采分点对照</strong></span>
-                  <button type="button" class="ghost small" :disabled="rubricBusy[it.item_id]" @click="handleDiagnoseRubric(it)">
+                  <button type="button" class="ghost small" :disabled="rubricBusy[it.item_id] || isSubjectiveAnswerBlocked(it)" @click="handleDiagnoseRubric(it)">
                     {{ it.reflection_rubric ? '重新生成采分点' : '生成采分点对照' }}
                   </button>
                 </div>
@@ -691,7 +704,10 @@ watch(
                 <span class="chip subtle">{{ it.capability_boundary.boundary_label }}</span>
               </div>
               <p v-if="isSubjectiveAnswerBlocked(it)" class="reflection-reject-alert tiny" role="alert">
-                主观题需先完成正确答案核验或申请人工确认，才能提交正式复盘（当前可先暂存草稿）。
+                主观题需先完成正确答案核验（或等待管理端人工确认），才能生成采分点与提交正式复盘（当前可先暂存草稿）。
+              </p>
+              <p v-else-if="isSubjectiveCorrectionBlocked(it)" class="reflection-reject-alert tiny" role="alert">
+                请先生成采分点对照并勾选完成针对性纠错任务，再提交本题正式复盘。
               </p>
             </div>
 
@@ -907,7 +923,7 @@ watch(
                     <button
                       type="button"
                       class="primary small"
-                      :disabled="drafts[it.item_id].submitting || isSubjectiveAnswerBlocked(it)"
+                      :disabled="drafts[it.item_id].submitting || isSubjectiveAnswerBlocked(it) || isSubjectiveCorrectionBlocked(it)"
                       @click="submitReflection(it)"
                     >
                       {{

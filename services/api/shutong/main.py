@@ -878,6 +878,8 @@ def parse_school_exam_drafts(
             "filename": att.filename,
             "media_type": att.media_type,
             "data": files.load_blob(att),
+            "category": att.category,
+            "relative_path": att.relative_path,
             "subject": exam.subject if exam.subject != "all" else _infer_attachment_subject(att.filename),
         }
         for att in attachments
@@ -1965,6 +1967,8 @@ def extract_school_exam_item_stems(
                 "filename": att.filename,
                 "media_type": att.media_type,
                 "data": data,
+                "category": att.category,
+                "relative_path": att.relative_path,
             }
         )
         if not embedded_by_num:
@@ -2033,7 +2037,8 @@ def extract_school_exam_item_stems(
                     hit = extracted.get(row.question_label)
                     if hit and hit.get("stem_text"):
                         row.stem_text = hit["stem_text"]
-                        row.student_answer_text = hit.get("student_answer_text")
+                        if not row.student_answer_text and hit.get("student_answer_text"):
+                            row.student_answer_text = hit["student_answer_text"]
                         if hit.get("question_kind") and not row.question_kind:
                             row.question_kind = hit["question_kind"]
                         if hit.get("structured_content"):

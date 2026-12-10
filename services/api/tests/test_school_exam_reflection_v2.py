@@ -92,11 +92,13 @@ def test_canonical_dedup_and_parent_child_guard(client, db_session):
 
 
 def test_incremental_backfill_idempotent_and_conflict_preserving(db_session):
-    exam, item = _make_exam_and_item(db_session, label="物理·17", earned=3.0, max_pts=6.0)
+    exam, item = _make_exam_and_item(db_session, subject="physics", label="物理·17", earned=3.0, max_pts=6.0)
     item.correct_answer_text = "原人工答案"
     db_session.commit()
 
     bundle = {
+        "examName": exam.title,
+        "examDate": str(exam.exam_date),
         "subjects": [
             {
                 "subjectName": "物理",
@@ -130,6 +132,101 @@ def test_incremental_backfill_idempotent_and_conflict_preserving(db_session):
     r2 = ib.run_incremental_backfill(db_session, exam, bundle, dry_run=False)
     assert r2["filled"] == 0
     assert r2["conflicts_added"] == 0
+
+
+def test_incremental_backfill_real_k12100_exams_structure_and_synthetic_upgrade(db_session):
+    """验证真实 K12100 exams[].subjects[] 结构（整型 titleType=1/2、sq.id 对齐、K12-* 合成 ID 升级与计数拆分）。"""
+    exam, obj_item = _make_exam_and_item(
+        db_session,
+        subject="all",
+        label="英语·38",
+        earned=0.0,
+        max_pts=1.5,
+        question_kind="subjective",  # R1 误判为 subjective
+    )
+    obj_item.external_question_id = "K12-synthetic-eng-38"
+    sub_item = m.SchoolExamItem(
+        school_exam_id=exam.id,
+        question_label="语文·5",
+        knowledge_id="chinese_cand.base.contextual_expression",
+        earned_points=1.0,
+        max_points=2.0,
+        scoring_origin="manual_entry",
+        confirmed_by_user=True,
+        question_kind="objective",  # R1 误判为 objective
+        external_question_id="K12-synthetic-chn-5",
+    )
+    db_session.add(sub_item)
+    db_session.commit()
+
+    real_shape_bundle = {
+        "status": "collected",
+        "exams": [
+            {
+                "examName": "无关场次",
+                "examDate": "2025-09-01",
+                "subjects": [
+                    {
+                        "subjectName": "英语",
+                        "smallQuestions": [{"id": "999", "questionName": "38", "fullScore": 1.5, "score": 0.0}],
+                        "cardPages": [{"page": 1, "questionVOS": [{"questionId": "999", "questionName": "38", "titleType": 1, "answer": "D", "questionAnswer": "A"}]}],
+                    }
+                ],
+            },
+            {
+                "examName": exam.title,
+                "examDate": "2026-11-12",
+                "subjects": [
+                    {
+                        "subjectName": "英语",
+                        "smallQuestions": [{"id": "2121239990038", "questionName": "38", "questionTypeName": "选择题", "fullScore": 1.5, "score": 0.0}],
+                        "cardPages": [
+                            {
+                                "page": 1,
+                                "questionVOS": [
+                                    {"questionId": "2121239990038", "questionName": "38", "titleType": 1, "answer": "B", "questionAnswer": "C"}
+                                ],
+                            }
+                        ],
+                    },
+                    {
+                        "subjectName": "语文",
+                        "smallQuestions": [{"id": "2121239990005", "questionName": "5", "questionTypeName": "填空", "fullScore": 2.0, "score": 1.0}],
+                        "cardPages": [
+                            {
+                                "page": 1,
+                                "questionVOS": [
+                                    {"questionId": "2121239990005", "questionName": "5", "titleType": 2, "answer": None, "questionAnswer": None}
+                                ],
+                            }
+                        ],
+                    },
+                ],
+            },
+        ],
+    }
+
+    res1 = ib.run_incremental_backfill(db_session, exam, real_shape_bundle, dry_run=False)
+    assert res1["correct_answer_filled"] == 1
+    assert res1["student_answer_filled"] == 1
+    assert res1["metadata_updated_count"] == 4  # 2 external_id upgrades + 2 question_kind corrections
+
+    db_session.refresh(obj_item)
+    db_session.refresh(sub_item)
+    assert obj_item.external_question_id == "2121239990038"
+    assert obj_item.question_kind == "objective"
+    assert obj_item.student_answer_text == "B"
+    assert obj_item.correct_answer_text == "C"
+    assert obj_item.answer_states["correct_answer_state"] == "verified_official"
+    assert sub_item.external_question_id == "2121239990005"
+    assert sub_item.question_kind == "subjective"
+    assert sub_item.answer_states["correct_answer_state"] == "missing"
+
+    # 二次运行 100% 幂等
+    res2 = ib.run_incremental_backfill(db_session, exam, real_shape_bundle, dry_run=False)
+    assert res2["filled"] == 0
+    assert res2["correct_answer_filled"] == 0
+    assert res2["conflicts_added"] == 0
 
 
 def test_audit_and_clean_duplicates_protects_valid_info(db_session):
@@ -257,13 +354,25 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     item.answer_states = {"correct_answer_state": "missing"}
     db_session.commit()
 
-    # 未过答案核验拦截正式提交
+    # 未过答案核验拦截采分点生成与正式提交
+    r_rub_block = client.post(f"/api/student/school-exam-reflections/{item.id}/rubric-diagnose", headers=student_auth)
+    assert r_rub_block.status_code == 409
+
     r_block = client.post(
         f"/api/student/school-exam-reflections/{item.id}",
         headers=student_auth,
         json={"error_category": "method", "stuck_point": "顶点公式记反了导致对称轴出错", "fix_strategy": "重做同类配方求顶点题"},
     )
     assert r_block.status_code == 409
+
+    # 仅暂存草稿（draft）同样不允许跳步生成采分点或正式提交
+    r_draft = client.put(
+        f"/api/student/school-exam-reflections/{item.id}/answer-draft",
+        headers=student_auth,
+        json={"correct_answer_text": "y=(x-1)^2-1", "action": "save_draft"},
+    )
+    assert r_draft.status_code == 200
+    assert client.post(f"/api/student/school-exam-reflections/{item.id}/rubric-diagnose", headers=student_auth).status_code == 409
 
     # 敷衍答案被拦截
     r_rej = client.put(
@@ -291,6 +400,31 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert rub["rubric_source"] == "ai_derived_reflection"
     p2.validate_rubric({"rubric": rub["rubric"]}, item.max_points)
 
+    # 仅生成采分点但未完成针对性纠错任务时，仍禁止正式提交复盘
+    r_block_corr = client.post(
+        f"/api/student/school-exam-reflections/{item.id}",
+        headers=student_auth,
+        json={"error_category": "method", "stuck_point": "顶点公式记反了导致对称轴出错", "fix_strategy": "重做同类配方求顶点题"},
+    )
+    assert r_block_corr.status_code == 409
+    assert r_block_corr.json()["detail"] == "TARGETED_CORRECTION_REQUIRED"
+
+    # 勾选完成针对性纠错任务后，正式提交复盘成功
+    tasks_done = [{**t, "completed": True} for t in rub["targeted_tasks"]]
+    r_done_corr = client.put(
+        f"/api/student/school-exam-reflections/{item.id}/rubric-draft",
+        headers=student_auth,
+        json={"targeted_tasks": tasks_done, "mark_correction_completed": True},
+    )
+    assert r_done_corr.status_code == 200
+    r_sub_ok = client.post(
+        f"/api/student/school-exam-reflections/{item.id}",
+        headers=student_auth,
+        json={"error_category": "method", "stuck_point": "顶点公式中一次项系数符号记反导致对称轴出错", "fix_strategy": "下次先写成配方法顶点式再读出对称轴"},
+    )
+    assert r_sub_ok.status_code == 200
+    assert r_sub_ok.json()["reflection_status"] == "completed"
+
     # 核查四态能力边界（math_function vs ethics_open_book vs physics practice_view_only）
     _make_exam_and_item(db_session, subject="physics", label="物理·19", earned=1.0, max_pts=4.0, knowledge_id="phy.ohm")
     r_list = client.get("/api/student/school-exam-reflections", headers=student_auth)
@@ -299,3 +433,27 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert by_lbl["数学·21"]["capability_boundary"]["independent_verification_supported"] is True
     assert by_lbl["物理·19"]["capability_boundary"]["independent_verification_supported"] is False
     assert by_lbl["物理·19"]["capability_boundary"]["training_entry_mode"] == "practice_view_only"
+
+
+def test_incremental_backfill_blocks_wrong_exam_and_ambiguous_question(db_session):
+    exam, item = _make_exam_and_item(db_session, label="数学·8", question_kind="objective")
+    item.external_question_id = "Q8"
+    db_session.commit()
+    good = {"examName": exam.title, "examDate": str(exam.exam_date), "subjects": [
+        {"subjectName": "数学", "smallQuestions": [{"id": "Q8", "questionName": "8", "titleType": 1,
+         "score": item.earned_points, "fullScore": item.max_points, "questionAnswer": "A"}]}]}
+    wrong = {**good, "examDate": "2026-11-13"}
+    assert ib.run_incremental_backfill(db_session, exam, {"exams": [wrong]})["identity_blocked"]
+    assert ib.run_incremental_backfill(db_session, exam, {"exams": [good, good]})["identity_blocked"]
+    assert ib.run_incremental_backfill(db_session, exam, {**good, "examName": "无关考试"})["identity_blocked"]
+    duplicate = {**good, "subjects": [{**good["subjects"][0], "smallQuestions": good["subjects"][0]["smallQuestions"] * 2}]}
+    assert ib.run_incremental_backfill(db_session, exam, duplicate)["blocked_matches"] == 2
+    wrong_id = {**good, "subjects": [{**good["subjects"][0], "smallQuestions": [
+        {**good["subjects"][0]["smallQuestions"][0], "id": "OTHER"}]}]}
+    assert ib.run_incremental_backfill(db_session, exam, wrong_id)["blocked_matches"] == 1
+    db_session.refresh(item)
+    assert not item.correct_answer_text
+    assert ib.run_incremental_backfill(db_session, exam, {"exams": [wrong, good]})["correct_answer_filled"] == 1
+    db_session.refresh(item)
+    assert item.correct_answer_text == "A"
+    assert ib.run_incremental_backfill(db_session, exam, good)["filled"] == 0

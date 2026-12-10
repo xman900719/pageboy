@@ -1620,6 +1620,14 @@ def update_student_school_exam_answer_draft(
     }
 
 
+_VERIFIED_ANSWER_STATES = {"verified_official", "verified_ai", "verified_manual"}
+
+
+def _has_verified_correct_answer(item: m.SchoolExamItem) -> bool:
+    ans_state = (item.answer_states or {}).get("correct_answer_state")
+    return bool(item.correct_answer_text and item.correct_answer_text.strip() and ans_state in _VERIFIED_ANSWER_STATES)
+
+
 @router.post("/api/student/school-exam-reflections/{item_id}/rubric-diagnose")
 def diagnose_student_school_exam_rubric(
     item_id: str,
@@ -1629,6 +1637,8 @@ def diagnose_student_school_exam_rubric(
 ):
     """生成兼容 P2 validate_rubric 契约的单题采分点对照诊断与针对性薄弱点纠错任务。"""
     item, exam, _topic = _load_owned_lost_school_item(db, item_id, student)
+    if item.question_kind == "subjective" and not _has_verified_correct_answer(item):
+        raise HTTPException(status_code=409, detail="ANSWER_VERIFICATION_REQUIRED")
     opts = payload or StudentRubricDiagnoseIn()
     effective_subject = _resolve_reflection_subject(exam.subject, item.knowledge_id)
     rubric_payload = ai_tutor.build_p2_compatible_reflection_rubric(
@@ -1690,10 +1700,13 @@ def submit_student_school_exam_reflection(
     if item.earned_points >= item.max_points:
         raise HTTPException(status_code=422, detail="FULL_SCORE_ITEM_HAS_NO_ERROR_CATEGORY")
 
-    # 主观题若显式标记为缺失或未通过核验，拦截正式完成（支持暂存草稿或先过答案核验/人工确认）
-    ans_state = (item.answer_states or {}).get("correct_answer_state")
-    if item.question_kind == "subjective" and ans_state in ("missing", "rejected"):
-        raise HTTPException(status_code=409, detail="ANSWER_VERIFICATION_REQUIRED")
+    # 主观题强锁步前置条件：必须先通过正确答案核验/人工确认，且完成采分点针对性纠错任务
+    if item.question_kind == "subjective":
+        if not _has_verified_correct_answer(item):
+            raise HTTPException(status_code=409, detail="ANSWER_VERIFICATION_REQUIRED")
+        rubric_obj = item.reflection_rubric or {}
+        if not rubric_obj.get("correction_completed_at"):
+            raise HTTPException(status_code=409, detail="TARGETED_CORRECTION_REQUIRED")
 
     # Stage 1: 本地反敷衍硬规则校验
     local_err = validate_reflection_not_perfunctory(payload.stuck_point, payload.fix_strategy)

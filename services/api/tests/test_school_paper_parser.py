@@ -115,9 +115,7 @@ def test_mask_top_student_header_blanks_pii_and_preserves_body(monkeypatch):
         [{"id": "att-sheet", "filename": "数学答题卡.png", "media_type": "image/png", "data": raw.getvalue()}],
         mask_student_header=True,
     )
-    assert len(rendered) == 1
-    assert rendered[0]["masked_header"] is True
-    assert rendered[0]["data_url"].startswith("data:image/png;base64,")
+    assert rendered == []
 
 
 def test_load_vision_config_fails_closed_when_missing(monkeypatch):
@@ -199,14 +197,14 @@ def test_parse_items_with_deepseek_vision_enforces_guardrails(monkeypatch):
     items, meta = parser.parse_items_with_deepseek_vision(
         subject="math",
         knowledge_catalog=_MATH_CATALOG,
-        attachments=[{"id": "att-a", "filename": "数学答.png", "media_type": "image/png", "data": buf.getvalue()}],
+        attachments=[{"id": "att-a", "filename": "数学原卷.png", "category": "exam_paper", "media_type": "image/png", "data": buf.getvalue()}],
         mask_student_header=True,
         cfg=cfg,
     )
 
     assert captured["model"] == "deepseek-flash"
     assert meta["pages_sent"] == 1
-    assert meta["masked_pages"] == 1
+    assert meta["masked_pages"] == 0
     assert len(items) == 2
 
     q1, q18 = items[0], items[1]
@@ -534,3 +532,125 @@ def test_reflection_anti_perfunctory_local_and_ai_audit(monkeypatch):
     )
     assert passed_fb is True
     assert mode_fb == "local_rules_fallback"
+
+
+def test_orientation_scoring_ignores_outer_footer_and_masks_barcode_2d(monkeypatch):
+    """4向朝向评分不被外层报告页脚干扰；二维条码同时覆盖水平和垂直条形码，分栏遮罩不越界右栏。"""
+    # 1. 验证外层页脚“第11页”权重低于内嵌答题卡“数学答题卡/非答题区”
+    assert parser._score_orientation_text("第11页") < parser._score_orientation_text("数学答题卡 非答题区")
+
+    # 2. 验证竖向与横向条形码均可被 _detect_barcode_boxes 检出
+    im_v = Image.new("RGB", (300, 300), (255, 255, 255))
+    draw_v = ImageDraw.Draw(im_v)
+    for idx in range(50):
+        x = 30 + idx * 4
+        if idx % 2 == 0:
+            draw_v.line([(x, 40), (x, 85)], fill=(0, 0, 0), width=2)
+    assert len(parser._detect_barcode_boxes(im_v)) >= 1
+
+    im_h = Image.new("RGB", (300, 300), (255, 255, 255))
+    draw_h = ImageDraw.Draw(im_h)
+    for idx in range(50):
+        y = 30 + idx * 4
+        if idx % 2 == 0:
+            draw_h.line([(40, y), (85, y)], fill=(0, 0, 0), width=2)
+    assert len(parser._detect_barcode_boxes(im_h)) >= 1
+
+    # 3. 验证 A3 双栏局部遮罩仅遮左栏表头，绝不覆盖右栏顶部像素
+    im_a3 = Image.new("RGB", (1400, 990), (255, 255, 255))
+    draw_a3 = ImageDraw.Draw(im_a3)
+    draw_a3.rectangle([(90, 40), (1350, 900)], outline=(0, 0, 0), width=2)
+    # 在右栏顶部 (x=900, y=80) 画黑色手写作答笔迹
+    draw_a3.rectangle([(880, 60), (960, 110)], fill=(0, 0, 0))
+    buf = BytesIO()
+    im_a3.save(buf, format="PNG")
+
+    call_cnt = {"n": 0}
+
+    def fake_ocr(_im):
+        call_cnt["n"] += 1
+        # 前几次为 4 角度 + sparse + 初始扫描，返回左栏姓名锚点；post 核验返回不含 PII
+        if call_cnt["n"] <= 6:
+            return (
+                "数学答题卡 姓名 张三 考场号 16 非答题区",
+                [
+                    {"text": "数学答题卡", "left": 120, "top": 40, "width": 120, "height": 24},
+                    {"text": "姓名", "left": 120, "top": 90, "width": 60, "height": 24},
+                    {"text": "非答题区", "left": 120, "top": 150, "width": 100, "height": 24},
+                ],
+            )
+        return ("数学解答题", [{"text": "数学解答题", "left": 880, "top": 80, "width": 90, "height": 24}])
+
+    monkeypatch.setattr(parser, "_ocr_tsv_for_image", fake_ocr)
+    red_bytes, meta = parser.redact_sheet_image_offline(buf.getvalue())
+    assert meta["safe"] is True
+    with Image.open(BytesIO(red_bytes)) as out_im:
+        # 左栏姓名区域已涂白，右栏顶部 (900, 80) 手写作答完好保留（黑色）
+        assert out_im.getpixel((130, 95)) == (255, 255, 255)
+        assert out_im.getpixel((900, 80)) == (0, 0, 0)
+
+
+def test_local_answer_crop_blocks_pii_residual(monkeypatch):
+    """本地单题裁剪若检测到 PII 残留，严格 fail-closed 拦截返回 ok=False。"""
+    im = Image.new("RGB", (1400, 990), (255, 255, 255))
+    draw = ImageDraw.Draw(im)
+    draw.rectangle([(100, 100), (1300, 900)], outline=(0, 0, 0), width=2)
+    buf = BytesIO()
+    im.save(buf, format="PNG")
+
+    monkeypatch.setattr(parser, "_detect_upright_rotation", lambda _im: (0, "数学答题卡", []))
+    monkeypatch.setattr(
+        parser,
+        "_ocr_tsv_for_image",
+        lambda _im: ("姓名 测试学生", [{"text": "姓名", "left": 10, "top": 10, "width": 30, "height": 18}]),
+    )
+    crop_bytes, meta = parser.crop_answer_sheet_regions_locally(
+        buf.getvalue(),
+        [{"page": 1, "x": 100, "y": 100, "w": 400, "h": 200}],
+    )
+    assert crop_bytes is None
+    assert meta["ok"] is False
+    assert meta["reason"] == "crop_pii_or_barcode_detected"
+
+
+def test_whole_answer_sheet_external_gate(monkeypatch):
+    img = Image.new("RGB", (100, 100), "white")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    common = {"media_type": "image/png", "data": buf.getvalue()}
+    paper = {**common, "id": "paper", "filename": "math-paper.png", "category": "exam_paper"}
+    blocked = [
+        {**common, "id": "sheet", "filename": "neutral.png", "category": "answer_sheet"},
+        {**common, "id": "legacy", "filename": "数学答题卡.png", "category": "exam_paper"},
+        {**common, "id": "path", "filename": "neutral.png", "category": "exam_paper", "relative_path": "archive/answer-sheet/neutral.png"},
+        {**common, "id": "report", "filename": "个人分析报告.pdf", "media_type": "application/pdf", "category": "exam_paper"},
+        {**common, "id": "unknown", "filename": "neutral.png"},
+    ]
+    monkeypatch.setattr(parser, "_looks_like_answer_sheet", lambda *args, **kwargs: False)
+    for flag in (True, False):
+        frames = parser.render_masked_pages_for_vision(blocked + [paper], mask_student_header=flag)
+        assert [f["attachment_id"] for f in frames] == ["paper"]
+        assert frames[0]["masked_header"] is False
+    with pytest.raises(parser.VisionParserUnavailableError, match="WHOLE_ANSWER_SHEET_EXTERNAL_VISION_BLOCKED"):
+        parser._encode_vision_frame(img, mask_header=True, compress_jpeg=False, max_edge=1600, jpeg_quality=85)
+    def no_network(*args, **kwargs):
+        pytest.fail("private attachment reached external request")
+    monkeypatch.setattr(parser, "_post_deepseek_json", no_network)
+    cfg = parser.VisionParserConfig(base_url="https://example.invalid", api_key="test-only", vision_model="fake", text_model="fake", timeout_seconds=1.0)
+    with pytest.raises(parser.VisionParserUnavailableError, match="NO_EXTERNAL_VISION_ELIGIBLE_PAPER"):
+        parser.parse_items_with_deepseek_vision(subject="math", knowledge_catalog=[], attachments=blocked, mask_student_header=False, cfg=cfg)
+    with pytest.raises(parser.VisionParserUnavailableError, match="NO_EXTERNAL_VISION_ELIGIBLE_PAPER"):
+        parser.extract_lost_item_stems_with_deepseek(subject="math", attachments=blocked, lost_labels=["1"], cfg=cfg)
+
+
+def test_mixed_pdf_answer_page_external_gate(monkeypatch):
+    from pathlib import Path
+
+    def fake_render(args, **kwargs):
+        root = Path(args[-1]).parent
+        for i in (1, 2):
+            Image.new("RGB", (80, 80), "white").save(root / f"page-{i}.png")
+    monkeypatch.setattr(parser.files, "run_tool", fake_render)
+    monkeypatch.setattr(parser, "_looks_like_answer_sheet", lambda name, data, first_page_path=None: bool(first_page_path and first_page_path.name == "page-2.png"))
+    mixed = {"id": "mixed", "filename": "paper.pdf", "category": "exam_paper", "media_type": "application/pdf", "data": b"test"}
+    assert parser.render_masked_pages_for_vision([mixed], mask_student_header=False) == []

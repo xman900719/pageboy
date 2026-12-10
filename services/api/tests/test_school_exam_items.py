@@ -674,8 +674,8 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert vis.status_code == 200
     vis_body = vis.json()
     assert vis_body["parser_mode_used"].startswith("deepseek_vision:")
-    assert vis_body["meta"]["pages_sent"] >= 2
-    assert vis_body["meta"]["masked_pages"] == 1
+    assert vis_body["meta"]["pages_sent"] >= 1
+    assert vis_body["meta"]["masked_pages"] == 0
     assert vis_body["skipped_labels"] == ["1"]
     assert [i["question_label"] for i in vis_body["created_items"]] == ["2", "3"]
 
@@ -1119,6 +1119,18 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     # 配置测试 Key 并模拟上游先失败一次（应释放认领以便重试）
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-dummy")
     calls: list[list[str]] = []
+    from shutong.database import get_db
+    from shutong.main import app
+
+    detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
+    q8_id = next(it["id"] for it in detail["items"] if it["question_label"] == "第8题")
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.get(m.SchoolExamItem, q8_id).student_answer_text = "已保存的原始学生作答"
+        db.commit()
+    finally:
+        gen.close()
 
     def fail_then_ok(*, subject, attachments, lost_labels, cfg):
         calls.append(list(lost_labels))
@@ -1201,7 +1213,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     stu_after = client.get("/api/student/school-exam-reflections?subject=math", headers=student_auth).json()
     q8_stu_after = next(x for x in stu_after["items"] if x["question_label"] == "第8题")
     assert q8_stu_after["stem_excerpt"] == "解方程 $\\frac{1}{x-2}=1$"
-    assert q8_stu_after["student_answer_excerpt"] == "x=3"
+    assert q8_stu_after["student_answer_excerpt"] == "已保存的原始学生作答"
     assert q8_stu_after["correct_answer_excerpt"] == "无解（x=2为增根）"
 
     # 再次调用抽取仍不重复解析且不覆盖已确认内容
@@ -1269,7 +1281,7 @@ def test_extract_lost_item_stems_filters_whitelist_and_answer_leaks(monkeypatch)
     )
     out = parser.extract_lost_item_stems_with_deepseek(
         subject="math",
-        attachments=[{"id": "a1", "filename": "p.png", "media_type": "image/png", "data": buf.getvalue()}],
+        attachments=[{"id": "a1", "filename": "p.png", "category": "exam_paper", "media_type": "image/png", "data": buf.getvalue()}],
         lost_labels=["第8题", "第9题"],
         cfg=cfg,
     )
@@ -1288,7 +1300,7 @@ def test_extract_stems_batched_persists_partial_and_compresses_jpeg(client, auth
     buf = BytesIO()
     Image.new("RGB", (2400, 1200), color=(255, 255, 255)).save(buf, format="PNG")
     frames = parser.render_masked_pages_for_vision(
-        [{"id": "a1", "filename": "卷.png", "media_type": "image/png", "data": buf.getvalue()}],
+        [{"id": "a1", "filename": "卷.png", "category": "exam_paper", "media_type": "image/png", "data": buf.getvalue()}],
         compress_jpeg=True,
         max_edge=1600,
     )
