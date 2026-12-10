@@ -14,6 +14,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { selectExactReflectionCard, assertSafeReflectionQuestionIds } from './k12100_reflection_target.mjs'
 import {
   extractExamIdentityFields,
   extractOwnRankFields,
@@ -59,6 +60,7 @@ function parseArgs(argv) {
     waitSeconds: 180,
     probeBrowseSeconds: 20,
     fetchCardImages: false,
+    reflectionExact: false,
     headless: false,
     probeTarget: '',
     skipFile: '',
@@ -109,6 +111,8 @@ function parseArgs(argv) {
     } else if (key === '--download-dir' && val) {
       args.downloadDir = String(val).trim()
       i += 1
+    } else if (key === '--reflection-exact') {
+      args.reflectionExact = true
     } else if (key === '--fetch-card-images') {
       args.fetchCardImages = true
     } else if (key === '--headless') {
@@ -358,6 +362,13 @@ async function fetchValidatedCardImages(imgUrlList, subjectName) {
   return images
 }
 
+async function findReflectionCard(page, state, args) {
+  const list = [...state.collectBucket].reverse().find(b => b.endpoint === 'queryStudentExamDataList')
+  const rows = list?.data?.data?.examData || []
+  const texts = await page.locator('.list_item').allInnerTexts()
+  return selectExactReflectionCard(rows, texts, args)
+}
+
 async function collectExamPackets(page, state, args) {
   state.collectBucket = []
   await page.goto(TARGET_REPORT_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
@@ -375,8 +386,11 @@ async function collectExamPackets(page, state, args) {
   const examListEntry = [...state.collectBucket].reverse().find(b => b.endpoint === 'queryStudentExamDataList')
   const examDataList = examListEntry?.data?.data?.examData || []
 
+  const exact = args.reflectionExact ? await findReflectionCard(page, state, args) : null
   let targetLocator = page.locator('.list_item')
-  if (args.examKeyword) {
+  if (exact) {
+    targetLocator = targetLocator.nth(exact.index)
+  } else if (args.examKeyword) {
     targetLocator = targetLocator.filter({ hasText: args.examKeyword })
   }
   const matchedCardsCount = await targetLocator.count()
@@ -401,7 +415,7 @@ async function collectExamPackets(page, state, args) {
       await humanPause(1800, 3000)
     }
 
-    const card = targetLocator.nth(cardIdx)
+    let card = targetLocator.nth(cardIdx)
     await card.scrollIntoViewIfNeeded()
     const cardText = await card.innerText().catch(() => '')
     const lines = cardText
@@ -415,20 +429,31 @@ async function collectExamPackets(page, state, args) {
         return name && (cardText.includes(name) || (!args.examKeyword && cardIdx === 0))
       }) || {}
 
-    const examName = String(matchedMeta.examName || fallbackTitle).trim()
+    const examName = exact ? exact.examName : String(matchedMeta.examName || fallbackTitle).trim()
     const dateMatch = cardText.match(/\b(20\d{2}[-/.]\d{1,2}[-/.]\d{1,2})\b/)
     const examDateRaw = String(matchedMeta.examDate || matchedMeta.examTime || (dateMatch ? dateMatch[1] : '')).slice(0, 10)
     // 不得用抓取当天伪造平台考试日期；缺失时留空，由后端阻断自动建档。
-    const examDate = examDateRaw.replace(/[/.]/g, '-') || ''
+    const examDate = exact ? exact.examDate : (examDateRaw.replace(/[/.]/g, '-') || '')
 
     const totalCourses = await card.locator('.course_img').count()
     const subjectsCollected = []
     for (let idx = 0; idx < totalCourses; idx += 1) {
       if (state.circuitBreaker) break
       if (idx > 0) {
+        if (exact) state.collectBucket = []
         await page.goto(TARGET_REPORT_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
         await page.locator('.list_item').first().waitFor({ state: 'visible', timeout: 20000 })
         await humanPause(1800, 3000)
+        if (exact) {
+          if (isLoginUrl(page.url())) return { status: 'login_required', exams: [] }
+          if (await detectPageChallenge(page) || state.circuitBreaker) return { status: 'circuit_breaker', exams: [] }
+          const again = await findReflectionCard(page, state, args)
+          if (again.examName !== exact.examName || again.examDate !== exact.examDate || again.externalId !== exact.externalId) {
+            throw new Error('REFLECTION_IDENTITY_CHANGED')
+          }
+          card = page.locator('.list_item').nth(again.index)
+          if (await card.locator('.course_img').count() !== totalCourses) throw new Error('REFLECTION_COURSES_CHANGED')
+        }
       }
       state.collectBucket = []
       const cover = card.locator('.course_img').nth(idx)
@@ -515,6 +540,10 @@ async function collectExamPackets(page, state, args) {
         continue
       }
 
+      if (exact) {
+        if (studentIdentityRefs.size > 1) throw new Error('REFLECTION_STUDENT_IDENTITY_CONFLICT')
+        assertSafeReflectionQuestionIds(smallQuestions, cardInfo.pageVOS || [])
+      }
       const imgUrlList = Array.isArray(subjInfo.imgUrlList) ? subjInfo.imgUrlList : []
       const cardImages = args.fetchCardImages
         ? await fetchValidatedCardImages(imgUrlList, subjInfo.subjectName)
@@ -541,6 +570,7 @@ async function collectExamPackets(page, state, args) {
     collectedExams.push({
       examName,
       examDate,
+      ...(exact?.externalId ? { external_exam_id: exact.externalId } : {}),
       totalCourses,
       subjects: subjectsCollected,
     })

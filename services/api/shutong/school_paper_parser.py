@@ -1898,10 +1898,13 @@ def extract_lost_item_stems_with_deepseek(
     attachments: list[dict[str, Any]],
     lost_labels: list[str],
     cfg: VisionParserConfig,
+    strict_reflection: bool = False,
 ) -> dict[str, dict[str, str | None]]:
     """按需抽取指定失分题号的题干与学生作答（JPEG 适度压缩脱敏外发、只转写不解题）。"""
     if not lost_labels or not attachments:
         return {}
+    if strict_reflection and (len(attachments) != 1 or not _external_vision_paper_allowed(attachments[0])):
+        raise VisionParserUnavailableError("NO_EXTERNAL_VISION_ELIGIBLE_PAPER")
     frames = render_masked_pages_for_vision(
         attachments,
         mask_student_header=True,
@@ -1929,6 +1932,11 @@ def extract_lost_item_stems_with_deepseek(
         "5. 严禁解答题目、推算正确答案、给出解题思路或评价对错；不要输出“参考答案”“解析”字样，也不要用 Markdown 代码块包裹 JSON。\n"
     )
 
+    if strict_reflection:
+        prompt_text += ("\n【本次仅有已匹配的空白原卷】不得生成学生作答；完整转写原题、选项及共同阅读材料。"
+                        "题号必须与指定题号严格相同，子题不能合并。每题必须给出实际原卷页号及完整 question_bbox，"
+                        "找不到完整题目或跨页内容无法定位时省略，不能用第一页代替。"
+                        "图像是核对依据；不要编造缺失内容。")
     content_parts: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
     for frame in frames:
         content_parts.append(
@@ -1971,30 +1979,49 @@ def extract_lost_item_stems_with_deepseek(
         if m_num and m_num.group(1) not in allowed_num:
             allowed_num[m_num.group(1)] = lbl
 
+    strict_allowed = {}
+    strict_counts = {}
+    if strict_reflection:
+        for lbl in lost_labels:
+            key = canonicalize_question_label(lbl)
+            if key in strict_allowed:
+                raise ValueError("ambiguous requested question labels")
+            strict_allowed[key] = lbl
+        for row in raw_stems:
+            if isinstance(row, dict):
+                key = canonicalize_question_label(row.get("question_label") or row.get("label") or "")
+                strict_counts[key] = strict_counts.get(key, 0) + 1
+
     result: dict[str, dict[str, str | None]] = {}
     for entry in raw_stems:
+        if not isinstance(entry, dict):
+            continue
         if not isinstance(entry, dict):
             continue
         raw_lbl = str(entry.get("question_label") or entry.get("label") or "").strip()
         if not raw_lbl:
             continue
         norm_lbl = normalize_question_label(raw_lbl)
-        target_lbl = allowed_exact.get(raw_lbl) or allowed_norm.get(norm_lbl)
-        if target_lbl is None:
-            m_num = re.search(r"(\d+)", raw_lbl)
-            if m_num:
-                target_lbl = allowed_num.get(m_num.group(1))
+        if strict_reflection:
+            canon = canonicalize_question_label(raw_lbl)
+            target_lbl = strict_allowed.get(canon) if strict_counts.get(canon) == 1 else None
+        else:
+            target_lbl = allowed_exact.get(raw_lbl) or allowed_norm.get(norm_lbl)
+            if target_lbl is None:
+                m_num = re.search(r"(\d+)", raw_lbl)
+                if m_num:
+                    target_lbl = allowed_num.get(m_num.group(1))
         if target_lbl is None or target_lbl in result:
             continue
 
         stem = str(entry.get("stem") or "").strip()
-        if not stem or _STEM_ANSWER_LEAK_RE.search(stem):
+        if _STEM_ANSWER_LEAK_RE.search(stem) or (not stem and not strict_reflection):
             continue
-        raw_ans = entry.get("student_answer")
+        raw_ans = None if strict_reflection else entry.get("student_answer")
         ans = str(raw_ans).strip()[:400] if raw_ans is not None else None
         if ans == "":
             ans = None
-        conf = str(entry.get("confidence") or "high").strip().lower()
+        conf = str(entry.get("confidence") or ("low" if strict_reflection else "high")).strip().lower()
         if conf not in ("high", "medium", "low"):
             conf = "medium"
         q_kind = str(entry.get("question_kind") or "").strip().lower()
@@ -2004,8 +2031,15 @@ def extract_lost_item_stems_with_deepseek(
         sm_group = str(entry.get("shared_material_group") or "").strip() or None
         sm_text = str(entry.get("shared_material_text") or "").strip() or None
         derived_crops: list[dict[str, Any]] = []
-        p_idx = int(entry.get("page_index") or 1) - 1
-        frame_obj = frames[p_idx] if 0 <= p_idx < len(frames) else frames[0]
+        if strict_reflection:
+            page = entry.get("page_index")
+            if type(page) is not int or not 1 <= page <= len(frames):
+                continue
+            p_idx = page - 1
+            frame_obj = frames[p_idx]
+        else:
+            p_idx = int(entry.get("page_index") or 1) - 1
+            frame_obj = frames[p_idx] if 0 <= p_idx < len(frames) else frames[0]
         frame_bytes = b""
         du = str(frame_obj.get("data_url") or "")
         if "," in du:
@@ -2017,6 +2051,12 @@ def extract_lost_item_stems_with_deepseek(
         def _try_crop(bbox_key: str, asset_kind: str) -> None:
             bbox = entry.get(bbox_key)
             if frame_bytes and isinstance(bbox, list) and len(bbox) == 4:
+                if strict_reflection:
+                    if any(type(v) not in (int, float) or not 0 <= v <= 1000 for v in bbox):
+                        return
+                    x0, y0, x1, y1 = bbox
+                    if x1 <= x0 or y1 <= y0 or max(bbox) <= 1 or (x1-x0)*(y1-y0) >= 900000:
+                        return
                 try:
                     png_crop = crop_normalized_region(frame_bytes, bbox)
                     derived_crops.append(
@@ -2031,12 +2071,19 @@ def extract_lost_item_stems_with_deepseek(
                     pass
 
         _try_crop("figure_bbox", "stem_figure")
-        if conf == "low":
+        if conf == "low" or strict_reflection:
             _try_crop("question_bbox", "stem_fallback_crop")
-        _try_crop("handwriting_bbox", "handwriting_crop")
+        if strict_reflection:
+            if not any(c["asset_kind"] == "stem_fallback_crop" for c in derived_crops):
+                continue
+            if not stem:
+                stem = "原题见图"
+                conf = "low"
+        else:
+            _try_crop("handwriting_bbox", "handwriting_crop")
 
         result[target_lbl] = {
-            "stem_text": stem[:800],
+            "stem_text": stem[:16000] if strict_reflection else stem[:800],
             "student_answer_text": ans,
             "question_kind": q_kind,
             "structured_content": {

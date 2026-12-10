@@ -1567,6 +1567,8 @@ def _collect_with_browser(
     max_exams: int,
     fetch_card_images: bool,
     headless: bool,
+    exact_exam_date: str | None = None,
+    external_exam_id: str = "",
 ) -> dict[str, Any]:
     """调用宿主机持久化 Playwright 脚本采集脱敏多科数据包，凭据仅通过子进程 env 注入。"""
     node_bin = _find_node_binary()
@@ -1593,6 +1595,10 @@ def _collect_with_browser(
         ]
         if exam_keyword:
             cmd.extend(["--exam-keyword", exam_keyword.strip()])
+        if exact_exam_date is not None:
+            if not exam_keyword or max_exams != 1 or fetch_card_images or not headless:
+                raise RuntimeError("K12100_BROWSER_FAILED: invalid exact reflection request")
+            cmd.extend(["--reflection-exact", "--exam-date", exact_exam_date, "--external-exam-id", external_exam_id])
         if fetch_card_images:
             cmd.append("--fetch-card-images")
         cmd.append("--headless" if headless else "--headed")
@@ -1636,6 +1642,7 @@ def _snapshot_job(job: dict[str, Any]) -> dict[str, Any]:
         "error_message": job.get("error_message"),
         "result": job.get("result"),
         "report_result": job.get("report_result"),
+        "reflection_result": job.get("reflection_result"),
     }
 
 
@@ -1660,7 +1667,9 @@ def launch_k12100_job(
 
     cfg_dir = resolve_k12100_config_dir()
     runtime = get_k12100_runtime_status(cfg_dir)
-    if kind == "report" and runtime.get("report_runner_ready"):
+    if kind == "reflection" and not runtime.get("report_runner_ready"):
+        raise HTTPException(409, detail="K12100_LOCAL_RUNNER_UNAVAILABLE")
+    if kind in {"report", "reflection"} and runtime.get("report_runner_ready"):
         exchange_root = report_exchange.configured_root()
         if exchange_root is None:
             raise HTTPException(409, detail="K12100_LOCAL_RUNNER_UNAVAILABLE")

@@ -30,6 +30,7 @@ from .home import HomeIdentityError, build_school_exam_archive_dir_name
 from . import models as m
 from . import private_files as files
 from . import k12100_incremental_backfill as incremental_backfill
+from . import k12100_reflection_sync
 from . import school_paper_parser as paper_parser
 from . import k12100_backfill
 from . import k12100_report_sync
@@ -1017,6 +1018,15 @@ def sync_school_exam_drafts(
         "skipped_labels": skipped_labels,
         "evidence_created": 0,
     }
+
+
+@app.post("/api/school-exams/{exam_id}/reflection-sync", status_code=202)
+def start_school_exam_reflection_sync(
+    exam_id: str,
+    owner: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return k12100_reflection_sync.start_reflection_sync(db, owner=owner, exam_id=exam_id)
 
 
 @app.post("/api/school-exams/{exam_id}/incremental-backfill")

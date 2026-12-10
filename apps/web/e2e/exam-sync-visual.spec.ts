@@ -24,6 +24,7 @@ interface VisualState {
   withTotalRanks?: boolean
   isolated?: boolean
   reportRunnerReady?: boolean
+  reflectionFixture?: { ready: boolean; complete: boolean }
 }
 
 const source = {
@@ -231,6 +232,14 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
         grade_highest: null,
         rank_synced_count: 0,
       })),
+      ...(state.reflectionFixture ? {
+        completeness: { complete: true, missing: [] },
+        reflection_targets: [{ exam_id: state.examId, subject: 'all', eligible: 2, excluded: 0,
+          complete: state.reflectionFixture.complete ? 2 : 0, pending_stem: state.reflectionFixture.complete ? 0 : 1,
+          pending_correct: state.reflectionFixture.complete ? 0 : 2, pending_actual: state.reflectionFixture.complete ? 0 : 1,
+          pending_kind: 0, conflicts: 0, unconfirmed: state.reflectionFixture.ready ? 0 : 1,
+          ready: state.reflectionFixture.ready, all_complete: state.reflectionFixture.complete }],
+      } : {}),
       unlinked_subjects: [],
     }]
     await page.route(url => {
@@ -798,4 +807,68 @@ test('排名维度刷新后保持：单科与全科排名确认', async ({ brows
   await expect(firstSubjectRank).toContainText('已人工确认')
 
   await page.context().close()
+})
+
+
+test('复盘同步独立入口、阻断、结果反馈与重复保护', async ({ browser }) => {
+  const fixture = { ready: false, complete: false }
+  const state: VisualState = { status: 'imported', jobState: null, totalConfirmed: true,
+    examId: 'synthetic-reflection-ui', mockExamData: true, isolated: true, reportRunnerReady: false, reflectionFixture: fixture }
+  const opts = ipadMode ? { ...devices['iPad (gen 7)'] } : { viewport: { width: 1280, height: 1000 } }
+  const open = async (options: BrowserContextOptions = opts) => {
+    const page = await setupVisualPage(browser, options, state)
+    const sync = page.getByRole('region', { name: '全科校考同步中心' })
+    await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
+    return { page, sync, start: sync.getByRole('button', { name: '同步复盘信息（不重下报告）', exact: true }) }
+  }
+  const blocked = await open()
+  try {
+    await expect(blocked.start).toHaveCount(1)
+    await expect(blocked.start).toBeDisabled()
+    await expect(blocked.sync).toContainText('档案完整')
+    await expect(blocked.sync).toContainText('请先核对考试身份、总分及逐题明细')
+  } finally { await blocked.page.context().close() }
+  fixture.ready = true
+  const { page, sync, start } = await open()
+  let submissions = 0, polls = 0, reportCalls = 0, finish = false
+  const job = (phase: 'queued' | 'completed') => ({ job_id: 'reflection-ui-job', kind: 'reflection', state: phase,
+    stage_message: phase === 'queued' ? '准备同步校考逐题复盘数据' : '复盘增量同步结束，仍有待核实事项',
+    progress_percent: phase === 'queued' ? 5 : 100, created_at: '2026-10-10T00:00:00Z', updated_at: '2026-10-10T00:00:01Z',
+    exam_keyword: null, confirm_total_scores: false, error_code: null, error_message: null, result: null,
+    reflection_result: phase === 'completed' ? { exam_id: state.examId, filled: 1, student_answer_filled: 1,
+      correct_answer_filled: 1, blocked_matches: 1, conflicts_added: 0, scope_excluded_marked: 0,
+      materials: { stem_drafts_added: 1, handwriting_assets_added: 0,
+        pending: [{ item_id: 'synthetic-q2', label: '数学·2', reason: 'correct_answer_review_required' }] } } : null })
+  try {
+    await expect(start).toBeDisabled()
+    await expect(sync).toContainText('宿主机同步执行器未就绪')
+    await page.route('**/api/school-exams/k12100-sync/report-jobs', route => { reportCalls++; return route.fulfill({ status: 409, json: { detail: 'unexpected report request' } }) })
+    await page.route(`**/api/school-exams/${state.examId}/reflection-sync`, route => {
+      expect(route.request().method()).toBe('POST'); submissions++
+      return route.fulfill({ status: 202, json: job('queued') })
+    })
+    await page.route('**/api/school-exams/k12100-sync/jobs/reflection-ui-job', route => {
+      polls++; return route.fulfill({ json: job(finish ? 'completed' : 'queued') })
+    })
+    state.reportRunnerReady = true
+    await sync.getByRole('button', { name: '刷新环境状态' }).click()
+    await expect(start).toBeEnabled()
+    await start.click()
+    await expect(start).toBeDisabled()
+    await expect.poll(() => polls).toBeGreaterThan(0)
+    finish = true
+    await expect(sync.getByRole('heading', { name: '本次复盘同步结果' })).toBeVisible()
+    await sync.getByText(/查看待核实事项/).click()
+    await expect(sync.getByRole('list', { name: '复盘待核实事项' })).toContainText('正确答案待核实')
+    expect(submissions).toBe(1); expect(reportCalls).toBe(0)
+    fs.mkdirSync(outputDir, { recursive: true })
+    await page.screenshot({ path: path.join(outputDir, `reflection-${ipadMode ? 'ipad-portrait' : 'chromium'}.png`), fullPage: true })
+  } finally { await page.context().close() }
+  fixture.complete = true
+  const completed = await open(ipadMode ? { ...devices['iPad (gen 7) landscape'] } : opts)
+  try {
+    await expect(completed.sync.getByRole('button', { name: '无需重复同步', exact: true })).toBeDisabled()
+    await expect(completed.sync).toContainText('复盘记录已就绪')
+    if (ipadMode) await completed.page.screenshot({ path: path.join(outputDir, 'reflection-ipad-landscape.png'), fullPage: true })
+  } finally { await completed.page.context().close() }
 })
