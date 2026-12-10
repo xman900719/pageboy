@@ -363,7 +363,7 @@ async function fetchValidatedCardImages(imgUrlList, subjectName) {
 }
 
 async function findReflectionCard(page, state, args) {
-  const list = [...state.collectBucket].reverse().find(b => b.endpoint === 'queryStudentExamDataList')
+  const list = [...state.xhrRecords].reverse().find(r => String(r.url || '').endsWith('/queryStudentExamDataList'))
   const rows = list?.data?.data?.examData || []
   const texts = await page.locator('.list_item').allInnerTexts()
   return selectExactReflectionCard(rows, texts, args)
