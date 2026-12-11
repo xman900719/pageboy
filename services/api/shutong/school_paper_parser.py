@@ -44,6 +44,7 @@ from .school_paper_ocr import (
 from .school_paper_vision import (
     MAX_VISION_PAGES_PER_ATTACHMENT,
     _encode_vision_frame,
+    _external_vision_paper_allowed,
     _normalize_ai_draft_items,
     enrich_external_items_with_deepseek,
     extract_lost_item_stems_with_deepseek,
@@ -67,6 +68,7 @@ __all__ = [
     "_detect_barcode_boxes",
     "_detect_upright_rotation",
     "_encode_vision_frame",
+    "_external_vision_paper_allowed",
     "_looks_like_answer_sheet",
     "_normalize_ai_draft_items",
     "_ocr_tsv_for_image",

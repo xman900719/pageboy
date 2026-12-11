@@ -18,7 +18,7 @@ from .student_reflection_api import router as student_reflection_router
 from .student_reflection_api import serialize_school_coach_session
 from .tutor_api import router as tutor_router
 
-router = APIRouter(tags=["learning"])
+router = APIRouter()
 router.include_router(practice_session_router)
 router.include_router(tutor_router)
 router.include_router(knowledge_game_router)
