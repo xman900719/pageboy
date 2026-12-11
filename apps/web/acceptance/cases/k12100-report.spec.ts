@@ -18,7 +18,7 @@ if (process.env.ACCEPTANCE_NEGATIVE !== '1') {
       await exam.getByLabel('考试名称').fill('虚构测试数据：K12100 报告同步验收')
       await exam.getByLabel('考试日期').fill('2026-10')
       await exam.getByRole('button', { name: '提交考试信息并建档' }).click()
-      await expect(page.getByRole('status')).toContainText('全科校考档案已创建')
+      await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
       await evidence(page, '01-created')
     })
     await test.step('02 进入报告同步并核验不可用门禁', async () => {
@@ -27,7 +27,7 @@ if (process.env.ACCEPTANCE_NEGATIVE !== '1') {
         name: 'synthetic-k12100-paper.pdf', mimeType: 'application/pdf', buffer: syntheticPaper(),
       })
       await scores.getByRole('button', { name: '上传原卷', exact: true }).click()
-      await expect(page.getByRole('status')).toContainText('已存入档案 exam-paper 目录')
+      await expect(page.getByRole('status')).toContainText('已存入原卷私有目录')
       await scores.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
       await expect(sync).toBeVisible()
       await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
