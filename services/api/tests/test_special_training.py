@@ -1,5 +1,6 @@
 """P2 behavior tests use synthetic data exclusively in temporary fixture databases."""
 import copy
+from datetime import date
 from decimal import Decimal
 import pytest
 from sqlalchemy import select
@@ -298,3 +299,53 @@ def test_ethics_four_steps_index_annotations_and_resume(client,auth,student_auth
     result=client.post(f"/api/practice/p2/sessions/{session['id']}/self-check",headers=student_auth,json=dict(item_id=item['id'],scores={'s':'10'},rubric_hash=item['rubric_hash']))
     assert result.status_code==201,result.text
     assert result.json()['result']['complete'] is True and result.json()['result']['passed'] is None
+
+ 
+@pytest.mark.parametrize('subject,stage,specialty', [
+    ('math', 'correction', 'math_function'),
+    ('ethics', 'open_book', 'ethics_open_book'),
+])
+@pytest.mark.parametrize('exam_confirmed,item_confirmed,excluded,expected', [
+    (True, True, False, 201),
+    (False, True, False, 422),
+    (True, False, False, 422),
+    (True, True, True, 422),
+])
+def test_school_source_admission(client, student_auth, subject, stage, specialty,
+                                 exam_confirmed, item_confirmed, excluded, expected):
+    with db_for() as db:
+        exam = m.SchoolExam(learner_id='owner', subject=subject, exam_date=date(2026, 1, 1),
+                            title='虚构校考', earned_points=1, max_points=10, confirmed_by_user=exam_confirmed)
+        db.add(exam)
+        db.flush()
+        item = m.SchoolExamItem(school_exam_id=exam.id, question_label='1', knowledge_id=subject + '.synthetic',
+                                earned_points=1, max_points=10, scoring_origin='manual_entry',
+                                confirmed_by_user=item_confirmed, scope_excluded=excluded,
+                                stem_state='confirmed', stem_text='虚构题干')
+        db.add(item)
+        db.flush()
+        payload = dict(specialty=specialty, stage=stage, source_item_id=item.id)
+        if subject == 'ethics':
+            source = m.SourceDocument(title='虚构道法来源', subject=subject, verified=True, rights_status='personal_use_reviewed')
+            db.add(source)
+            db.flush()
+            question = m.Question(source_document_id=source.id, subject=subject)
+            db.add(question)
+            db.flush()
+            c = content(budget=0)
+            c['specialty'] = specialty
+            version = m.QuestionVersion(question_id=question.id, version=1, status='published',
+                                        stem='虚构道法题', correct_answer='虚构答案', kind='subjective',
+                                        max_points=10, p2_content=c, p2_reviews=[])
+            db.add(version)
+            db.flush()
+            version.p2_reviews = [dict(method='ai', conclusion='approved', content_hash=p2.content_hash(version))]
+            payload['question_version_ids'] = [version.id]
+        db.commit()
+    response = client.post('/api/practice/p2/sessions', headers=student_auth, json=payload)
+    assert response.status_code == expected, response.text
+    if expected == 422:
+        assert response.json()['detail'] == 'P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED'
+        with db_for() as db:
+            assert not db.scalars(select(m.PracticeSession)).all()
+            assert not db.scalars(select(m.Exposure)).all()
