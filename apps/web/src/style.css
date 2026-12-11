@@ -1,16 +1,16 @@
-/* ============================================================
-   书童 · design system
-   Calm private-tool aesthetic: cool paper ground, deep ink-blue
-   primary, one teal accent for reading/discipline, amber strictly
-   reserved for honest "evidence shortage" notes.
-   ============================================================ */
+
+
+
+
+
+
 
 :root {
   --font-body: Inter, 'Noto Sans SC', system-ui, -apple-system, sans-serif;
   --font-display: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* 方案二：暖阳书房（Warm Study & Botanical）高对比适读色板 */
+
   --ink: #2c2623;
   --ink-2: #5c5248;
   --ink-3: #6b6056;
@@ -66,7 +66,7 @@ body { margin: 0; min-height: 100vh }
 .page { max-width: 1240px; margin: 0 auto; padding: 10px 18px 22px }
 .page.admin-page { max-width: min(1320px, 100%) }
 
-/* ---------- Motion ---------- */
+
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px) }
@@ -89,7 +89,7 @@ body { margin: 0; min-height: 100vh }
   }
 }
 
-/* ---------- Masthead & navigation ---------- */
+
 
 .masthead { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px }
 .masthead-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap }
@@ -144,7 +144,7 @@ body { margin: 0; min-height: 100vh }
   color: var(--primary); font-weight: 700;
 }
 
-/* ---------- Cards & layout ---------- */
+
 
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -165,7 +165,7 @@ h3.sub-head { font-size: 0.9rem; color: var(--ink-2); margin: 16px 0 8px }
 .muted.tiny { font-size: 0.74rem }
 .plan-meta { margin: 12px 0 0 }
 
-/* ---------- Buttons, forms ---------- */
+
 
 button {
   border: 1px solid var(--primary); background: var(--primary); color: #fff;
@@ -180,7 +180,7 @@ button.ghost { background: transparent; border-color: var(--line); color: var(--
 button.ghost:hover:not(:disabled),
 button.ghost.small:hover:not(:disabled) { border-color: var(--primary); background: var(--primary); color: #fff }
 
-/* Gate 令牌行：输入框 + 显示/隐藏与粘贴按钮同排（窄屏可换行）。 */
+
 .token-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 .token-row input { flex: 1 1 200px; margin-bottom: 0 }
 button.small { padding: 5px 11px; font-size: 0.8rem }
@@ -240,7 +240,7 @@ input[type='file']::file-selector-button:hover {
   padding: 6px 11px; font-size: 0.8rem; color: var(--ink-2);
 }
 
-/* ---------- Notes (honest language blocks) ---------- */
+
 
 .note {
   border: 1px solid var(--line); background: var(--card-warm); border-radius: 12px;
@@ -255,7 +255,7 @@ input[type='file']::file-selector-button:hover {
 .note.discipline .note-body { color: #1e4c61; font-size: 0.88rem }
 .note .ghost.small { justify-self: start; margin-top: 4px }
 
-/* ---------- Badges & chips ---------- */
+
 
 .badge {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -286,7 +286,7 @@ input[type='file']::file-selector-button:hover {
   padding: 2px 9px; border-radius: 8px;
 }
 
-/* ---------- Plan steps ---------- */
+
 
 .steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px }
 .step {
@@ -302,7 +302,7 @@ input[type='file']::file-selector-button:hover {
 .transitions { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px }
 .transitions li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 0.85rem; background: var(--card-warm); border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 8px 12px }
 
-/* ---------- Validation panel ---------- */
+
 
 .validation { display: grid; gap: 10px }
 .verdict-banner { border-radius: 12px; padding: 13px 15px; display: grid; gap: 4px; border: 1px solid }
@@ -324,7 +324,7 @@ input[type='file']::file-selector-button:hover {
 .comp-main { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap }
 .comp-main b { color: var(--ink) }
 
-/* ---------- Question card ---------- */
+
 
 .question-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px }
 .stem { font-size: 1.02rem; line-height: 1.75; margin: 6px 0 12px }
@@ -376,12 +376,12 @@ input[type='file']::file-selector-button:hover {
 .self-form button { justify-self: start }
 .question-foot { margin-top: 14px; display: flex; gap: 10px }
 
-/* ST-013 富文本与公式：文本段保留换行；独立公式块可横向滚动，不撑破卡片/页面。 */
+
 .rt-text { white-space: pre-wrap }
 .rt-math-display { display: block; overflow-x: auto; max-width: 100% }
 .rt-math-display .katex-display { margin: 6px 0 }
 
-/* ---------- Session log & trace table ---------- */
+
 
 .session-log { list-style: none; display: grid; gap: 6px; margin: 14px 0 0; padding: 0; font-size: 0.8rem }
 .session-log li { display: flex; gap: 10px; align-items: center; background: var(--card-warm); border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 7px 11px; margin: 0 }
@@ -395,7 +395,7 @@ input[type='file']::file-selector-button:hover {
 .trace td { padding: 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top }
 .answer-cell { max-width: 220px; overflow-wrap: anywhere }
 
-/* ---------- School exams ---------- */
+
 
 .exam-workspace { display: flex; flex-direction: column; gap: 14px; min-width: 0 }
 .exam-workspace > .card { margin-bottom: 0 }
@@ -414,7 +414,7 @@ input[type='file']::file-selector-button:hover {
   background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
 }
 
-/* 校考录入说明：B1 锚点浮层气泡与三角尖角 */
+
 .help-bubble-anchor { position: relative; display: inline-block }
 button.help-trigger {
   display: inline-flex; align-items: center; gap: 6px;
@@ -472,7 +472,7 @@ button.help-trigger.tone-caution[aria-expanded='true'] {
 .help-popover.tone-caution::before { border-left-color: var(--amber-line); border-top-color: var(--amber-line) }
 .help-popover.tone-caution .help-popover-head b { color: var(--amber) }
 
-/* 同类内容卡片分类 Tab 导航 */
+
 .category-tabs {
   display: flex; gap: 8px; flex-wrap: wrap; padding: 6px;
   background: var(--card-warm); border: 1px solid var(--line); border-radius: 14px;
@@ -499,7 +499,7 @@ button.cat-tab.active .cat-tab-text small { color: var(--primary) }
 button.cat-tab.active .cat-tab-badge { background: var(--primary-soft); color: var(--primary-strong) }
 .cat-tab-badge.wait { background: var(--amber-soft); color: var(--amber) }
 
-/* 原卷/逐题子 Tab 顶部当前场次上下文条 */
+
 .active-exam-bar {
   display: flex; justify-content: space-between; align-items: center; gap: 10px 14px; flex-wrap: wrap;
   padding: 10px 14px; border-radius: 12px; border: 1px solid var(--primary-line); background: var(--primary-soft);
@@ -514,7 +514,7 @@ button.mini-switch-btn {
 button.mini-switch-btn:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-strong) }
 button.mini-switch-btn.selected { background: var(--primary); border-color: var(--primary); color: #fff }
 
-/* Tab 内同类别多卡片容器与列表详情 */
+
 .tab-card-stack { display: flex; flex-direction: column; gap: 14px }
 .tab-card-stack > .card { margin-bottom: 0 }
 .tab-card-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start }
@@ -539,7 +539,7 @@ button.mini-switch-btn.selected { background: var(--primary); border-color: var(
 .exam-create-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px }
 .exam-create-grid .wide { grid-column: 1 / -1 }
 
-/* 校考错误分析与复盘卡片及比例条 */
+
 .analysis-callout {
   margin: 10px 0 12px; padding: 11px 14px; border-radius: var(--radius-s);
   border: 1px solid var(--teal-line); background: var(--teal-soft); color: var(--ink);
@@ -576,7 +576,7 @@ button.link-btn:hover:not(:disabled) { background: transparent; border-color: tr
   padding: 9px 11px; font-size: 0.86rem; background: #fff; color: var(--ink);
 }
 
-/* M2 自动解析与逐题明细核对台 */
+
 .parse-attach-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px }
 .parse-attach-chip {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 0;
@@ -1058,7 +1058,7 @@ button.link-btn:hover:not(:disabled) { background: transparent; border-color: tr
   margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line);
 }
 
-/* ---------- Admin review desk (ST-011) ---------- */
+
 
 .admin-form { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 14px }
 .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px }
@@ -1083,7 +1083,7 @@ button.link-btn:hover:not(:disabled) { background: transparent; border-color: tr
 .source-pick:hover:not(:disabled) .muted { color: #fff }
 .source-pick .source-title { font-weight: 600; overflow-wrap: anywhere }
 
-/* 显式人工勾选框：纪律色（teal）区块，未勾选不能提交对应表单。 */
+
 .confirm-box {
   display: flex; gap: 10px; align-items: flex-start;
   border: 1px solid var(--teal-line); background: var(--teal-soft); border-radius: var(--radius-s);
@@ -1161,7 +1161,7 @@ details.parsed-text blockquote {
 .badge.qstatus-reviewed { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-line) }
 .badge.qstatus-published { background: var(--green-soft); color: var(--green); border-color: var(--green-line) }
 
-/* ---------- Token gate ---------- */
+
 
 .gate { display: grid; place-items: center; min-height: 82vh }
 .gate-card { width: min(460px, 100%); padding: 28px; margin: 0 }
@@ -1171,7 +1171,7 @@ details.parsed-text blockquote {
 .gate-remember { margin: 14px 0 4px }
 .gate form button { width: 100%; margin-top: 4px }
 
-/* ---------- Toast ---------- */
+
 
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
@@ -1187,7 +1187,7 @@ details.parsed-text blockquote {
 
 footer { font-size: 0.74rem; color: var(--ink-3); text-align: center; margin-top: 12px }
 
-/* ---------- Responsive ---------- */
+
 
 @media (max-width: 720px) {
   .home-grid { display: block }
@@ -1202,7 +1202,7 @@ footer { font-size: 0.74rem; color: var(--ink-3); text-align: center; margin-top
   .inline-select { justify-content: space-between }
 }
 
-/* ---------- 书童 V2：智能练习 · AI 苏格拉底引导 · 成长状态 · 知识图谱 ---------- */
+
 
 .view-stack { display: flex; flex-direction: column; gap: 16px }
 .card-sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--ink-2); line-height: 1.55 }
@@ -1375,7 +1375,7 @@ footer { font-size: 0.74rem; color: var(--ink-3); text-align: center; margin-top
 .goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--ink-2) }
 .goal-form input { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font-size: 0.88rem }
 
-/* ---------- 管理端：题库余量卡片流 ---------- */
+
 .pool-kpi-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px;
 }
@@ -1391,7 +1391,7 @@ footer { font-size: 0.74rem; color: var(--ink-3); text-align: center; margin-top
 .pool-node-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap }
 .step-facts { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; color: var(--ink-2) }
 
-/* ---------- 知识点关系图谱：标准图例总览 + 方案三（嵌套模块卡片 & 跨章关联矩阵） ---------- */
+
 
 .legend-board {
   border: 1px solid var(--line); border-radius: var(--radius-s);
@@ -1428,7 +1428,7 @@ footer { font-size: 0.74rem; color: var(--ink-3); text-align: center; margin-top
 .graph-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start }
 .graph-workspace.graph-wide { grid-template-columns: minmax(0, 1fr); gap: 12px }
 
-/* ---------- Vue Flow 交互式知识点关系图谱（暖阳书房主题） ---------- */
+
 .kg-flow-shell {
   display: flex; flex-direction: column; min-width: 0;
   border: 1px solid var(--line); border-radius: var(--radius-s);
@@ -1657,7 +1657,7 @@ button.kg-cross-pill:hover:not(:disabled) { background: var(--primary); border-c
 .attempt-trace { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px }
 .attempt-trace li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line-soft); font-size: 0.84rem }
 
-/* k12100.com 全科手动补全抽屉样式（适配桌面与 iPad 竖横屏） */
+
 button.k12-drawer-trigger {
   display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--primary); background: var(--primary-soft); color: var(--primary-strong);
@@ -1722,7 +1722,7 @@ button.k12-drawer-trigger.active {
 .k12-result-kpis { display: flex; gap: 6px; flex-wrap: wrap }
 .k12-row-warn { margin-top: 4px; color: var(--red); font-size: 0.76rem }
 
-/* ---------- 管理端统一阶段导航与方案一单卡锁步工作台 ---------- */
+
 .stage-strip-wrap {
   display: flex; align-items: stretch; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
@@ -1873,7 +1873,7 @@ button.mode-switch-btn.active:hover:not(:disabled) { background: var(--primary);
 .audit-note { color: var(--red, #B23324); font-weight: 600; font-size: 0.82rem }
 .audit-note.audit-ok { color: var(--green, #2A6F4E) }
 
-/* ---------- 管理端工作区共用上下文条与徽章 ---------- */
+
 .admin-workspace { display: flex; flex-direction: column; gap: 12px }
 .admin-subtab-badge {
   font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
@@ -1881,7 +1881,7 @@ button.mode-switch-btn.active:hover:not(:disabled) { background: var(--primary);
 }
 .admin-subtab-badge.wait { background: var(--amber-soft); color: var(--amber) }
 
-/* 阶段分步上下文状态条 */
+
 .matrix-context-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
   padding: 9px 14px; border-radius: 12px; border: 1px solid var(--primary-line); background: var(--primary-soft);
@@ -1895,7 +1895,7 @@ button.mode-switch-btn.active:hover:not(:disabled) { background: var(--primary);
 .pool-filter-tabs { display: flex; gap: 6px; flex-wrap: wrap }
 .pool-node-foot { display: flex; justify-content: flex-end; margin-top: 4px }
 
-/* 管理端长列表与结果表统一限高：条数少时不出现滚动条，条数多时卡片内滚动锁高 */
+
 .exam-list,
 .error-cat-list {
   max-height: clamp(220px, 40vh, 400px);
@@ -2017,9 +2017,9 @@ button.mode-switch-btn.active:hover:not(:disabled) { background: var(--primary);
   }
 }
 
-/* ============================================================
-   ST-EXAM-AUTOSYNC-01 · 全科校考同步中心（四步任务式）
-   ============================================================ */
+
+
+
 .exam-sync-center { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
 .exam-sync-topbar {
   display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
@@ -2242,9 +2242,9 @@ button.exam-sync-step:hover:not(:disabled) b { color: var(--ink) }
   .exam-sync-inline-form .exam-sync-check { padding-bottom: 0 }
 }
 
-/* ============================================================
-   学生端练习页方案 A（意图分流双工作台 + Level 2 改进对策）
-   ============================================================ */
+
+
+
 
 .workspace-switcher {
   display: grid;
@@ -2450,7 +2450,7 @@ button.exam-sync-step:hover:not(:disabled) b { color: var(--ink) }
 .filter-pills { display: flex; gap: 6px; flex-wrap: wrap }
 .wrong-topic-chips { display: flex; gap: 4px; flex-wrap: wrap }
 
-/* ---------- 方案 2：左内容 + 右独立大按钮双区错题卡 ---------- */
+
 .wrong-review-layout--split .wrong-list { gap: 14px }
 .wcard-2 {
   border: 1.5px solid var(--line);
@@ -2573,7 +2573,7 @@ button.exam-sync-step:hover:not(:disabled) b { color: var(--ink) }
 .wcard-2-action b { font-size: 0.82rem; line-height: 1.2 }
 .wcard-2-action small { font-size: 0.68rem; font-weight: 500; opacity: 0.92; line-height: 1.2 }
 
-/* ---------- 右侧纯净「我的书童」聊天窗 ---------- */
+
 .tutor-drawer.chat-window,
 .chat-window {
   border: 1.5px solid var(--primary-line);
@@ -2788,9 +2788,9 @@ button.exam-sync-step:hover:not(:disabled) b { color: var(--ink) }
   white-space: nowrap;
 }
 
-/* ============================================================
-   管理端 · 错题 AI 深度诊断工作台（方案 A 三步锁步流）
-   ============================================================ */
+
+
+
 
 .diag-ledger-grid {
   display: grid;
@@ -2980,9 +2980,9 @@ button.exam-sync-step:hover:not(:disabled) b { color: var(--ink) }
   }
 }
 
-/* ============================================================
-   知识点双游戏（知识合成工坊 & 迷雾科技树探险）与管理端基础管控台
-   ============================================================ */
+
+
+
 
 .kg-subnav-bar {
   display: flex;
@@ -3172,7 +3172,7 @@ button.demo-link-btn:hover:not(:disabled) {
   font-weight: 700;
 }
 
-/* ---------- 游戏一：知识合成工坊（大留白金字塔三底座） ---------- */
+
 .spacious-alchemy-canvas {
   border-radius: 20px;
   background: radial-gradient(circle at 50% 25%, #fffcf5 0%, #f9f3e8 100%);
@@ -3455,7 +3455,7 @@ button.gold-cta {
 }
 button.gold-cta:hover:not(:disabled) { background: #78350f }
 
-/* ---------- 游戏二：迷雾科技树探险（大留白星盘棋盘） ---------- */
+
 .spacious-expedition-canvas {
   border-radius: 20px;
   background: radial-gradient(circle at 20% 25%, #f3faf6 0%, #edf4f7 60%, #f7f2e8 100%);
@@ -3675,7 +3675,7 @@ button.airy-opt-btn:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-/* ---------- 管理端：双游戏基础管控工作台 ---------- */
+
 .admin-game-control-card { display: flex; flex-direction: column; gap: 16px }
 .admin-control-grid {
   display: grid;
@@ -3788,7 +3788,7 @@ button.toggle-pill.off {
   }
 }
 
-/* ---------- PLAN-UI-01：V3 信息架构与双端分步工作区样式 ---------- */
+
 .home-heading {
   display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
 }
@@ -3921,9 +3921,9 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
 }
 
 
-/* ==========================================================================
-   PLAN-UI-02: 单屏考试提分工作台 & 通用主从双栏局部滚动工作台
-   ========================================================================== */
+
+
+
 .home-workbench {
   display: grid;
   gap: 18px;
@@ -4368,7 +4368,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   color: var(--muted, #6a6258);
 }
 
-/* 复盘模块横向标签页 */
+
 .review-mode-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4398,7 +4398,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   color: var(--muted, #6a6258);
 }
 
-/* 通用主从双栏局部滚动工作台（学生端 & 管理端复用） */
+
 .wb-split-panel {
   display: grid;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
@@ -4471,7 +4471,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   white-space: nowrap;
 }
 
-/* 紧凑表格（成长学校考试档案 / 管理端台账复用） */
+
 .compact-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -4549,7 +4549,7 @@ button.textbook-entry-btn.selected { background: #eaf2eb; border-color: var(--pr
   }
 }
 
-/* D4: 管理端 5 阶段单行紧凑排布 & 知识点目录局部滚动 */
+
 .stage-strip.cols-5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }

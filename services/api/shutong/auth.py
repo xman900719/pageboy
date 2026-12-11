@@ -90,5 +90,5 @@ def require_student(authorization: str | None = Header(default=None)) -> str:
     return "owner"
 
 
-# 保持既有代码别名兼容
+
 require_owner = require_admin

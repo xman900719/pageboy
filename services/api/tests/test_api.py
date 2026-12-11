@@ -1,4 +1,3 @@
-from uuid import uuid4
 
 def test_auth_and_health(client):
     assert client.get("/health/live").status_code == 200
@@ -40,7 +39,7 @@ def test_goal_plan_unknown_then_observed(client, student_auth, published):
     assert result.status_code == 201
     first = client.get("/api/guidance/plan?subject=math", headers=student_auth).json()
     assert first["steps"][0]["gap_type"] == "INSUFFICIENT_EVIDENCE"
-    # For initial evidence, use five distinct (unseen) question versions.
+
     for i in range(3):
         ex = client.get("/api/practice/next?subject=math&purpose=evaluation", headers=student_auth).json()
         r = client.post("/api/practice/attempts", json={"client_attempt_id": f"e-{i}", "exposure_id": ex["exposure_id"], "answer": "A"}, headers=student_auth)

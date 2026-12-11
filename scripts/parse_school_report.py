@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services" / "api"))
 
-from shutong.school_report_parser import parse_report_pdf  # noqa: E402
+from shutong.school_report_parser import parse_report_pdf
 
 
 def main() -> int:

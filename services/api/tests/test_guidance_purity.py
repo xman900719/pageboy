@@ -11,7 +11,7 @@ IMPORT_ALLOWLIST = {"__future__", "dataclasses", "collections", "typing"}
 FORBIDDEN_SOURCE_SYMBOLS = [
     "sqlalchemy", "fastapi", "httpx", "pydantic", "pytesseract", "pdfplumber",
     "PIL", "subprocess", "requests", "open(", "__import__", "importlib",
-    # os/sys 走 token 级匹配：裸子串会误伤 options/most 等词，但惰性 import 也必须拦下。
+
     "import os", "import sys", "from os", "from sys",
 ]
 
@@ -19,7 +19,7 @@ FORBIDDEN_SOURCE_SYMBOLS = [
 def test_guidance_import_allowlist():
     tree = ast.parse(Path(guidance.__file__).read_text(encoding="utf-8"))
     roots = set()
-    for node in tree.body:  # 只看模块顶层 import
+    for node in tree.body:
         if isinstance(node, ast.Import):
             roots.update(alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
@@ -34,7 +34,7 @@ def test_guidance_source_has_no_infrastructure_symbols():
 
 
 def test_pure_functions_work_without_infrastructure():
-    # 在干净子进程中导入并调用（不 stub 任何环境），防止模块级基础设施依赖悄悄混入。
+
     api_root = Path(guidance.__file__).resolve().parent.parent
     code = (
         "from shutong.guidance import summarize, make_plan\n"

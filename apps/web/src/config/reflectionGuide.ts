@@ -70,10 +70,10 @@ export const FIX_STARTERS: readonly string[] = [
   '先把「」圈出来，确认满足条件再往下算。',
 ]
 
-/**
- * 与后端 `_REFLECTION_STARTER_FRAGMENTS` 同源：
- * 统计实质有效字数前剥离句式起头的固定模板外壳，确保只点按钮不补全具体内容时无法过线。
- */
+
+
+
+
 export const REFLECTION_STARTER_FRAGMENTS: readonly string[] = [
   '条件我没用上，当时以为',
   '辅助线/解题切入点选错了，应该从',
@@ -111,7 +111,7 @@ export function getStuckStarters(category: SchoolErrorCategory | ''): readonly s
   return STUCK_STARTERS[category] ?? []
 }
 
-/** 根据考场情境给出推荐优先排序后的错因列表（其余错因仍全部保留可选）。 */
+
 export function getOrderedCategoriesForScene(
   scene: ReflectionScene | '',
 ): { category: SchoolErrorCategory; recommended: boolean }[] {

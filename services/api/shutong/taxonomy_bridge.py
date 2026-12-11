@@ -7,8 +7,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-# 四科核心前置依赖与关联边（source -> target 表示 source 为 target 的前置基础或直接支撑）
-# 所有编码均严格校验存在于 contracts/{subject}_knowledge_taxonomy_candidate.json。
+
+
 PREREQUISITE_EDGES: dict[str, list[tuple[str, str, str]]] = {
     "math": [
         ("math_cand.num.rational", "math_cand.num.real", "前置基础"),

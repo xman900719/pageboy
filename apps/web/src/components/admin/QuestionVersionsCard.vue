@@ -167,7 +167,7 @@ async function publish(version: QuestionVersion) {
         </section>
       </template>
 
-      <!-- 第 1 步：待审核 / 已审核待发布草稿 -->
+
       <template #step-pending>
         <section class="card" aria-label="待审核与已审核草稿">
           <div class="card-head">
@@ -274,7 +274,7 @@ async function publish(version: QuestionVersion) {
         </section>
       </template>
 
-      <!-- 第 2 步：已发布入池题目（只读） -->
+
       <template #step-published>
         <section class="card" aria-label="已发布入池题目">
           <div class="card-head">

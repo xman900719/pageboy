@@ -287,7 +287,7 @@ def test_exam_day_inside_month_is_not_required_for_month_only_header():
             _identity(exam_id="exam-b", exam_date="2026-10-20"),
         ],
     )
-    # 同为 10 月的两场统一练习仍歧义，不因某一天更接近而选择。
+
     assert result.state == "AMBIGUOUS"
 
 

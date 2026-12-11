@@ -5,7 +5,7 @@ import { getKnowledgeLabel } from '../config/knowledge'
 
 const props = defineProps<{
   data: PoolHealth
-  /** 是否在矩阵工作台中隐藏底部免责声明（改为顶部气泡承载） */
+
   hideDisclaimer?: boolean
 }>()
 
@@ -36,7 +36,7 @@ const exposedTotal = computed(() =>
   props.data.knowledge.reduce((total, entry) => total + entry.exposed, 0)
 )
 
-// 计算未见题占已发布题量的比例（用于进度条展示）
+
 function unseenRatio(published: number, unseen: number): number {
   if (published <= 0) return 0
   return Math.max(0, Math.min(100, Math.round((unseen / published) * 100)))

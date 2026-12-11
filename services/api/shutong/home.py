@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-# 宿主机统一运行根目录（包含 development 与 production 两个强隔离环境）
+
 DEFAULT_PAGEBOY_HOME = Path("/media/xc/backup_ext4/pageboy-home")
 FORMAT_VERSION = 1
 EnvironmentName = Literal["development", "production"]
@@ -130,7 +130,7 @@ def get_env_home(
     """解析当前环境在 PAGEBOY_HOME 下的专属根目录，并执行 home.json 身份防错检查。"""
     env = normalize_environment(environment)
     root = resolve_home_root(home_root)
-    # 若错误地将 PAGEBOY_HOME 直接指向了某个已含 home.json 的环境子目录，立即阻断
+
     root_identity = root / "home.json"
     if root_identity.exists():
         raise HomeIdentityError(f"PAGEBOY_HOME 不得直接指向具体环境目录（检测到 {root_identity}）")
@@ -232,7 +232,7 @@ def curriculum_standards_dir(
     candidate = env_dir / "data" / "curriculum_standards"
     if candidate.is_dir():
         return candidate
-    # 生产容器内的标准只读挂载回退路径
+
     container_mount = Path("/app/private-data/curriculum_standards")
     if env == "production" and container_mount.is_dir():
         return container_mount

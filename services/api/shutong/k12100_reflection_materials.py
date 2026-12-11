@@ -88,7 +88,7 @@ _SUBJECTS = {**{v: k for k, v in _SUBJECT_NAMES.items()}, **{k: k for k in _SUBJ
 
 
 def _paper_for_subject(papers, attachments, subject):
-    # Link the source original by confirmed paper identity and hash, never by filename.
+
     hashes = set()
     for paper in papers:
         header = (paper.header_fields or {}).get('subject')
@@ -124,7 +124,7 @@ def _exact_record(item, records_by_label, records_by_id):
 
 
 def _card_binding(db, exam, reports, attachments, subject, source_page):
-    # Report-side page number and subject must identify one original, with a verified ledger hash.
+
     reports = [r for r in reports if r.external_exam_id == exam.external_exam_id
                and str(r.exam_date) == exam.exam_date.isoformat()
                and r.match_state in ('EXACT_MATCH', 'MANUAL_CONFIRMED')
@@ -158,7 +158,7 @@ def _card_binding(db, exam, reports, attachments, subject, source_page):
             rot, text, _ = parser._detect_upright_rotation(rgb)
             upright = rgb.rotate(-rot, expand=True) if rot else rgb
             compact = re.sub(r'\s+', '', text or '')
-            # Do not trust report/filename alone: earlier real reports had a wrong subject label.
+
             name = _SUBJECT_NAMES[subject]
             if name + '答题卡' not in compact:
                 return None
@@ -169,7 +169,7 @@ def _card_binding(db, exam, reports, attachments, subject, source_page):
             if x1 <= x0 or y1 <= y0:
                 return None
             aspect = (x1-x0)/(y1-y0)
-            # The two formats used by the existing cropper. Reject ambiguous/atypical aspect ratios.
+
             fits = [size for size in ((1585,1075),(775,1080)) if abs(aspect/(size[0]/size[1])-1) <= .05]
             if len(fits) != 1:
                 return None
@@ -211,7 +211,7 @@ def _finish_claim(db, item, token, not_found=False):
 
 
 def _save_material(db, exam, item, *, stem=None, crops=(), claim=None, expected=None):
-    # Recheck the row after extraction, then persist one item atomically. Never overwrite a concurrent owner edit.
+
     created = []
     expected = expected or _item_identity(item)
     try:
@@ -247,7 +247,7 @@ def _save_material(db, exam, item, *, stem=None, crops=(), claim=None, expected=
         return len(created)
     except Exception:
         db.rollback()
-        # Only unlink freshly written blobs that have no committed row.
+
         for key in created:
             try:
                 if not db.scalars(select(m.SchoolExamItemAsset).where(m.SchoolExamItemAsset.storage_key == key)).first():
@@ -310,7 +310,7 @@ def run_material_backfill(db, exam, bundle):
             pending(item, 'source_identity_or_score_unverified')
             continue
         old = assets[item.id]
-        # Preserve any existing stem or extraction attempt; drafts must be reviewed, not re-extracted.
+
         if not item.stem_text and item.stem_state is None and not item.structured_content and not any(a.asset_kind in ('stem_fallback_crop','stem_figure') for a in old):
             work[subject].append(item)
         elif item.stem_state != 'confirmed' or not item.stem_text:
@@ -339,7 +339,7 @@ def run_material_backfill(db, exam, bundle):
                         if not data or not meta.get('ok'):
                             break
                         crops.append({'asset_kind':'handwriting_crop','png_bytes':data,'bbox_json':meta,'source_attachment_id':att.id})
-                    # Do not silently store a partial multi-page response.
+
                     if len(crops) != len(pages):
                         pending(item, 'handwriting_source_or_crop_unverified')
                     else:

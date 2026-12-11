@@ -4,7 +4,7 @@ const origin = `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? '5173'}`
 export { expect }
 export const test = base.extend<{ guard: void }>({
   guard: [async ({ page, context, request }, use) => {
-    // 先确认实际经前端代理访问的是本次候选测试 API，再允许页面交互。
+
     const health = await request.get(`${origin}/health/live`, { maxRedirects: 0 })
     expect(health.ok(), '隔离测试 API 健康探针').toBeTruthy()
     expect(await health.json()).toMatchObject({

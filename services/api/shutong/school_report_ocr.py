@@ -36,7 +36,7 @@ def _run(arguments: list[str], *, timeout: int) -> str:
 def _line_words(tsv_path: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     with tsv_path.open("r", encoding="utf-8", newline="") as handle:
-        # Tesseract TSV 文本可能包含未闭合引号（如将题号 11 误识为 "1），必须禁用引号解析以免吞并后续多行。
+
         for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
             if row.get("level") != "5" or not (row.get("text") or "").strip():
                 continue
@@ -128,7 +128,7 @@ def table_rows(page: dict[str, Any], header_keys: tuple[str, ...]) -> list[dict[
         joined = "".join(word["text"] for word in line["words"])
         lefts = sorted({word["left"] for word in line["words"]})
         cluster_count = 1 + sum(1 for a, b in zip(lefts, lefts[1:]) if b - a > 60) if lefts else 0
-        # 小题表头可能 OCR 成“小是”“mae!”等：用“难度 + 得分率 + 至少 6 列”识别，不用精确词匹配。
+
         if cluster_count >= len(header_keys) and "难度" in joined and "得分率" in joined:
             header_line = line
             header_index = index

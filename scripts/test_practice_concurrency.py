@@ -21,7 +21,7 @@ def migration_leg(name, env):
 
     alembic('upgrade', 'head')
     alembic('check')
-    # 全部为虚构测试数据；经原始 psql 落一条完整逻辑题链，供降级/升级后断言回填。
+
     seed_sql = (
         "INSERT INTO source_documents (id,title,subject,rights_status,verified,created_at) "
         "VALUES ('src-pg','虚构测试数据：PG 迁移腿','math','unknown',false,CURRENT_TIMESTAMP); "
@@ -78,7 +78,7 @@ def main():
         print(f'Isolated database: {name}, {version}, loopback port={port}', flush=True)
         database_url = f'postgresql+psycopg://pageboy_test:{password}@127.0.0.1:{port}/pageboy_st004_test'
         test_env = dict(os.environ, ST004_TEST_DATABASE_URL=database_url)
-        # 迁移腿与 pytest 走同一个数据库 URL（alembic env 读取 DATABASE_URL）。
+
         migration_leg(name, dict(test_env, DATABASE_URL=database_url))
         result = subprocess.run([sys.executable, '-m', 'pytest',
                                  'services/api/tests/test_practice_concurrency.py', '-q', '-s'],

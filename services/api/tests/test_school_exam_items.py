@@ -35,7 +35,7 @@ def knowledge_entry(topic, entries):
 
 
 def test_totals_never_create_knowledge_evidence(client, auth, student_auth):
-    # AC-EVI-01 回归：仅录入总分（即使人工确认）也绝不产生考点证据。
+
     created = client.post("/api/school-exams", json={
         "subject": "math", "title": "虚构测试数据：周测", "exam_date": "2026-10-20",
         "earned_points": 72, "max_points": 100, "confirmed_by_user": True}, headers=auth)
@@ -49,14 +49,14 @@ def test_confirmed_items_create_evidence_not_totals(client, auth, student_auth, 
     posted = post_items(client, auth, exam_id, [item("第5题")])
     assert posted.status_code == 201
     body = posted.json()
-    assert body["items"][0]["confirmed_by_user"] is True  # manual_entry 人工录入即人工确认
+    assert body["items"][0]["confirmed_by_user"] is True
     assert body["evidence_created"] == 1
     knowledge = profile_knowledge(client, student_auth)
     assert len(knowledge) == 1
     assert knowledge[0]["topic"] == "基础算术运算"
     assert knowledge[0]["sample_size"] == 1
-    assert knowledge[0]["observed_rate"] == 1.0  # 证据来自该题 2/2，与总分 72/100 无关（INV-05）
-    # 规划消费同一证据装配：1 条样本必然显示“证据不足”，补足 3 条确认 item 后才能观察到规划变化。
+    assert knowledge[0]["observed_rate"] == 1.0
+
     goal = client.post("/api/goals", json={"subject": "math", "target_points": 90, "max_points": 100,
                                            "minutes_per_day": 15}, headers=student_auth)
     assert goal.status_code == 201
@@ -65,11 +65,11 @@ def test_confirmed_items_create_evidence_not_totals(client, auth, student_auth, 
     assert profile_knowledge(client, student_auth)[0]["sample_size"] == 3
     plan = client.get("/api/guidance/plan?subject=math", headers=student_auth).json()
     step = next(s for s in plan["steps"] if s["topic"] == "基础算术运算")
-    assert step["gap_type"] == "NO_CONFIRMED_GAP"  # 若校卷 item 不进证据装配，将仍是 INSUFFICIENT_EVIDENCE
+    assert step["gap_type"] == "NO_CONFIRMED_GAP"
 
 
 def test_ocr_draft_items_do_not_create_evidence_until_confirmed(client, auth, student_auth):
-    # AC-EVI-02：未经人工核对的 OCR 草稿不得进入确认得分，也不产生证据。
+
     exam_id = make_exam(client, auth)
     posted = post_items(client, auth, exam_id, [
         item("第1题", knowledge_id="math.geometry", earned_points=3.0, max_points=4.0, scoring_origin="ocr_draft"),
@@ -84,15 +84,15 @@ def test_ocr_draft_items_do_not_create_evidence_until_confirmed(client, auth, st
     confirmed_first = confirm_item(client, auth, exam_id, first_id, earned_points=3.0)
     assert confirmed_first.status_code == 200
     assert confirmed_first.json()["confirmed_by_user"] is True
-    assert confirmed_first.json()["scoring_origin"] == "ocr_draft"  # INV-04：确认后原始来源保留
-    confirmed_second = confirm_item(client, auth, exam_id, second_id, earned_points=2.0)  # 人工核对修正识别分 1→2
+    assert confirmed_first.json()["scoring_origin"] == "ocr_draft"
+    confirmed_second = confirm_item(client, auth, exam_id, second_id, earned_points=2.0)
     assert confirmed_second.status_code == 200
     assert confirmed_second.json()["confirmed_by_user"] is True
     assert confirmed_second.json()["scoring_origin"] == "ocr_draft"
     geometry = knowledge_entry("几何图形与推理证明", profile_knowledge(client, student_auth))
     assert geometry is not None
     assert geometry["sample_size"] == 2
-    assert geometry["observed_rate"] == 0.625  # (3+2)/(4+4)
+    assert geometry["observed_rate"] == 0.625
 
 
 def test_confirm_requires_human_flag_and_bounds(client, auth):
@@ -102,14 +102,14 @@ def test_confirm_requires_human_flag_and_bounds(client, auth):
     assert posted.status_code == 201
     draft_id = posted.json()["items"][0]["id"]
     assert confirm_item(client, auth, exam_id, draft_id, earned_points=3.0, confirmed_by_human=False).status_code == 422
-    assert confirm_item(client, auth, exam_id, draft_id, earned_points=5.0).status_code == 422  # 5 > item.max_points 4
+    assert confirm_item(client, auth, exam_id, draft_id, earned_points=5.0).status_code == 422
     assert confirm_item(client, auth, exam_id, "missing-item", earned_points=1.0).status_code == 404
     other_exam_id = make_exam(client, auth)
-    assert confirm_item(client, auth, other_exam_id, draft_id, earned_points=3.0).status_code == 404  # item 不属于该考试
+    assert confirm_item(client, auth, other_exam_id, draft_id, earned_points=3.0).status_code == 404
 
 
 def test_confirmed_items_are_immutable(client, auth):
-    # 确认后不可变：改判须另建记录，历史不静默改写。
+
     exam_id = make_exam(client, auth)
     manual = post_items(client, auth, exam_id, [item("第5题")])
     assert manual.status_code == 201
@@ -128,7 +128,7 @@ def test_confirmed_items_are_immutable(client, auth):
 
 
 def test_manual_entry_requires_confirmation_semantics(client, auth):
-    # manual_entry 录入即人工确认；不存在经由 items POST 的“补确认”路径，confirm 只会撞已确认。
+
     exam_id = make_exam(client, auth)
     posted = post_items(client, auth, exam_id, [item("第5题")])
     assert posted.status_code == 201
@@ -148,7 +148,7 @@ def test_item_input_validation_and_duplicates(client, auth):
     conflict = post_items(client, auth, exam_id, [item("第1题"), item("第1题")])
     assert conflict.status_code == 409 and conflict.json()["detail"] == "SCHOOL_ITEM_LABEL_CONFLICT"
     detail = client.get(f"/api/school-exams/{exam_id}", headers=auth)
-    assert detail.status_code == 200 and detail.json()["items"] == []  # 整批拒绝，无部分写入
+    assert detail.status_code == 200 and detail.json()["items"] == []
     assert post_items(client, auth, exam_id, [item("第1题")]).status_code == 201
     second = post_items(client, auth, exam_id, [item("第1题", earned_points=1.0)])
     assert second.status_code == 409 and second.json()["detail"] == "SCHOOL_ITEM_LABEL_CONFLICT"
@@ -176,7 +176,7 @@ def test_items_require_owner_and_auth(client, auth):
 
 
 def test_school_and_practice_evidence_merge(client, auth, student_auth, published):
-    # 已确认校卷 item 与练习评测证据合并入画像且独立计数；校卷 item 不得泄入复测装配。
+
     for i in range(3):
         served = client.get("/api/practice/next?subject=math&purpose=evaluation", headers=student_auth)
         assert served.status_code == 200
@@ -189,7 +189,7 @@ def test_school_and_practice_evidence_merge(client, auth, student_auth, publishe
     assert posted.status_code == 201 and posted.json()["evidence_created"] == 1
     arithmetic = knowledge_entry("基础算术运算", profile_knowledge(client, student_auth))
     assert arithmetic is not None
-    assert arithmetic["sample_size"] == 4  # 3 练习评测 + 1 校卷 item，合成键保证按 item 独立计数
+    assert arithmetic["sample_size"] == 4
     assert arithmetic["observed_rate"] == 1.0
     report = client.get("/api/guidance/validation?subject=math", headers=student_auth).json()
     assert report["verdict"] == "CANNOT_COMPARE"
@@ -197,11 +197,11 @@ def test_school_and_practice_evidence_merge(client, auth, student_auth, publishe
     only = report["knowledge"][0]
     assert only["topic"] == "基础算术运算"
     assert only["verdict"] == "cannot_compare" and only["reason"] == "insufficient_retest"
-    assert only["baseline_items"] == 3 and only["retest_items"] == 0  # 若校卷 item 泄入，retest_items 会是 1
+    assert only["baseline_items"] == 3 and only["retest_items"] == 0
 
 
 def test_ethics_school_exam_supported_while_core_subjects_isolated(client, auth, student_auth):
-    # 正例：道德与法治（ethics）仅限学校考试归档与列表查询，不进入核心四科练习与画像。
+
     created = client.post(
         "/api/school-exams",
         json={
@@ -224,7 +224,7 @@ def test_ethics_school_exam_supported_while_core_subjects_isolated(client, auth,
     assert len(listed.json()) == 1 and listed.json()[0]["id"] == exam_id
     assert listed.json()[0]["confirmed_by_user"] is False
 
-    # 反例：ethics 不得进入核心四科的练习取题、画像与题源台账。
+
     assert client.get("/api/practice/next?subject=ethics", headers=student_auth).status_code == 422
     assert client.get("/api/guidance/profile?subject=ethics", headers=student_auth).status_code == 422
     assert client.post("/api/admin/sources", json={"title": "越界题源", "subject": "ethics"}, headers=auth).status_code == 422
@@ -232,7 +232,7 @@ def test_ethics_school_exam_supported_while_core_subjects_isolated(client, auth,
 
 
 def test_confirm_pending_school_exam_total_and_immutability(client, auth, student_auth):
-    # 正例：待核对校考可通过 /confirm 补充实得总分并锁定，且仍不产生考点证据。
+
     created = client.post(
         "/api/school-exams",
         json={
@@ -248,7 +248,7 @@ def test_confirm_pending_school_exam_total_and_immutability(client, auth, studen
     assert created.status_code == 201
     exam_id = created.json()["id"]
 
-    # 反例：未勾选 confirmed_by_user=True 或超满分均被 422 拦截。
+
     assert (
         client.post(
             f"/api/school-exams/{exam_id}/confirm",
@@ -265,7 +265,7 @@ def test_confirm_pending_school_exam_total_and_immutability(client, auth, studen
         ).status_code
         == 422
     )
-    # 越权：学生令牌不可确认校考总分。
+
     assert (
         client.post(
             f"/api/school-exams/{exam_id}/confirm",
@@ -287,7 +287,7 @@ def test_confirm_pending_school_exam_total_and_immutability(client, auth, studen
     assert body["knowledge_evidence_created"] is False
     assert profile_knowledge(client, student_auth, subject="math") == []
 
-    # 不可变反例：已确认后同分 409 SCHOOL_EXAM_ALREADY_CONFIRMED，异分 409 SCHOOL_EXAM_IMMUTABLE。
+
     repeat = client.post(
         f"/api/school-exams/{exam_id}/confirm",
         json={"confirmed_by_user": True, "earned_points": 88.5},
@@ -311,22 +311,22 @@ def test_confirm_pending_school_exam_total_and_immutability(client, auth, studen
 
 
 def test_school_exam_error_analysis_workflow_and_guardrails(client, auth, student_auth, published):
-    # 反例 1：仅有总分的考试，错误分析必须如实返回 insufficient_items，绝不从总分反推错因。
+
     cur_id = make_exam(client, auth, title="虚构测试数据：十月数学月考", exam_date="2026-10-15", earned_points=80, max_points=100)
     empty_res = client.get(f"/api/school-exams/{cur_id}/error-analysis", headers=auth)
     assert empty_res.status_code == 200
     assert empty_res.json()["status"] == "insufficient_items"
     assert empty_res.json()["overview"]["paper_lost_points"] == 20.0
 
-    # 权界：学生令牌禁止读取或修改校考错误分析。
+
     assert client.get(f"/api/school-exams/{cur_id}/error-analysis", headers=student_auth).status_code == 403
 
-    # 先造 3 条日常练习错误作答，令 math.gap（来自 published fixture 或已知考点）呈现薄弱或已达标对照
+
     for i in range(3):
         served = client.get("/api/practice/next?subject=math&purpose=evaluation", headers=student_auth)
         assert served.status_code == 200
         exp = served.json()["exposure_id"]
-        # 全部选错（answer='C' 非 'B'）制造日常薄弱/待诊断对照样本
+
         recorded = client.post(
             "/api/practice/attempts",
             json={"client_attempt_id": f"err-ana-{i}", "exposure_id": exp, "answer": "C"},
@@ -334,7 +334,7 @@ def test_school_exam_error_analysis_workflow_and_guardrails(client, auth, studen
         )
         assert recorded.status_code == 201
 
-    # 录入 1 条满分题（即使传了 error_category 也会自动清空）、1 条失分题（暂未填错因）、1 条未确认 OCR 草稿
+
     posted = post_items(
         client,
         auth,
@@ -354,7 +354,7 @@ def test_school_exam_error_analysis_workflow_and_guardrails(client, auth, studen
     full_item_id = created_items["第1题"]["id"]
     lost_item_id = created_items["第18题"]["id"]
 
-    # 反例 2：对满分题事后标注 error_category 必须返回 422
+
     assert (
         client.post(
             f"/api/school-exams/{cur_id}/items/{full_item_id}/analysis",
@@ -380,7 +380,7 @@ def test_school_exam_error_analysis_workflow_and_guardrails(client, auth, studen
         == 403
     )
 
-    # 正例：补充失分题错因分类与复盘备注，得分保持不可变（INV-04）
+
     updated = client.post(
         f"/api/school-exams/{cur_id}/items/{lost_item_id}/analysis",
         json={"error_category": "reading", "error_note": "漏看条件 x>0"},
@@ -391,7 +391,7 @@ def test_school_exam_error_analysis_workflow_and_guardrails(client, auth, studen
     assert updated.json()["error_note"] == "漏看条件 x>0"
     assert updated.json()["earned_points"] == 2.0
 
-    # 创建同科历史场次并录入相同知识点失分，检验跨场次顽固失分点对比
+
     past_id = make_exam(client, auth, title="虚构测试数据：九月诊断测", exam_date="2026-09-18", earned_points=86, max_points=100)
     assert (
         post_items(
@@ -412,7 +412,7 @@ def test_school_exam_error_analysis_workflow_and_guardrails(client, auth, studen
     assert body["status"] == "analyzed"
     assert body["overview"]["confirmed_item_count"] == 2
     assert body["overview"]["lost_item_count"] == 1
-    assert body["overview"]["unconfirmed_draft_count"] == 1  # 第22题未确认草稿不得进正式统计
+    assert body["overview"]["unconfirmed_draft_count"] == 1
     assert body["overview"]["itemized_lost_points"] == 4.0
     assert body["overview"]["unaccounted_lost_points"] == 16.0
     assert body["overview"]["primary_error_category"] == "reading"
@@ -523,12 +523,12 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert att_png.status_code == 201
     att_png_id = att_png.json()["id"]
 
-    # 权界：学生令牌不得调用解析、批量确认、丢弃或外部同步接口
+
     assert client.post(f"/api/school-exams/{exam_id}/parse-drafts", json={"attachment_ids": [att_pdf_id]}, headers=student_auth).status_code == 403
     assert client.post(f"/api/school-exams/{exam_id}/sync-drafts", json={"items": [{"question_label": "第1题", "earned_points": 2, "max_points": 2}]}, headers=student_auth).status_code == 403
     assert client.post(f"/api/school-exams/{exam_id}/items/confirm-batch", json={"items": [{"item_id": "x", "confirmed_by_human": True, "earned_points": 1}]}, headers=student_auth).status_code == 403
 
-    # 反例：纯图片走 skeleton_only 返回 422；无密钥走 auto 含图片必须 503 fail-closed
+
     assert (
         client.post(
             f"/api/school-exams/{exam_id}/parse-drafts",
@@ -546,7 +546,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
         == 503
     )
 
-    # 正例 1：纯文字卷仅本地提取骨架，生成未确认草稿且零证据入画像
+
     skel = client.post(
         f"/api/school-exams/{exam_id}/parse-drafts",
         json={"attachment_ids": [att_pdf_id], "mode": "skeleton_only"},
@@ -563,7 +563,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     q1_id = skel_body["created_items"][0]["id"]
     q2_id = skel_body["created_items"][1]["id"]
 
-    # 正例 2：丢弃未确认第2题草稿；升级版 confirm 一次性核准第1题分值、满分、考点与错因
+
     assert client.post(f"/api/school-exams/{exam_id}/items/{q2_id}/discard", headers=auth).status_code == 200
     assert (
         client.post(f"/api/school-exams/{exam_id}/items/{q2_id}/discard", headers=student_auth).status_code
@@ -588,10 +588,10 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     assert confirmed_q1.json()["error_category"] == "calculation"
     assert profile_knowledge(client, student_auth)[0]["sample_size"] == 1
 
-    # 反例：已确认题目禁止再被丢弃
+
     assert client.post(f"/api/school-exams/{exam_id}/items/{q1_id}/discard", headers=auth).status_code == 409
 
-    # 正例 3：配置密钥（Mock）走 DeepSeek 视觉联合解析，自动跳过已确认第1题
+
     monkeypatch.setenv("SHUTONG_AI_API_KEY", "sk-test-vision")
     import json as _json
     import httpx as _httpx
@@ -682,7 +682,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     vis_q2_id = vis_body["created_items"][0]["id"]
     vis_q3_id = vis_body["created_items"][1]["id"]
 
-    # 原子性反例：批量确认含已确认项第1题 -> 整批 409 回滚，第2/3题保持未确认
+
     bad_batch = client.post(
         f"/api/school-exams/{exam_id}/items/confirm-batch",
         json={
@@ -698,7 +698,7 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
     by_lbl = {it["question_label"]: it for it in detail_before["items"]}
     assert by_lbl["2"]["confirmed_by_user"] is False
 
-    # 批量确认正例
+
     good_batch = client.post(
         f"/api/school-exams/{exam_id}/items/confirm-batch",
         json={
@@ -745,12 +745,12 @@ def test_sync_drafts_enrichment_and_replace_guardrails(client, auth, student_aut
     body = synced.json()
     assert body["parser_mode_used"] == "external_local_rules"
     assert body["evidence_created"] == 0
-    assert body["skipped_labels"] == ["1"]  # 已确认1绝不被外部同步覆盖
+    assert body["skipped_labels"] == ["1"]
     assert [it["question_label"] for it in body["created_items"]] == ["4", "5"]
     assert body["created_items"][0]["draft_confidence"] == "external_sync"
     assert body["created_items"][0]["confirmed_by_user"] is False
 
-    # 覆盖重同步时仅更新未确认第4题草稿，第1题仍跳过受保护
+
     resynced = client.post(
         f"/api/school-exams/{exam_id}/sync-drafts",
         json={
@@ -852,14 +852,14 @@ def test_school_exam_auto_associate_preserves_confirmed_and_existing_items(clien
 
     detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
     by_lbl = {it["question_label"]: it for it in detail["items"]}
-    # 已确认第 1 题绝不被改写
+
     assert by_lbl["第1题"]["confirmed_by_user"] is True
     assert by_lbl["第1题"]["knowledge_id"] == "math_cand.num.rational"
-    # 未确认但已有知识点的第 2 题保持既有 knowledge_id，仅补全 3 个候选
+
     assert by_lbl["第2题"]["confirmed_by_user"] is False
     assert by_lbl["第2题"]["knowledge_id"] == "math_cand.alg.poly"
     assert len(by_lbl["第2题"]["draft_knowledge_candidates"]) == 3
-    # 原 unmapped 第 10 题被自动关联且保持未确认
+
     assert by_lbl["第10题"]["confirmed_by_user"] is False
     assert by_lbl["第10题"]["knowledge_id"] not in {"", "unmapped"}
     assert len(by_lbl["第10题"]["draft_knowledge_candidates"]) == 3
@@ -883,7 +883,7 @@ def test_student_reflection_workflow_anti_perfunctory_and_admin_return(client, a
     )
     assert resp.status_code == 201
 
-    # 学生端仅看到已确认的失分题第 8 题，且响应严禁包含内部 knowledge_id
+
     list_res = client.get("/api/student/school-exam-reflections?subject=math", headers=student_auth)
     assert list_res.status_code == 200, list_res.text
     list_body = list_res.json()
@@ -896,7 +896,7 @@ def test_student_reflection_workflow_anti_perfunctory_and_admin_return(client, a
     assert "knowledge_id" not in lost_item
     assert "math_cand" not in lost_item["topic"]
 
-    # 敷衍填写被 422 拦截
+
     bad_res = client.post(
         f"/api/student/school-exam-reflections/{lost_item['item_id']}",
         json={
@@ -909,7 +909,7 @@ def test_student_reflection_workflow_anti_perfunctory_and_admin_return(client, a
     assert bad_res.status_code == 422
     assert "REFLECTION_TOO_PERFUNCTORY" in bad_res.json()["detail"]
 
-    # 仅点句式起头不补全具体内容，同样被 422 拦截
+
     starter_only_res = client.post(
         f"/api/student/school-exam-reflections/{lost_item['item_id']}",
         json={
@@ -922,7 +922,7 @@ def test_student_reflection_workflow_anti_perfunctory_and_admin_return(client, a
     assert starter_only_res.status_code == 422
     assert "REFLECTION_TOO_PERFUNCTORY" in starter_only_res.json()["detail"]
 
-    # 具体实质复盘提交成功
+
     ok_res = client.post(
         f"/api/student/school-exam-reflections/{lost_item['item_id']}",
         json={
@@ -936,13 +936,13 @@ def test_student_reflection_workflow_anti_perfunctory_and_admin_return(client, a
     assert ok_res.json()["reflection_status"] == "completed"
     assert ok_res.json()["error_category"] == "method"
 
-    # 管理端只读详情可见结构化复盘字段
+
     detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
     q8 = next(it for it in detail["items"] if it["question_label"] == "第8题")
     assert q8["reflection_status"] == "completed"
     assert "增根" in q8["stuck_point"]
 
-    # 管理端退回重写后重回学生端待复盘队列
+
     ret_res = client.post(
         f"/api/school-exams/{exam_id}/items/{lost_item['item_id']}/return-reflection",
         json={"reason": "请补充说明验根的具体代入过程"},
@@ -963,7 +963,7 @@ def test_auto_associate_upgrades_type_inferred_when_paper_attached(client, auth,
     """报告生成的 type_inferred 草稿在上传原卷后，不传 overwrite 也应自动升级为 AI/关键词匹配结果，且不覆盖已确认项。"""
     exam_id = make_exam(client, auth, title="虚构测试数据：先验升级测试", earned_points=88)
 
-    # 插入一条未确认的 type_inferred 草稿与一条已确认项
+
     seeded = post_items(
         client,
         auth,
@@ -1007,7 +1007,7 @@ def test_auto_associate_upgrades_type_inferred_when_paper_attached(client, auth,
     finally:
         db_gen.close()
 
-    # 上传一份含第1、2题题干的 docx 原卷
+
     import io
     import zipfile
 
@@ -1091,7 +1091,7 @@ def _upload_dummy_png_attachment(client, auth, exam_id: str, filename: str = "�
 def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, student_auth, monkeypatch):
     """ST-022：逐题仅 AI 解析一次、未确认不进学生端、失败释放认领、确认后永不覆盖。"""
     from datetime import timedelta
-    from shutong import database, models as m, school_paper_parser as parser
+    from shutong import models as m, school_paper_parser as parser
 
     exam_id = make_exam(client, auth, subject="math", title="虚构测试数据：题干防重复解析", earned_points=90, max_points=100)
     post_items(
@@ -1106,17 +1106,17 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     )
     _upload_dummy_png_attachment(client, auth, exam_id)
 
-    # 无 Key 时纯图片返回 503 且不锁定题目状态
+
     monkeypatch.delenv("SHUTONG_VISION_API_KEY", raising=False)
     monkeypatch.delenv("SHUTONG_AI_API_KEY", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     no_key_res = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={}, headers=auth)
     assert no_key_res.status_code == 503
 
-    # 学生无权调用管理端抽取/确认接口
+
     assert client.post(f"/api/school-exams/{exam_id}/extract-stems", json={}, headers=student_auth).status_code == 403
 
-    # 配置测试 Key 并模拟上游先失败一次（应释放认领以便重试）
+
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-dummy")
     calls: list[list[str]] = []
     from shutong.database import get_db
@@ -1138,7 +1138,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
             raise parser.VisionParserUnavailableError("VISION_PARSER_TIMEOUT")
         return {
             "第8题": {"stem_text": "解方程 $\\frac{1}{x-2}=1$", "student_answer_text": "x=3"},
-            # 第9题故意未返回，验证标为 not_found 后不再重复请求
+
         }
 
     monkeypatch.setattr(parser, "extract_lost_item_stems_with_deepseek", fail_then_ok)
@@ -1147,7 +1147,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     assert fail_res.status_code == 503
     assert len(calls) == 1
 
-    # 重试成功：仅第8题与第9题进入提示词，满分第1题绝不参与
+
     ok_res = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={}, headers=auth)
     assert ok_res.status_code == 200, ok_res.text
     body = ok_res.json()
@@ -1162,21 +1162,21 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     }
     assert sorted(calls[1]) == ["第8题", "第9题"]
 
-    # 第二次调用抽取：所有失分题已有状态（vision_draft / not_found），绝不重复调用 AI
+
     second_res = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={}, headers=auth)
     assert second_res.status_code == 200
     assert second_res.json()["requested"] == 0
     assert second_res.json()["ai_called"] is False
     assert len(calls) == 2
 
-    # 未确认前，学生端看不到任何题干与作答
+
     stu_before = client.get("/api/student/school-exam-reflections?subject=math", headers=student_auth).json()
     q8_stu_before = next(x for x in stu_before["items"] if x["question_label"] == "第8题")
     assert q8_stu_before["stem_excerpt"] is None
     assert q8_stu_before["student_answer_excerpt"] is None
     assert q8_stu_before["correct_answer_excerpt"] is None
 
-    # 满分题不可手工设置题干
+
     detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
     by_lbl = {it["question_label"]: it for it in detail["items"]}
     assert by_lbl["第1题"]["stem_state"] is None
@@ -1189,7 +1189,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     )
     assert full_patch.status_code == 422
 
-    # 家长批量确认第8题草稿，并检查分数与知识点未被修改
+
     confirm_res = client.post(f"/api/school-exams/{exam_id}/confirm-stems", headers=auth)
     assert confirm_res.status_code == 200
     assert confirm_res.json()["confirmed_count"] == 1
@@ -1201,7 +1201,7 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     assert q8_after["max_points"] == 4.0
     assert q8_after["knowledge_id"] == "math_cand.eq.fractional"
 
-    # 确认后学生端可见已确认题干、正确答案与学生作答
+
     patch_ans = client.patch(
         f"/api/school-exams/{exam_id}/items/{by_lbl['第8题']['id']}/stem",
         json={"correct_answer_text": "无解（x=2为增根）", "confirm": True},
@@ -1216,12 +1216,12 @@ def test_extract_stems_never_repeats_and_isolates_unconfirmed(client, auth, stud
     assert q8_stu_after["student_answer_excerpt"] == "已保存的原始学生作答"
     assert q8_stu_after["correct_answer_excerpt"] == "无解（x=2为增根）"
 
-    # 再次调用抽取仍不重复解析且不覆盖已确认内容
+
     third_res = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={}, headers=auth)
     assert third_res.json()["ai_called"] is False
     assert len(calls) == 2
 
-    # 模拟第9题处于未超时的 extracting 认领中时不会并发重入；超过 10 分钟 TTL 才允许认领
+
     from shutong.database import get_db
     from shutong.main import app
 
@@ -1341,7 +1341,7 @@ def test_extract_stems_batched_persists_partial_and_compresses_jpeg(client, auth
     assert r1.json()["vision"] == 1
     assert r1.json()["remaining_unextracted"] == 1
 
-    # 第 2 批超时失败（503），但第 1 批结果必须已经持久化
+
     r2 = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={"batch_size": 1}, headers=auth)
     assert r2.status_code == 503
 
@@ -1350,7 +1350,7 @@ def test_extract_stems_batched_persists_partial_and_compresses_jpeg(client, auth
     assert by_lbl["8"]["stem_state"] == "vision_draft"
     assert by_lbl["15"]["stem_state"] is None
 
-    # 重试仅认领第 15 题，绝不重复解析第 8 题
+
     r3 = client.post(f"/api/school-exams/{exam_id}/extract-stems", json={"batch_size": 1}, headers=auth)
     assert r3.status_code == 200
     assert r3.json()["remaining_unextracted"] == 0
@@ -1367,7 +1367,7 @@ def test_parse_model_json_content_handles_fences_and_latex_escapes():
     assert parsed["stems"][0]["question_label"] == "8"
     assert "\\sqrt{x}" in parsed["stems"][0]["stem"]
 
-    # 单反斜杠未转义（模型直接输出 \sqrt / \angle）
+
     single_slash = '{"stems": [{"question_label": "8", "stem": "$\\sqrt{x} + ' + r'\angle A + \cdot' + '$"}]}'
     parsed2 = parser.parse_model_json_content(single_slash)
     assert "\\angle A" in parsed2["stems"][0]["stem"]
@@ -1432,7 +1432,7 @@ def test_extract_stems_releases_claim_even_with_expire_on_commit_false(client, a
         lambda **kwargs: (_ for _ in ()).throw(parser.VisionParserUnavailableError("VISION_PARSER_TRUNCATED")),
     )
 
-    # 验证与生产 SessionLocal 一致的 expire_on_commit=False 行为
+
     db_gen = app.dependency_overrides[database.get_db]()
     test_db = next(db_gen)
     bind = test_db.get_bind()

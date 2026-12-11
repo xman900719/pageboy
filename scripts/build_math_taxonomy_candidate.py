@@ -38,9 +38,9 @@ def build_candidate_taxonomy(clauses):
         return [c["clause_id"] for c in clauses if cond(c)]
 
     candidates = [
-        # =========================================================================
-        # 领域 1：数与代数 (num_alg, 52条)
-        # =========================================================================
+
+
+
         {
             "code": "math_cand.num_alg",
             "name": "数与代数",
@@ -54,7 +54,7 @@ def build_candidate_taxonomy(clauses):
             "review_note": "AI依据课标初中数与代数领域自动汇聚，待学科专家审核确认",
             "legacy_mapping_codes": ["math.num_alg"]
         },
-        # 主题 1.1：数与式
+
         {
             "code": "math_cand.num_alg.num_expr",
             "name": "数与式",
@@ -146,7 +146,7 @@ def build_candidate_taxonomy(clauses):
             "review_note": "AI依据课标(2)实数条文⑧二次根式生成，待审核",
             "legacy_mapping_codes": ["math.alg.frac"]
         },
-        # 主题 1.2：方程与不等式
+
         {
             "code": "math_cand.num_alg.eq_ineq",
             "name": "方程与不等式",
@@ -238,7 +238,7 @@ def build_candidate_taxonomy(clauses):
             "review_note": "AI依据课标不等式条文①~③生成，待审核",
             "legacy_mapping_codes": ["math.ineq"]
         },
-        # 主题 1.3：函数
+
         {
             "code": "math_cand.num_alg.func",
             "name": "函数",
@@ -305,9 +305,9 @@ def build_candidate_taxonomy(clauses):
             "legacy_mapping_codes": ["math.func.quad"]
         },
 
-        # =========================================================================
-        # 领域 2：图形与几何 (geom, 79条)
-        # =========================================================================
+
+
+
         {
             "code": "math_cand.geo",
             "name": "图形与几何",
@@ -321,7 +321,7 @@ def build_candidate_taxonomy(clauses):
             "review_note": "AI依据课标图形与几何领域条文自动汇聚，待审核",
             "legacy_mapping_codes": ["math.geo"]
         },
-        # 主题 2.1：图形的性质
+
         {
             "code": "math_cand.geo.properties",
             "name": "图形的性质",
@@ -487,7 +487,7 @@ def build_candidate_taxonomy(clauses):
             "review_note": "AI依据课标命题定理条文①~⑤生成，待审核",
             "legacy_mapping_codes": ["math.geo.lines", "math.geo.triangle"]
         },
-        # 主题 2.2：图形的变化
+
         {
             "code": "math_cand.geo.transformations",
             "name": "图形的变化",
@@ -553,7 +553,7 @@ def build_candidate_taxonomy(clauses):
             "review_note": "AI依据课标投影条文①~④生成，待审核",
             "legacy_mapping_codes": ["math.geo.lines"]
         },
-        # 主题 2.3：图形与坐标
+
         {
             "code": "math_cand.geo.coordinates",
             "name": "平面直角坐标系与图形坐标变化",
@@ -568,9 +568,9 @@ def build_candidate_taxonomy(clauses):
             "legacy_mapping_codes": ["math.geo.transform"]
         },
 
-        # =========================================================================
-        # 领域 3：统计与概率 (stat_prob, 14条)
-        # =========================================================================
+
+
+
         {
             "code": "math_cand.stat_prob",
             "name": "统计与概率",
@@ -637,9 +637,9 @@ def build_candidate_taxonomy(clauses):
             "legacy_mapping_codes": ["math.prob.basic"]
         },
 
-        # =========================================================================
-        # 领域 4：综合与实践 (comp_prac, 4条)
-        # =========================================================================
+
+
+
         {
             "code": "math_cand.comp_prac",
             "name": "综合与实践",
@@ -932,7 +932,7 @@ def build_legacy_mapping(candidates):
         }
     ]
 
-    # 统计新候选体系中有哪些属于全新设立（无直接旧节点对等覆盖）
+
     candidate_codes_in_mappings = set()
     for m in mapping_records:
         candidate_codes_in_mappings.update(m["target_candidate_codes"])
@@ -970,9 +970,9 @@ def generate_coverage_matrix_md(clauses, candidates, mappings):
     彻底杜绝手写错位与编号不一致缺陷。
     """
     clause_map = {c["clause_id"]: c for c in clauses}
-    cand_map = {c["code"]: c for c in candidates}
+    {c["code"]: c for c in candidates}
 
-    # 反向索引：clause_id -> list of candidate names
+
     clause_to_cands = {}
     for cand in candidates:
         for cid in cand["source_clause_ids"]:
@@ -995,8 +995,8 @@ def generate_coverage_matrix_md(clauses, candidates, mappings):
         "",
         f"- **课标官方条文总数**：{len(clauses)} 条（内容要求 140 条 + 学业要求 9 条）",
         f"- **候选知识体系节点**：{len(candidates)} 个（全部处于 `pending` 待实名专家审核态）",
-        f"- **条款条目覆盖率**：100%（149/149 条官方条款均有明确候选节点承接与追溯证据）",
-        f"- **旧 24 考点映射**：保留 15、重命名 1、拆分 6、合并 0、待人工核定 2（几何综合动点、新定义题型）",
+        "- **条款条目覆盖率**：100%（149/149 条官方条款均有明确候选节点承接与追溯证据）",
+        "- **旧 24 考点映射**：保留 15、重命名 1、拆分 6、合并 0、待人工核定 2（几何综合动点、新定义题型）",
         "",
         "## 二、47 个候选知识点与课标条文映射明细",
         "",
@@ -1018,7 +1018,7 @@ def generate_coverage_matrix_md(clauses, candidates, mappings):
         c_count = len(cand["source_clause_ids"])
         elec = "⭐ 选学*" if cand["is_elective"] else "必学"
 
-        # 格式化关联条文详情
+
         c_details = []
         for cid in cand["source_clause_ids"][:6]:
             c_obj = clause_map.get(cid, {})
@@ -1066,12 +1066,12 @@ def main():
     candidates = build_candidate_taxonomy(clauses)
     print(f"Built {len(candidates)} candidate taxonomy nodes.")
     
-    # 验证每一个候选节点都有溯源条文且初始为 pending
+
     for cand in candidates:
         assert len(cand["source_clause_ids"]) > 0, f"Candidate {cand['code']} has no source clause!"
         assert cand["review_status"] == "pending", f"Candidate {cand['code']} must be pending!"
 
-    # 检查 149 条条文的覆盖情况
+
     all_source_clause_ids = set()
     for cand in candidates:
         all_source_clause_ids.update(cand["source_clause_ids"])
@@ -1090,7 +1090,7 @@ def main():
         json.dump(mappings, f, ensure_ascii=False, indent=2)
     print(f"Saved legacy mapping to {MAPPING_PATH}")
 
-    # 生成覆盖矩阵 Markdown
+
     matrix_md = generate_coverage_matrix_md(clauses, candidates, mappings)
     with open(COVERAGE_MATRIX_PATH, "w", encoding="utf-8") as f:
         f.write(matrix_md)

@@ -257,7 +257,7 @@ onMounted(() => { void load() })
 
     <template v-if="data">
       <div class="wb-split-panel cmp-split-layout">
-        <!-- 左侧：当前学科局部滚动待审配对队列 -->
+
         <section class="cmp-queue-col" aria-label="待人工九维审核队列">
           <div class="cmp-queue-head">
             <h3>{{ getSubjectLabel(subject) }}待审核配对（{{ filteredPending.length }}）</h3>
@@ -289,7 +289,7 @@ onMounted(() => { void load() })
           </div>
         </section>
 
-        <!-- 右侧：当前配对九维审核工作台（随页面自然纵向滚动，核心按钮完整可见） -->
+
         <div class="wb-detail-col cmp-detail-col">
           <div class="cmp-pair-grid">
             <section class="cmp-side-card" aria-label="前次考试对照">

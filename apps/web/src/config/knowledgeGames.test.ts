@@ -203,13 +203,13 @@ describe('knowledgeGames 双游戏确定性生成引擎与进度隔离', () => {
     expect(kept.exp).toBe(320)
     expect(kept.unlockedRecipeIds).toHaveLength(1)
 
-    // 管理端点击「重置本学科游戏进度」使 reset_epoch 从 0 变为 1
+
     const reset = loadSubjectGameProgress('math', 1)
     expect(reset.resetEpoch).toBe(1)
     expect(reset.exp).toBe(0)
     expect(reset.unlockedRecipeIds).toEqual([])
     expect(reset.clearedZoneIds).toEqual([])
-    // 保留用户的静音偏好
+
     expect(reset.soundEnabled).toBe(false)
   })
 })

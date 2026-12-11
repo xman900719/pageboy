@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 from io import BytesIO
 import os
-from pathlib import Path
 import socket
 import threading
 import time
@@ -25,7 +24,7 @@ def _make_valid_jpeg_bytes(color: tuple[int, int, int] = (230, 240, 250)) -> byt
 
 
 def _make_fake_pdf_with_text() -> bytes:
-    # 构造极简合法单页含可读文字的 PDF 以便测试无 OCR 与本地 pdftotext 切分路径
+
     lines = [
         r"1. Calculate the value of \(-2\) + 5.",
         r"2. Find the vertex of y = \(x - 1\)^2 + 3.",
@@ -71,15 +70,15 @@ def test_strip_pii_fields_and_ssrf_guardrails(monkeypatch):
     assert "token" not in cleaned["subjects"][0]
     assert cleaned["nested"]["examName"] == "虚构测试数据：统一练习"
 
-    # SSRF 正例：官方 HTTPS 图床域名且 DNS 解析为公网 IP
-    def _fake_public_getaddrinfo(host, port, type=0):  # noqa: A002
+
+    def _fake_public_getaddrinfo(host, port, type=0):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("140.205.94.189", 443))]
 
     monkeypatch.setattr(kb.socket, "getaddrinfo", _fake_public_getaddrinfo)
     assert kb.validate_safe_remote_card_url("https://test-bucket.oss-cn-beijing.aliyuncs.com/a.jpg")
     assert kb.validate_safe_remote_card_url("https://cdn.k12100.com/card.jpg")
 
-    # SSRF 反例 1：非 HTTPS / 未知外域 / 含密码认证 / 非 443 端口
+
     for bad_url in (
         "http://cdn.k12100.com/card.jpg",
         "https://evil.example.com/card.jpg",
@@ -91,7 +90,7 @@ def test_strip_pii_fields_and_ssrf_guardrails(monkeypatch):
         assert exc.value.status_code == 422
         assert exc.value.detail == "K12100_UNSAFE_CARD_URL"
 
-    # SSRF 反例 2：白名单域名解析到回环/私网/云元数据 IP
+
     for private_ip in ("127.0.0.1", "10.0.0.5", "192.168.1.10", "169.254.169.254"):
         monkeypatch.setattr(
             kb.socket,
@@ -112,7 +111,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
     monkeypatch.delenv("SHUTONG_VISION_API_KEY", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
-    # 1. 创建既有未核对语文档案（含原卷 PDF）与既有已核对锁定数学档案（不同分值用于验证不覆写保护）
+
     ch_res = client.post(
         "/api/school-exams",
         json={
@@ -162,7 +161,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
     ).json()
     math_id = math_res["id"]
 
-    # 2. 构造含语文（待确认更新总分 + 自然题号含默写/11（1））、数学（锁分保护冲突）、英语（自动补建 + JPEG 答题卡）的采集包
+
     valid_jpeg_b64 = base64.b64encode(_make_valid_jpeg_bytes()).decode("ascii")
     bundle = {
         "examName": "虚构测试数据 十月统一练习",
@@ -252,7 +251,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
     assert "虚构测试数据" in by_subj["english"]["exam_title"]
     assert by_subj["english"]["attachments_uploaded"] == 1
 
-    # 验证 INV-04：三科明细全为 ocr_draft 且未确认，学生端能力画像零污染
+
     eng_detail = client.get(f"/api/school-exams/{by_subj['english']['exam_id']}", headers=auth).json()
     assert len(eng_detail["attachments"]) == 1
     assert all(it["scoring_origin"] == "ocr_draft" and it["confirmed_by_user"] is False for it in eng_detail["items"])
@@ -265,7 +264,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
     for subj in ("math", "chinese", "english"):
         assert client.get(f"/api/guidance/profile?subject={subj}", headers=student_auth).json()["knowledge"] == []
 
-    # 反例 1：禁用总分确认（confirm_total_scores=False）导入物理新场次时，必须保留待人工锁定状态
+
     phys_resp = client.post(
         "/api/school-exams/k12100-sync/import-bundle",
         json={
@@ -290,7 +289,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
     assert phys_resp.json()["subjects"][0]["score_status"] == "created_unconfirmed"
     assert phys_resp.json()["subjects"][0]["confirmed_by_user"] is False
 
-    # 反例 2：伪造非 JPEG 字节的内嵌答题卡必须被拦截
+
     bad_card_resp = client.post(
         "/api/school-exams/k12100-sync/import-bundle",
         json={
@@ -316,7 +315,7 @@ def test_import_bundle_series_alignment_locked_score_protection_and_ocr_draft_re
 
 
 def test_runtime_status_permissions_isolation_and_single_job_mutex(client, auth, student_auth, tmp_path, monkeypatch):
-    # 权限校验：未认证 401、学生令牌 403
+
     assert client.get("/api/school-exams/k12100-sync/status").status_code == 401
     assert client.get("/api/school-exams/k12100-sync/status", headers=student_auth).status_code == 403
     assert client.post("/api/school-exams/k12100-sync/jobs", json={}, headers=student_auth).status_code == 403
@@ -326,14 +325,14 @@ def test_runtime_status_permissions_isolation_and_single_job_mutex(client, auth,
     monkeypatch.setenv("SHUTONG_K12100_CONFIG_DIR", str(cfg_dir))
     monkeypatch.setenv("SHUTONG_PRIVATE_DIR", str(tmp_path / "private"))
 
-    # 伪造最小仓库目录结构（不依赖 CI api-and-docs 是否安装 node_modules）
+
     fake_repo = tmp_path / "fake_repo"
     (fake_repo / "scripts").mkdir(parents=True)
     (fake_repo / "scripts" / "k12100_browser.mjs").write_text("// stub\n", encoding="utf-8")
     (fake_repo / "apps" / "web" / "node_modules" / "playwright-core").mkdir(parents=True)
     monkeypatch.setattr(kb, "resolve_repo_root", lambda *_args: fake_repo)
 
-    # 隔离容器模式探测与 409 fail-closed
+
     monkeypatch.setenv("SHUTONG_DISABLE_LOCAL_K12100_RUNNER", "1")
     iso_status = client.get("/api/school-exams/k12100-sync/status", headers=auth)
     assert iso_status.status_code == 200
@@ -345,7 +344,7 @@ def test_runtime_status_permissions_isolation_and_single_job_mutex(client, auth,
     assert blocked_job.status_code == 409
     assert blocked_job.json()["detail"] == "K12100_LOCAL_RUNNER_UNAVAILABLE"
 
-    # 宿主机能力打开，但无凭据 -> 返回 409 K12100_CREDENTIALS_NOT_CONFIGURED
+
     monkeypatch.delenv("SHUTONG_DISABLE_LOCAL_K12100_RUNNER", raising=False)
     monkeypatch.setattr(kb, "_is_isolated_container", lambda: False)
     monkeypatch.setattr(kb, "_find_node_binary", lambda: "/usr/local/bin/node")
@@ -353,7 +352,7 @@ def test_runtime_status_permissions_isolation_and_single_job_mutex(client, auth,
     assert no_cred.status_code == 409
     assert no_cred.json()["detail"] == "K12100_CREDENTIALS_NOT_CONFIGURED"
 
-    # 写入合规 0700/0600 凭据并模拟采集门闩，验证并发互斥锁（409 K12100_SYNC_ALREADY_RUNNING）与脱敏不泄密
+
     env_file = cfg_dir / "k12100.env"
     env_file.write_text("K12100_USERNAME=25999stu\nK12100_PASSWORD=TopSecretPassword999\n", encoding="utf-8")
     os.chmod(cfg_dir, 0o700)
@@ -397,12 +396,12 @@ def test_runtime_status_permissions_isolation_and_single_job_mutex(client, auth,
     job_id = start_resp.json()["job_id"]
     assert entered.wait(timeout=3)
 
-    # 第二个并发启动请求必须被单任务互斥锁拦截
+
     second_resp = client.post("/api/school-exams/k12100-sync/jobs", json={"use_ai": False}, headers=auth)
     assert second_resp.status_code == 409
     assert second_resp.json()["detail"] == "K12100_SYNC_ALREADY_RUNNING"
 
-    # 放行第一个任务并轮询至 completed
+
     release.set()
     final_job = None
     for _ in range(40):
@@ -418,7 +417,7 @@ def test_runtime_status_permissions_isolation_and_single_job_mutex(client, auth,
     assert final_job["result"]["totals"]["drafts_created"] == 1
     assert final_job["result"]["subjects"][0]["subject"] == "physics"
 
-    # 风控熔断场景验证：采集抛 CIRCUIT_BREAKER 时任务状态 cleanly 转入 failed
+
     def _mock_breaker(**_kwargs):
         raise RuntimeError("K12100_CIRCUIT_BREAKER: 检测到图形验证码，已立即停止")
 
@@ -482,7 +481,7 @@ def test_pdf_deepseek_stem_extraction_batches_when_configured(tmp_path, client, 
 
     def _fake_deepseek(cfg, *, model, messages, max_tokens=4096):
         prompt = messages[-1]["content"]
-        # 仅统计 PDF 提干分批请求，验证超过 16 题时按 12 题分片调用
+
         if '"stems"' in prompt:
             calls.append(len(prompt))
             stems = [{"question_label": f"第{i}题", "stem_text": f"题目{i}真实设问"} for i in range(1, 21)]
@@ -491,7 +490,7 @@ def test_pdf_deepseek_stem_extraction_batches_when_configured(tmp_path, client, 
 
     monkeypatch.setattr(parser, "_post_deepseek_json", _fake_deepseek)
 
-    # 通过 import-bundle 驱动真实数据库附件抽取流程
+
     small_qs = [{"questionName": str(i), "score": 1, "fullScore": 1} for i in range(1, 21)]
     resp = client.post(
         "/api/school-exams/k12100-sync/import-bundle",
@@ -512,7 +511,7 @@ def test_pdf_deepseek_stem_extraction_batches_when_configured(tmp_path, client, 
         },
         headers=auth,
     )
-    # _post_deepseek_json 同时服务于 PDF 提干（2 批）和外部逐题匹配（2 批），mock 会返回合法字典，重点断言 >1 批
+
     assert resp.status_code == 200
     assert len(calls) >= 2
     assert resp.json()["subjects"][0]["stem_mode"] == "pdf_deepseek"

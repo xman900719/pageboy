@@ -41,7 +41,7 @@ def seed_corpus(
     engine = make_engine(db_url)
     Session = sessionmaker(bind=engine, expire_on_commit=False)
     resolved_corpus_dir = corpus_dir or DEFAULT_CORPUS_DIR
-    # 优先使用显式参数或环境变量指定的 .docx 转换缓存目录
+
     env_cache_dir = os.environ.get("SHUTONG_CONVERTED_CACHE_DIR")
     resolved_cache_dir = converted_cache_dir or (Path(env_cache_dir) if env_cache_dir else CONVERTED_CACHE_DIR)
     
@@ -60,7 +60,7 @@ def seed_corpus(
         print("=== [0/2] 正在执行真题与附件彻底清理 (--rebuild) ===")
         with Session() as session:
             from sqlalchemy import delete, or_
-            # 1. 查找所有 official_exam 官方题源及旧演示题源
+
             sources = session.scalars(
                 select(m.SourceDocument).where(
                     or_(
@@ -75,7 +75,7 @@ def seed_corpus(
             source_ids = [s.id for s in sources]
             
             if source_ids:
-                # 级联查找关联的题目与版本
+
                 questions = session.scalars(select(m.Question).where(m.Question.source_document_id.in_(source_ids))).all()
                 q_ids = [q.id for q in questions]
                 
@@ -88,12 +88,12 @@ def seed_corpus(
                 attempts = session.scalars(select(m.AnswerAttempt).where(m.AnswerAttempt.exposure_id.in_(exp_ids))).all() if exp_ids else []
                 att_ids = [a.id for a in attempts]
 
-                # 提取将被物理清理的 storage_keys
+
                 storage_keys = session.scalars(select(m.SourceAttachment.storage_key).where(m.SourceAttachment.source_document_id.in_(source_ids))).all()
 
                 print(f"  • 发现待彻底清理真题源: {len(source_ids)} 个，题目: {len(q_ids)} 道，版本: {len(qv_ids)} 个，附件: {len(storage_keys)} 个")
 
-                # 自底向上外键级联物理删除
+
                 if att_ids:
                     session.execute(delete(m.SelfAssessment).where(m.SelfAssessment.attempt_id.in_(att_ids)))
                     session.execute(delete(m.AnswerAttempt).where(m.AnswerAttempt.id.in_(att_ids)))
@@ -112,7 +112,7 @@ def seed_corpus(
                 session.execute(delete(m.SourceDocument).where(m.SourceDocument.id.in_(source_ids)))
                 session.commit()
 
-                # 物理清理磁盘存储文件
+
                 att_dir = files.private_root()
                 deleted_files = 0
                 if att_dir.is_dir():
@@ -124,7 +124,7 @@ def seed_corpus(
                                 deleted_files += 1
                             except Exception:
                                 pass
-                    # 孤儿扫描：检查数据库剩余全部有效 attachment key
+
                     remaining_keys = set(session.scalars(select(m.SourceAttachment.storage_key)).all())
                     for f in att_dir.iterdir():
                         if f.is_file() and f.name not in remaining_keys:
@@ -141,7 +141,7 @@ def seed_corpus(
         print("=== [1/2] 播种北京市义务教育新课标四科知识点库 (TAXONOMY) ===")
         code_to_node_id: dict[str, str] = {}
         
-        # 1.1 先创建/获取所有主干节点
+
         for subject, nodes in TAXONOMY.items():
             for node_data in nodes:
                 code = node_data["code"]
@@ -160,7 +160,7 @@ def seed_corpus(
                     code_to_node_id[code] = new_node.id
                     stats["nodes_created"] += 1
 
-                    # 插入版本 1
+
                     session.add(m.KnowledgeNodeVersion(
                         node_id=new_node.id,
                         version=1,
@@ -173,7 +173,7 @@ def seed_corpus(
                         reviewed_at=m.now(),
                     ))
 
-        # 1.2 建立父子层级关系
+
         for subject, nodes in TAXONOMY.items():
             for node_data in nodes:
                 p_code = node_data["parent_code"]
@@ -195,7 +195,7 @@ def seed_corpus(
             pdf_relpath = paper.get("pdf_relpath")
             questions = paper["questions"]
 
-            # 2.1 检查或创建题源
+
             src = session.scalar(select(m.SourceDocument).where(m.SourceDocument.title == title))
             if src:
                 stats["sources_existing"] += 1
@@ -227,7 +227,7 @@ def seed_corpus(
                 ))
                 stats["sources_created"] += 1
 
-            # 2.1.b 可选挂载 PDF / DOCX 真题原件附件（富尔题库空白卷支持 .docx 及 .doc 无损转换）
+
             att: m.SourceAttachment | None = None
             if attach_pdfs and pdf_relpath and resolved_corpus_dir.is_dir():
                 pdf_file = resolved_corpus_dir / pdf_relpath
@@ -239,7 +239,7 @@ def seed_corpus(
                         )
                     )
                     if att is None:
-                        # 若为 .doc 文件，读取预转换或动态转换的标准 .docx 字节
+
                         if pdf_file.suffix.lower() == ".doc":
                             cached_docx = resolved_cache_dir / Path(pdf_relpath).with_suffix(".docx")
                             if cached_docx.is_file():
@@ -282,9 +282,9 @@ def seed_corpus(
                         src.verified = True
                         stats["attachments_linked"] += 1
 
-            # 2.2 逐题录入试题与发布版本
+
             for q_data in questions:
-                idx = q_data["index"]
+                q_data["index"]
                 stem = q_data["stem"]
                 kind = q_data["kind"]
                 options = q_data.get("options")
@@ -293,7 +293,7 @@ def seed_corpus(
                 k_codes = q_data["knowledge_codes"]
                 evidence = q_data["evidence"]
 
-                # 检查同一题源下是否已存在相同题干的题目
+
                 existing_qv = session.scalar(
                     select(m.QuestionVersion)
                     .join(m.Question, m.QuestionVersion.question_id == m.Question.id)
@@ -307,7 +307,7 @@ def seed_corpus(
                     stats["questions_existing"] += 1
                     qv = existing_qv
                 else:
-                    # 创建逻辑题目
+
                     question = m.Question(
                         source_document_id=src.id,
                         subject=subject,
@@ -315,7 +315,7 @@ def seed_corpus(
                     session.add(question)
                     session.flush()
 
-                    # 创建已审核的发布版本
+
                     qv = m.QuestionVersion(
                         question_id=question.id,
                         version=1,
@@ -331,7 +331,7 @@ def seed_corpus(
                     session.add(qv)
                     session.flush()
 
-                    # 建立与规范知识点树的 QuestionKnowledgeLink 双向关联
+
                     for code in k_codes:
                         if code in code_to_node_id:
                             node_id = code_to_node_id[code]
@@ -348,7 +348,7 @@ def seed_corpus(
 
                     stats["questions_published"] += 1
 
-                # 若题源已挂载原件附件，确保每道发布题版本具备 ImportedQuestion 溯源记录
+
                 if att is not None:
                     existing_imp = session.scalar(
                         select(m.ImportedQuestion).where(

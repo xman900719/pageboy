@@ -98,7 +98,7 @@ def extract_committed_archive(archive, dest):
         need(name not in names and (m.isfile() or m.isdir()), 'source contains duplicate/link/special entry')
         names.add(name)
     archive.extractall(dest, members=members, filter='data')
-    # data filter intentionally discards directory modes; normalize only exported descendants.
+
     for base, dirs, files_ in os.walk(dest):
         for n in dirs:
             p = Path(base)/n
@@ -111,7 +111,7 @@ def extract_committed_archive(archive, dest):
 
 def export_source(repo, revision, dest):
     need(source_sha(repo) == revision, 'source SHA mismatch')
-    # git archive exports only committed files; no ignored .env, node_modules or dist.
+
     with tempfile.TemporaryFile() as f:
         subprocess.run(['git','-C',str(repo),'archive','--format=tar',revision], stdout=f, check=True)
         f.seek(0)
@@ -126,7 +126,7 @@ def build_web(repo, state):
     record = safe(state/'web-provenance.json')
     need(state.is_dir(), 'missing state directory')
     need(not dist.exists() or dist.is_dir(), 'invalid live Web dir')
-    # Existing build is left untouched until the new clean build is complete.
+
     with tempfile.TemporaryDirectory(prefix='.c5-web-', dir=state) as d:
         work = Path(d); src = work/'source'; src.mkdir(mode=0o700)
         export_source(repo, revision, src)
@@ -390,7 +390,7 @@ def restore_web(root,dest):
     m=validate_bundle(root)
     need(m.get('artifact_format') in ('2','3'),'legacy snapshot has no Web artifact (UNVERIFIED)')
     dest=safe(dest); need(not dest.exists() or (dest.is_dir() and not any(dest.iterdir())), 'restore destination must be empty')
-    # Only private, current-user-owned parent, never the live dist or production path.
+
     parent=dest.parent; need(parent.is_dir() and parent.stat().st_uid==os.getuid() and stat.S_IMODE(parent.stat().st_mode)==0o700,'private 0700 parent required')
     need('production' not in dest.parts and 'apps' not in dest.parts and dest!=safe(root) and not dest.is_relative_to(safe(root)), 'non-isolated Web destination')
     staging=Path(tempfile.mkdtemp(prefix='.web-restore-',dir=parent))

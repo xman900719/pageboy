@@ -29,7 +29,7 @@ export async function exerciseP3(
     prevItemId = mathThread.anchor.item_id
     expect(['passed', 'needs_remediation']).toContain(mathThread.latest_training_status)
 
-    // 两次后续校考日期均晚于今日训练完成日（2026-12-06 -> 2026-12-20, 2026-12-28）
+
     const exam2 = await p2Post(
       request,
       '/api/school-exams',
@@ -92,7 +92,7 @@ export async function exerciseP3(
     )
     later2ItemId = items3.items[0].id
 
-    // 非专项学科（物理）失分题
+
     const phyExam = await p2Post(
       request,
       '/api/school-exams',
@@ -140,7 +140,7 @@ export async function exerciseP3(
     await expect(queue).toContainText(`${marker}后续校考一`)
     await expect(queue).toContainText(`${marker}后续校考二`)
 
-    // 载入第一组配对并核实九维与复选框已强制清空
+
     const firstCard = queue.locator('button.wb-list-item')
       .filter({ hasText: `${fixture.marker}函数失分题` })
       .filter({ hasText: `${marker}-L1` })
@@ -180,7 +180,7 @@ export async function exerciseP3(
       previous_item_id: fixture.sourceItemId, later_item_id: later1ItemId,
     })
 
-    // 载入第二组配对并判定不可比
+
     const secondCard = queue.locator('button.wb-list-item')
       .filter({ hasText: `${fixture.marker}函数失分题` })
       .filter({ hasText: `${marker}-L2` })
@@ -226,7 +226,7 @@ export async function exerciseP3(
     await expect(page.getByRole('region', { name: '独立未见题复测' })).toContainText(/可观察对比：基线 → 复测|证据不足，无法比较/)
     await page.getByRole('button', { name: /效果观察闭环/ }).click()
 
-    // 确认三类证据隔离与答案保护（观察接口绝无泄露）
+
     const obsMath = await p2Get(request, '/api/student/growth/observations?subject=math')
     const rawMath = JSON.stringify(obsMath)
     expect(rawMath).not.toContain('missing_steps')
@@ -243,7 +243,7 @@ export async function exerciseP3(
 
     await evidence(page, 'p3-student-math')
 
-    // 切换道法与物理验证五科衔接
+
     await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '道法', exact: true }).click()
     await expect(panel).toContainText('道法知识点映射当前处于人工待审核状态')
     await expect(panel).toContainText('道法独立开卷训练')
@@ -253,7 +253,7 @@ export async function exerciseP3(
     await expect(panel).toContainText('非专项训练学科')
     await expect(panel).toContainText('待完成校考复盘')
 
-    // 验证列表项 ID 与 API 一致
+
     expect(prevItemId).toBeTruthy()
     expect(later1ItemId).toBeTruthy()
     expect(later2ItemId).toBeTruthy()
@@ -264,7 +264,7 @@ export async function exerciseP3(
     await evidence(page, 'p3-student-physics-a11y')
   })
 
-  // 验证 P1 既有利润/成长接口与管理端 API 无异常
+
   const adminCheck = await request.get('/api/admin/growth/comparisons', { headers: adminHeaders })
   expect(adminCheck.ok()).toBeTruthy()
   const stuCheck = await request.get('/api/student/growth/comparisons?subject=math', { headers: studentHeaders })

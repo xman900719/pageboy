@@ -59,7 +59,7 @@ test('P1 五科目标、真实校考导航与跨次练习关联（虚构测试�
     return (await res.json()).id as string
   }
   const allExamId = await createExam('all', 450, 500, '虚构测试数据：全科总分不得拆科')
-  // 保留另一知识点失分，防止用机会列表首项冒充本次新建证据。
+
   const otherExamId = await createExam('math', 61, 100, '虚构测试数据：并列旧失分记录')
   const otherItems = await request.post(`/api/school-exams/${otherExamId}/items`, { headers: admin, data: { items: [{ question_label: '虚构测试数据旧题', knowledge_id: 'math.arithmetic', earned_points: 2, max_points: 5, scoring_origin: 'manual_entry' }] } })
   expect(otherItems.ok()).toBeTruthy()
@@ -79,7 +79,7 @@ test('P1 五科目标、真实校考导航与跨次练习关联（虚构测试�
   expect(ethics.school_exams.find((exam: { exam_id: string }) => exam.exam_id === allExamId)).toMatchObject({ earned_points: null, max_points: null })
   expect(ethics.school_exams.some((exam: { exam_id: string }) => exam.exam_id === examId)).toBeFalsy()
   await page.getByRole('group', { name: '科目', exact: true }).getByRole('button', { name: '数学', exact: true }).click()
-  // 导入发生在另一个管理端会话；重新进入成长页读取最新事实。
+
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^复盘/ }).click()
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^成长/ }).click()
   await expect(page.getByRole('region', { name: '学科目标与学校考试' })).toContainText('70 / 100 分')

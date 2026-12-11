@@ -1,4 +1,4 @@
-// 虚构测试数据：与既有 J4c 的文本 PDF 构造一致，不读取私有文件。
+
 export function syntheticPaper(): Buffer {
   const stream = 'BT\n/F1 14 Tf\n40 740 Td\n(1. Compute quadratic equation roots) Tj\n0 -24 Td\n(2. Prove triangle congruence) Tj\nET'
   const objects = [

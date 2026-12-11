@@ -111,7 +111,7 @@ function addEntry() {
     return
   }
   let draftOptions: string[] = []
-  let correctAnswer = ''
+  let correctAnswer: string
   if (kind.value === 'single_choice') {
     const texts = options.value.map(o => o.trim())
     if (texts.filter(t => t !== '').length < 2) {

@@ -8,7 +8,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-from sqlalchemy import select
 from shutong import models as m
 from shutong import effect_observation as obs
 from shutong.database import get_db
@@ -94,7 +93,7 @@ def test_training_status_all_nine_enums_and_branching_chains():
             obs.TrainingSessionDTO("tm-pend", "math_function", "timed", "sealed", None, "i-pend", "g1", True, t0, t1, assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", False, None, "0", "10", 1)),
         ],
         "i-remed": [
-            # 分叉链：第一条未达标，第二条达标（但以最近链状态为准）
+
             obs.TrainingSessionDTO("c-r", "math_function", "correction", "sealed", None, "i-remed", "g1", True, t0, t1),
             obs.TrainingSessionDTO("tm-r1", "math_function", "timed", "sealed", "c-r", "i-remed", "g1", True, t1, t2, assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", True, False, "8.4", "10", 1)),
         ],
@@ -116,7 +115,7 @@ def test_training_status_all_nine_enums_and_branching_chains():
     assert by_item["i-unavail"]["latest_training_status"] == "assessment_unavailable"
     assert sum(t_counts.values()) == len(threads) == 6
 
-    # 道法 completed & data_integrity_issue
+
     eth_lost = [
         obs.SchoolLostItemDTO("e-ok", "ee1", "道法1", date(2026, 11, 10), "ethics", "1", "eth.k1", "国情", 2, 6, "manual_entry", "pending"),
         obs.SchoolLostItemDTO("e-bad", "ee1", "道法1", date(2026, 11, 10), "ethics", "2", "eth.k1", "国情", 2, 6, "manual_entry", "pending"),
@@ -132,7 +131,7 @@ def test_training_status_all_nine_enums_and_branching_chains():
     assert eth_by["e-bad"]["latest_training_status"] == "data_integrity_issue"
     assert sum(eth_counts.values()) == 2
 
-    # 非专项学科 not_applicable
+
     phy_lost = [obs.SchoolLostItemDTO("p-1", "pe1", "物1", date(2026, 11, 10), "physics", "1", "phy.k1", "力学", 2, 6, "manual_entry", "completed")]
     phy_all = [obs.SchoolItemFactDTO("p-1", "pe1", "物1", date(2026, 11, 10), "physics", "1", "phy.k1", "力学", 2, 6, "manual_entry")]
     phy_threads, phy_counts, _ = obs.build_observation_threads("physics", phy_lost, phy_all, {}, {})
@@ -144,8 +143,8 @@ def test_timing_beijing_abnormal_and_suggested_goal_id():
     prev = obs.SchoolLostItemDTO("prev", "e1", "考1", date(2026, 11, 10), "math", "1", "math.fn", "函数", 4, 10, "manual_entry", "pending")
     later = obs.SchoolItemFactDTO("later", "e2", "考2", date(2026, 11, 20), "math", "1", "math.fn", "函数", 9, 10, "manual_entry")
 
-    # 1. UTC 跨午夜：2026-11-10T16:30Z -> 北京 2026-11-11（严格晚于 11-10）
-    # 链1 in_window (G1)，链2 after_later_exam (G2) -> suggested_goal_id == G1
+
+
     c1 = obs.TrainingSessionDTO("c-in", "math_function", "timed", "sealed", None, "prev", "G1", True, datetime(2026, 11, 10, 16, 30, tzinfo=timezone.utc), datetime(2026, 11, 15, 2, 0, tzinfo=timezone.utc), assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", True, True, "9", "10", 0), self_check_completed_at=datetime(2026, 11, 15, 2, 0, tzinfo=timezone.utc))
     c2 = obs.TrainingSessionDTO("c-after", "math_function", "timed", "sealed", None, "prev", "G2", True, datetime(2026, 11, 21, 1, 0, tzinfo=timezone.utc), datetime(2026, 11, 22, 1, 0, tzinfo=timezone.utc), assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", True, True, "9", "10", 0), self_check_completed_at=datetime(2026, 11, 22, 1, 0, tzinfo=timezone.utc))
     pending = obs.build_admin_pending_pairs([prev], [obs.SchoolItemFactDTO(prev.item_id, prev.exam_id, prev.exam_title, prev.exam_date, prev.subject, prev.question_label, prev.knowledge_code, prev.knowledge_name, prev.earned_points, prev.max_points, prev.scoring_origin), later], {"prev": [c1, c2]}, {})
@@ -154,12 +153,12 @@ def test_timing_beijing_abnormal_and_suggested_goal_id():
     assert pending[0]["suggested_goal_id"] == "G1"
     assert {ct["chain_id"]: ct["timing_relation"] for ct in pending[0]["chain_timings"]} == {"c-in": "in_window", "c-after": "after_later_exam"}
 
-    # 2. 两条 in_window 链目标冲突 -> suggested_goal_id is None
+
     c2_conflict = obs.TrainingSessionDTO("c-in2", "math_function", "timed", "sealed", None, "prev", "G2", True, datetime(2026, 11, 12, 1, 0, tzinfo=timezone.utc), datetime(2026, 11, 16, 1, 0, tzinfo=timezone.utc), assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", True, True, "9", "10", 0), self_check_completed_at=datetime(2026, 11, 16, 1, 0, tzinfo=timezone.utc))
     pending_conflict = obs.build_admin_pending_pairs([prev], [obs.SchoolItemFactDTO(prev.item_id, prev.exam_id, prev.exam_title, prev.exam_date, prev.subject, prev.question_label, prev.knowledge_code, prev.knowledge_name, prev.earned_points, prev.max_points, prev.scoring_origin), later], {"prev": [c1, c2_conflict]}, {})
     assert pending_conflict[0]["suggested_goal_id"] is None
 
-    # 3. 异常起止时间（completed_at < created_at 或 sealed 但 completed_at=None）-> not_confirmed_in_window, suggested_goal_id=None
+
     c_abn = obs.TrainingSessionDTO("c-abn", "math_function", "timed", "sealed", None, "prev", "G1", True, datetime(2026, 11, 15, 1, 0, tzinfo=timezone.utc), datetime(2026, 11, 12, 1, 0, tzinfo=timezone.utc), assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", True, True, "9", "10", 0))
     c_no_end = obs.TrainingSessionDTO("c-noend", "math_function", "timed", "sealed", None, "prev", "G1", True, datetime(2026, 11, 12, 1, 0, tzinfo=timezone.utc), None, assessment_integrity="ok", self_check_summary=obs.SelfCheckSummaryDTO("训练自检", True, True, "9", "10", 0))
     pending_abn = obs.build_admin_pending_pairs([prev], [obs.SchoolItemFactDTO(prev.item_id, prev.exam_id, prev.exam_title, prev.exam_date, prev.subject, prev.question_label, prev.knowledge_code, prev.knowledge_name, prev.earned_points, prev.max_points, prev.scoring_origin), later], {"prev": [c_abn, c_no_end]}, {})
@@ -203,7 +202,7 @@ def test_ethics_open_book_source_validation_and_dirty_exclusion(client, admin_au
         db.flush()
         from shutong.special_training import content_hash
         qv.p2_reviews = [{"content_hash": content_hash(qv), "scope": "content", "conclusion": "approved", "method": "human"}]
-        # 插入一条历史脏关联 open_book 会话（指向数学题）
+
         dirty_sess = m.PracticeSession(
             learner_id="owner", subject="ethics", purpose="training", target_count=1, status="sealed",
             p2_specialty="ethics_open_book", p2_stage="open_book", p2_state={"source_item_id": math_item.id, "used_ms": 1000}, p2_revision=1,
@@ -215,21 +214,21 @@ def test_ethics_open_book_source_validation_and_dirty_exclusion(client, admin_au
     finally:
         _close_gen(gen)
 
-    # 1. 合法道法失分题（stem_state=unconfirmed 仍允许）-> 201
+
     r_ok = client.post("/api/practice/p2/sessions", json={"specialty": "ethics_open_book", "stage": "open_book", "source_item_id": valid_id, "question_version_ids": [qv_id]}, headers=student_auth)
     assert r_ok.status_code == 201
 
-    # 2. 不传 source_item_id -> 201 独立开卷不变
+
     r_indep = client.post("/api/practice/p2/sessions", json={"specialty": "ethics_open_book", "stage": "open_book", "question_version_ids": [qv_id]}, headers=student_auth)
     assert r_indep.status_code == 201
 
-    # 3. 满分 / 未确认考试 / 跨科 / 不存在 -> 422
+
     for bad_id in (full_id, unconf_id, math_id, "non-existent-id"):
         r_bad = client.post("/api/practice/p2/sessions", json={"specialty": "ethics_open_book", "stage": "open_book", "source_item_id": bad_id, "question_version_ids": [qv_id]}, headers=student_auth)
         assert r_bad.status_code == 422
         assert r_bad.json()["detail"] == "P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED"
 
-    # 4. P3 读取侧静默排除历史脏关联（不进 threads，也不进 standalone_ethics_sessions）
+
     obs_res = client.get("/api/student/growth/observations?subject=ethics", headers=student_auth)
     assert obs_res.status_code == 200
     body = obs_res.json()
@@ -254,7 +253,7 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
         db.add_all([it1, it2])
         db.flush()
 
-        # 构造一条已封卷且自检未达标的 math timed 会话，验证白名单与防泄题
+
         src = m.SourceDocument(title="数学保留卷", subject="math", source_class="textbook", rights_status="personal_use_reviewed", verified=True)
         db.add(src)
         db.flush()
@@ -300,7 +299,7 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
     finally:
         _close_gen(gen)
 
-    # 1. 验证 P3 自检摘要 6 字段白名单与严禁泄题
+
     obs_res = client.get("/api/student/growth/observations?subject=math", headers=student_auth)
     assert obs_res.status_code == 200
     raw_text = json.dumps(obs_res.json(), ensure_ascii=False)
@@ -311,14 +310,14 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
     assert chain["self_check_summary"]["missing_step_count"] == 1
     assert chain["training_status"] == "needs_remediation"
 
-    # 2. 管理员先审核为 comparable
+
     basis = {k: "已核实一致" for k in ("subject", "knowledge", "question_type", "subquestion_and_skill", "scoring_rule", "max_points", "difficulty", "exam_conditions", "paper_source")}
     confirmed = {k: True for k in basis}
     r_cmp = client.post("/api/admin/growth/comparisons", json={"previous_item_id": it1_id, "later_item_id": it2_id, "goal_id": g1_id, "basis": basis, "confirmed_dimensions": confirmed, "verdict": "comparable", "reason": "初审可比"}, headers=admin_auth)
     assert r_cmp.status_code == 200
     rev1_id = r_cmp.json()["id"]
 
-    # 3. 修改源题 max_points 与 knowledge_id（使其不再满足新配对过滤条件），触发 source_valid=False
+
     gen2, db2 = _db_session(client)
     try:
         row_it1 = db2.get(m.SchoolExamItem, it1_id)
@@ -328,7 +327,7 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
     finally:
         _close_gen(gen2)
 
-    # 4. 已审核失效配对仍必须进入 pending_observations（不受 max_points/同知识点过滤限制）
+
     adm = client.get("/api/admin/growth/comparisons", headers=admin_auth)
     assert adm.status_code == 200
     pending = adm.json()["pending_observations"]
@@ -336,14 +335,14 @@ def test_stale_review_loop_source_unavailable_and_self_check_whitelist(client, a
     assert pending[0]["queue_reason"] == "stale_source_snapshot"
     assert pending[0]["previous_review_id"] == rev1_id
 
-    # 5. 携带 previous_review_id 改判 cannot_compare，应采录最新快照并干净退出重审队列
+
     r_revise = client.post("/api/admin/growth/comparisons", json={"previous_item_id": it1_id, "later_item_id": it2_id, "basis": basis, "confirmed_dimensions": {}, "verdict": "cannot_compare", "reason": "满分已变更，不可比", "previous_review_id": rev1_id}, headers=admin_auth)
     assert r_revise.status_code == 200
     adm2 = client.get("/api/admin/growth/comparisons", headers=admin_auth)
     assert adm2.json()["pending_observations"] == []
     assert adm2.json()["records"][0]["source_valid"] is True
 
-    # 6. 再将前次考试日期改为晚于后次考试日期，使历史审核失效且 _facts(..., strict=False) 不可核验 -> source_unavailable 并退出队列
+
     gen3, db3 = _db_session(client)
     try:
         row_e1 = db3.get(m.SchoolExam, e1_id)
@@ -374,7 +373,7 @@ def test_d1_1_comparable_must_rely_on_list_verified_progress(client, admin_auth,
         db.flush()
         from shutong.growth_index_api import BASIS_KEYS, _facts, list_verified_progress
         facts = _facts(db, "owner", it1.id, it2.id, True)
-        # 构造一条直接入库但九维未确认且 goal_id 跨学科的脏 comparable 记录
+
         bad_basis = {k: {"evidence": "未核实", "confirmed": False} for k in BASIS_KEYS}
         bad_basis["_review"] = {"reason": "绕过接口写入"}
         cmp_row = m.SchoolItemComparison(
@@ -414,7 +413,7 @@ def test_d1_2_unconfirmed_item_consistent_between_student_and_admin_with_revoke(
     assert r_cmp.status_code == 200
     rev_id = r_cmp.json()["id"]
 
-    # 取消后次校考题目确认
+
     gen2, db2 = _db_session(client)
     try:
         row_it2 = db2.get(m.SchoolExamItem, it2_id)
@@ -428,7 +427,7 @@ def test_d1_2_unconfirmed_item_consistent_between_student_and_admin_with_revoke(
     assert adm["pending_observations"] == []
     assert obs_res["threads"][0]["later_comparisons"][0]["comparison_status"] == "source_unavailable"
 
-    # 保留 P1 撤销审核能力
+
     r_revoke = client.post("/api/admin/growth/comparisons", json={"previous_item_id": it1_id, "later_item_id": it2_id, "basis": basis, "confirmed_dimensions": {}, "verdict": "cannot_compare", "reason": "取消确认后撤销", "previous_review_id": rev_id}, headers=admin_auth)
     assert r_revoke.status_code == 200
 
@@ -465,7 +464,7 @@ def test_d1_3_self_assessment_created_at_after_later_exam_not_in_window(client, 
         exp = m.Exposure(learner_id="owner", question_id=q.id, question_version_id=qv.id, purpose="training", is_unseen_at_exposure=True)
         db.add(exp)
         db.flush()
-        # 封卷时间 11-14（早于后考 11-20），但自检提交时间 11-22（晚于后考 11-20）
+
         sess = m.PracticeSession(
             learner_id="owner", subject="math", purpose="training", target_count=1, status="sealed",
             p2_specialty="math_function", p2_stage="timed", p2_state={"source_item_id": it1.id, "goal_id": g1.id, "used_ms": 600000}, p2_revision=1,

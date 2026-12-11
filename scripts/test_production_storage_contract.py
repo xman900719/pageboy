@@ -9,7 +9,6 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
 import web_artifact_provenance as w
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +66,7 @@ for k,r in [(old,None),(key,rel),(key2,rel2)]:
 assert (root/old).is_file() and (school/rel).is_file() and (school/rel2).is_file()
 """
         subprocess.run([sys.executable,'-B','-c',code],env=env,cwd=self.p,check=True)
-        # Simulate a fresh process + archive/extract + independent path resolution.
+
         with tarfile.open(self.archive,'w:gz') as t:t.add(attach,arcname='.')
         restored=self.p/'restored';restored.mkdir()
         with tarfile.open(self.archive) as t:t.extractall(restored,filter='data')

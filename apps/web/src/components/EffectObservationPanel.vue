@@ -143,7 +143,7 @@ function goReflection(thread: P3ObservationThread) {
         </div>
       </div>
 
-      <!-- 1. 左锚点摘要列表 + 右当前锚点详情（消除长列表垂直平铺） -->
+
       <div v-if="observation.threads.length === 0" class="p3-empty muted">
         当前学科暂无已确认学校考试失分锚点；完成学校考试录分与知识点确认后将自动形成观察链。
       </div>
@@ -192,7 +192,7 @@ function goReflection(thread: P3ObservationThread) {
             </div>
           </header>
 
-          <!-- 维度 A：训练过程区 -->
+
           <div class="p3-subpanel">
             <div class="p3-subpanel-head">
               <strong>专项训练过程记录</strong>
@@ -254,7 +254,7 @@ function goReflection(thread: P3ObservationThread) {
             </ul>
           </div>
 
-          <!-- 维度 B：后续学校考试观察区 -->
+
           <div class="p3-subpanel">
             <strong>后续学校考试观察（{{ selectedThread.later_comparisons.length }}）</strong>
             <p v-if="selectedThread.later_comparisons.length === 0" class="muted">
@@ -307,7 +307,7 @@ function goReflection(thread: P3ObservationThread) {
         </article>
       </div>
 
-      <!-- 2. 道法独立开卷训练 -->
+
       <div v-if="observation.standalone_ethics_sessions.length > 0" class="p3-subpanel">
         <strong>道法独立开卷训练（未绑定学校考试失分题，{{ observation.standalone_ethics_sessions.length }}）</strong>
         <ul class="p3-chain-list">
@@ -320,7 +320,7 @@ function goReflection(thread: P3ObservationThread) {
         </ul>
       </div>
 
-      <!-- 3. 客观独立复测（非道法学科） -->
+
       <div v-if="!hideObjectiveValidation && observation.objective_validation" class="p3-subpanel">
         <strong>客观未见题独立复测（小样本观察，与学校考试及训练隔离）</strong>
         <p class="muted">

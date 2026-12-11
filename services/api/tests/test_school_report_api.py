@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from shutong import school_report_parser as parser
-from shutong.school_report_pipeline import serialize_report
 from shutong import school_report_pipeline as report_pipeline
 
 ADMIN_AUTH = {"Authorization": "Bearer test-admin-secret"}
@@ -167,12 +165,12 @@ def test_report_scan_is_idempotent_and_owner_scoped(client, tmp_path, monkeypatc
         session.close()
     math_exams = client.get("/api/school-exams?subject=math", headers=ADMIN_AUTH).json()
     math_row = next(item for item in math_exams if item["earned_points"] == 69 and item["max_points"] == 100)
-    # Bug 1 红线：人工确认报告仅写入待核对总分与排名基准，绝不自动连带锁定任一学科总分
+
     assert math_row["confirmed_by_user"] is False
     for subj in ("english", "physics", "ethics"):
         subj_rows = client.get(f"/api/school-exams?subject={subj}", headers=ADMIN_AUTH).json()
         assert all(item["confirmed_by_user"] is False for item in subj_rows)
-    # 单独确认数学总分后，其余 3 科仍必须保持待核对
+
     confirm_math = client.post(
         f"/api/school-exams/{math_row['id']}/confirm",
         json={"earned_points": 69, "confirmed_by_user": True},
@@ -182,7 +180,7 @@ def test_report_scan_is_idempotent_and_owner_scoped(client, tmp_path, monkeypatc
     for subj in ("english", "physics", "ethics"):
         subj_rows = client.get(f"/api/school-exams?subject={subj}", headers=ADMIN_AUTH).json()
         assert all(item["confirmed_by_user"] is False for item in subj_rows)
-    # 排名与最高分快照同步校验
+
     ranks_resp = client.get(f"/api/school-exams/{math_row['id']}/ranks", headers=ADMIN_AUTH)
     assert ranks_resp.status_code == 200
     rk = ranks_resp.json()

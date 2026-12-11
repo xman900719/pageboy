@@ -15,7 +15,7 @@ def upgrade():
     bind = op.get_bind()
     inspector = sa.inspect(bind)
 
-    # 1. 清理 school_paper_attachments 中极早期可能存在的 (school_exam_id, sha256) 重复行
+
     att_rows = bind.execute(
         sa.text(
             "SELECT id, school_exam_id, sha256, filename, created_at "
@@ -41,7 +41,7 @@ def upgrade():
                 ["school_exam_id", "sha256"],
             )
 
-    # 2. school_exam_reports 增加 canonical_exam_key 并去重后建立部分唯一索引
+
     report_cols = {item["name"] for item in inspector.get_columns("school_exam_reports")}
     if "canonical_exam_key" not in report_cols:
         with op.batch_alter_table("school_exam_reports") as batch:

@@ -19,10 +19,10 @@ import SchoolExamCard, { type ExamTabId } from './components/admin/SchoolExamCar
 import KnowledgeReviewCard from './components/admin/KnowledgeReviewCard.vue'
 import WrongDiagnosisCenter from './components/admin/WrongDiagnosisCenter.vue'
 
-// P0-1 安全整改：管理端令牌仅当前页面内存保存，不再写入 localStorage，杜绝同源本地持久化串用风险
+
 const token = ref('')
 const subject = ref<Subject>('math')
-// 学校考试支持额外的「道法（ethics）」科目，与核心四科隔离管理
+
 const examSubject = ref<SchoolSubject>('math')
 const pendingExamId = ref<string | undefined>(undefined)
 const pendingExamTab = ref<ExamTabId>('scores')
@@ -66,12 +66,12 @@ function clearNotice() {
 }
 
 onMounted(() => {
-  // 清理废弃旧键与历史可能残留的管理端本地存储，确保仅当前会话内存持有，不发生任何凭据持久化
+
   try {
     localStorage.removeItem('shutong.token')
     localStorage.removeItem('shutong.admin_token')
   } catch {
-    // 忽略受沙箱环境限制的异常
+
   }
   if (!import.meta.env.DEV) {
     clearDevAuthArtifacts('admin')
@@ -94,7 +94,7 @@ onMounted(() => {
 async function enter(nextToken: string, _remember?: boolean) {
   const candidate = createClient(nextToken, 'admin')
   await candidate.verify()
-  // 严格仅保留在当前页面响应式内存中，不写入 localStorage 与 sessionStorage（仅 Vite DEV 模式支持免重输）
+
   token.value = nextToken
   if (import.meta.env.DEV) {
     markDevLoggedIn('admin', nextToken)
@@ -106,7 +106,7 @@ function signOut() {
   try {
     localStorage.removeItem('shutong.admin_token')
   } catch {
-    // 忽略异常
+
   }
   if (import.meta.env.DEV) {
     markDevLoggedOut('admin')

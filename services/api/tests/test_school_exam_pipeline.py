@@ -413,7 +413,7 @@ def test_rank_extraction_persistence_idempotency_and_profile_isolation(client, a
     assert all(item["ownership_status"] == "verified" for item in ranks["ranks"])
     assert all(item["ownership_basis"] == "single_student_ref_authenticated_subject_response" for item in ranks["ranks"])
 
-    # 相同数据重复同步不产生重复排名；锁定总分仍保持原值。
+
     repeat = client.post(
         "/api/school-exams/k12100-sync/import-bundle",
         json={"bundle": bundle, "target_exam_date": "2025-10-12", "use_ai": False},
@@ -424,7 +424,7 @@ def test_rank_extraction_persistence_idempotency_and_profile_isolation(client, a
     assert len(repeated_ranks["ranks"]) == 2
     assert all(item["history_count"] == 1 for item in repeated_ranks["ranks"])
 
-    # 无效/冲突排名只报告问题，不写 0 或猜测值。
+
     bad_bundle = json.loads(json.dumps(bundle))
     bad_bundle["subjects"][0]["classRank"] = 0
     del bad_bundle["subjects"][0]["schoolRank"]
@@ -437,7 +437,7 @@ def test_rank_extraction_persistence_idempotency_and_profile_isolation(client, a
     assert any(item["code"] == "RANK_VALUE_INVALID" for item in bad["subjects"][0]["rank_issues"])
     assert len(client.get(f"/api/school-exams/{exam_id}/ranks", headers=auth).json()["ranks"]) == 2
 
-    # 排名不进入学生端画像；学生令牌不能读取排名或确认排名。
+
     assert client.get("/api/guidance/profile?subject=math", headers=student_auth).json()["knowledge"] == []
     rank_id = by_scope["class"]["id"]
     assert client.get(f"/api/school-exams/{exam_id}/ranks", headers=student_auth).status_code == 403
@@ -691,7 +691,7 @@ def test_source_directory_cannot_read_other_environment(tmp_path, monkeypatch):
         pipeline.stage_local_source(production_source, environment="development")
     assert exc.value.code == "CROSS_ENVIRONMENT_SOURCE_REJECTED"
     with pytest.raises(Exception):
-        # 生产目录属于另一环境，开发预演必须 fail-closed。
+
         pipeline.preview_local_source(production_source, environment="development")
 
 
@@ -1042,7 +1042,7 @@ def test_rematch_recovers_missing_private_blob_from_inbox(tmp_path, client, monk
 
     from shutong import private_files as files
 
-    # 公开响应不含 storage_key，用数据库记录定位实际 blob。
+
     from shutong.database import get_db
     from shutong.main import app
     from shutong import models as m

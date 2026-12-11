@@ -42,13 +42,13 @@ def test_credentials_permission_guardrails_fail_closed(tmp_path):
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
     assert ks.main(["status", "--config-dir", str(cfg_dir)]) == 0
 
-    # 反例 1：凭据文件权限放宽为 0644 时必须拒绝加载
+
     os.chmod(env_file, 0o644)
     with pytest.raises(PermissionError, match="0600"):
         ks.load_env_credentials(env_file)
     assert ks.main(["status", "--config-dir", str(cfg_dir)]) == 1
 
-    # 恢复文件权限，放宽目录权限为 0755 时同样必须拒绝加载
+
     os.chmod(env_file, 0o600)
     os.chmod(cfg_dir, 0o755)
     with pytest.raises(PermissionError, match="0700"):
@@ -133,7 +133,7 @@ def test_sync_sanitized_exams_to_pageboy_draft_gate_and_dedup(client, auth, stud
         assert resp.status_code < 400, (path, resp.status_code, resp.text)
         return resp.json()
 
-    # 首次同步严格限制为 max_exams=2
+
     first = ks.sync_sanitized_exams_to_pageboy(
         sample_exams,
         api_url="http://127.0.0.1:18765",
@@ -147,7 +147,7 @@ def test_sync_sanitized_exams_to_pageboy_draft_gate_and_dedup(client, auth, stud
     assert first["drafts_created"] == 4
     assert stat.S_IMODE(ledger_path.stat().st_mode) == 0o600
 
-    # 验证所有导入小题严格处于 ocr_draft + confirmed_by_user=False，学生画像完全为空
+
     exam1_id = first["exams"][0]["exam_id"]
     detail1 = client.get(f"/api/school-exams/{exam1_id}", headers=auth).json()
     assert len(detail1["items"]) == 2
@@ -158,7 +158,7 @@ def test_sync_sanitized_exams_to_pageboy_draft_gate_and_dedup(client, auth, stud
     assert ana1["status"] == "insufficient_items"
     assert ana1["overview"]["unconfirmed_draft_count"] == 2
 
-    # 二次同步自动去重前 2 场，仅继续增量抓后 2 场
+
     second = ks.sync_sanitized_exams_to_pageboy(
         sample_exams,
         api_url="http://127.0.0.1:18765",
@@ -190,7 +190,7 @@ def test_cli_merge_k12100_and_deepseek_zero_echo(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
     cfg_dir = tmp_path / "cfg"
-    # 1. 非交互写入 k12100 凭据（省略可选项时不阻塞），并准备既有 dev.env 令牌
+
     assert ks.main(["init-credentials", "--config-dir", str(cfg_dir), "--username", "stu_alpha", "--password", "secret_pw_999"]) == 0
     dev_env_dir = tmp_path / "pb-home" / "development" / "env"
     dev_env_dir.mkdir(parents=True, mode=0o700)
@@ -201,7 +201,7 @@ def test_cli_merge_k12100_and_deepseek_zero_echo(tmp_path, monkeypatch, capsys):
     )
     os.chmod(dev_env_file, 0o600)
 
-    # 2. 通过 config-deepseek 注入 Key 并同步 dev.env，保留双方既有字段且绝不明文回显
+
     rc = ks.main(
         [
             "config-deepseek",
@@ -236,13 +236,13 @@ def test_cli_merge_k12100_and_deepseek_zero_echo(tmp_path, monkeypatch, capsys):
     assert "SHUTONG_ADMIN_TOKEN=dev-adm-keep" in dev_text
     assert "DEEPSEEK_API_KEY=sk-deepseek-supersecret-1234" in dev_text
 
-    # 3. 再次更新 k12100 凭据不得丢失已配置的 DeepSeek Key
+
     assert ks.main(["init-credentials", "--config-dir", str(cfg_dir), "--username", "stu_beta", "--password", "new_pw_888"]) == 0
     creds_after = ks.load_env_credentials(cfg_dir / "k12100.env")
     assert creds_after["K12100_USERNAME"] == "stu_beta"
     assert creds_after["DEEPSEEK_API_KEY"] == "sk-deepseek-supersecret-1234"
 
-    # 4. status 校验通过且仅显示脱敏摘要
+
     assert ks.main(["status", "--config-dir", str(cfg_dir)]) == 0
     status_out = capsys.readouterr().out
     assert "sk-d***1234" in status_out
@@ -253,24 +253,24 @@ def test_config_deepseek_from_shell_clear_and_fail_closed(tmp_path, monkeypatch,
     cfg_dir = tmp_path / "cfg"
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
 
-    # 反例 1：Shell 未配置时 --from-shell 必须 fail-closed
+
     assert ks.main(["config-deepseek", "--config-dir", str(cfg_dir), "--from-shell"]) == 1
 
-    # 反例 2：非法 Base URL 拒绝写入
+
     assert ks.main(["config-deepseek", "--config-dir", str(cfg_dir), "--deepseek-api-key", "sk-1234567890", "--base-url", "ftp://bad"]) == 1
 
-    # 正例：从 Shell 导入 --from-shell 且不回显明文
+
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-shell-abcxyz9876")
     assert ks.main(["config-deepseek", "--config-dir", str(cfg_dir), "--from-shell"]) == 0
     out_io = capsys.readouterr()
     assert "sk-shell-abcxyz9876" not in (out_io.out + out_io.err)
     assert "sk-s***9876" in out_io.out
 
-    # 反例 3：仅配了 DeepSeek Key 但没配 k12100 账号时，probe 直接拒绝（不误起浏览器）
+
     assert ks.main(["probe", "--config-dir", str(cfg_dir)]) == 1
     assert "尚未配置 k12100.com 账号或密码" in capsys.readouterr().err
 
-    # --clear 清理 DeepSeek AI 字段，同时保留已有 k12100 账号
+
     assert ks.main(["init-credentials", "--config-dir", str(cfg_dir), "--username", "stu_keep", "--password", "pw_keep"]) == 0
     assert ks.main(["config-deepseek", "--config-dir", str(cfg_dir), "--clear"]) == 0
     creds_cleared = ks.load_env_credentials(cfg_dir / "k12100.env")
@@ -317,7 +317,7 @@ def test_run_dev_env_ai_cli_helpers(tmp_path, monkeypatch, capsys):
     assert after_clear["SHUTONG_STUDENT_TOKEN"] == stu_tok
     assert "DEEPSEEK_API_KEY" not in after_clear
 
-    # 开发环境 k12100.env 仅在权限严格合规时透传 AI 配置
+
     k12_dir = tmp_path / "k12-home"
     ks.ensure_secure_dir(k12_dir)
     ks.merge_secure_env_file(k12_dir / "k12100.env", {"DEEPSEEK_API_KEY": "sk-k12-src-445566"})
@@ -330,7 +330,7 @@ def test_run_dev_env_ai_cli_helpers(tmp_path, monkeypatch, capsys):
     assert env_clean["SHUTONG_AI_API_KEY"] == "sk-k12-src-445566"
     assert env_clean["DEEPSEEK_API_KEY"] == "sk-k12-src-445566"
 
-    # 权限放宽为 0644 后必须拒绝加载
+
     os.chmod(k12_dir / "k12100.env", 0o644)
     env_loose: dict[str, str] = {}
     assert "未配置" in rde._propagate_ai_env(env_loose, {})
@@ -353,18 +353,18 @@ def test_k12100_default_paths_isolated_by_environment_and_reject_legacy(tmp_path
     prod_paths = ks.get_paths()
     assert prod_paths["dir"] == (pb_home / "production" / "k12100").resolve()
 
-    # 显式传入 --env production 优先于开发环境变量
+
     monkeypatch.setenv("SHUTONG_ENV", "development")
     explicit_prod = ks.get_paths(environment="production")
     assert explicit_prod["dir"] == (pb_home / "production" / "k12100").resolve()
 
-    # 跨环境覆盖必须被阻断
+
     from shutong.home import HomeIdentityError
 
     with pytest.raises(HomeIdentityError):
         ks.get_paths(pb_home / "production" / "k12100", environment="development")
 
-    # 旧 ~/.config/shutong 全局目录必须被拒绝
+
     legacy_dir = Path.home() / ".config" / "shutong"
     with pytest.raises(PermissionError, match="已废弃"):
         ks.get_paths(legacy_dir)
@@ -573,7 +573,7 @@ def test_backfill_cli_dry_run_and_real_import_bundle_creates_0600_ledger(tmp_pat
     assert ledger_path.exists()
     assert stat.S_IMODE(ledger_path.stat().st_mode) == 0o600
 
-    # 再验证 CLI backfill --input-json --dry-run 端到端参数解析
+
     cfg_dir = tmp_path / "cli_cfg"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     bundle_file = tmp_path / "offline_bundle.json"

@@ -67,7 +67,7 @@ def unpack_value(value, kind):
         return datetime.fromisoformat(value)
     if kind == 'date':
         return date.fromisoformat(value)
-    # JSON remains raw JSON text; direct SQLite insertion preserves SQL NULL vs JSON null.
+
     return value
 
 
@@ -148,7 +148,7 @@ def export():
             conn.exec_driver_sql('SET TRANSACTION READ ONLY')
             need(conn.exec_driver_sql('SHOW transaction_read_only').scalar() == 'on', 'read-only transaction missing')
             db = snapshot(conn)
-            # File roots are fixed container paths; never traverse production credentials or host directories.
+
             for name, value in ROOTS.items():
                 path = Path(value)
                 need(path.is_dir() and path.resolve() == path, 'missing or linked data root: ' + name)
@@ -180,12 +180,12 @@ def export():
                     need(hashlib.sha256(content).hexdigest() == before, 'file changed during capture')
                     add(name, content)
                     need(sha(p) == before, 'file changed during capture')
-                # detect changes to earlier copied files before publishing final manifest
+
                 need(all(sha(p) == manifest['files'][n]['sha256'] for n, p in files.items()), 'file tree changed during capture')
                 entry = tarfile.TarInfo('manifest.json'); content = raw_json(manifest)
                 entry.size = len(content); entry.mode = 0o600
                 archive.addfile(entry, io.BytesIO(content))
-        # READ ONLY commit releases the consistent database snapshot; never writes business data.
+
     engine.dispose()
 
 
@@ -246,14 +246,14 @@ def stage(bundle, dest, expected_sha256):
     for name, t in db['tables'].items():
         need(actual['tables'][name]['columns'] == t['columns'], 'schema mismatch: ' + name)
     with sqlite3.connect(target) as conn:
-        # Isolated unserved new database only. FK cycles are checked after the complete transaction.
+
         conn.execute('PRAGMA foreign_keys=OFF')
         for name, t in db['tables'].items():
             q = '"' + name.replace('"', '""') + '"'
             conn.execute('DELETE FROM ' + q)
             columns = ','.join('"' + d['name'].replace('"', '""') + '"' for d in t['columns'])
             rows = [[unpack_value(v, d['kind']) for v, d in zip(row, t['columns'])] for row in t['rows']]
-            # explicit storage strings avoid defaults and preserve SQL/JSON NULL distinctions
+
             rows = [[v.isoformat() if isinstance(v, (datetime, date)) else v for v in row] for row in rows]
             conn.executemany('INSERT INTO ' + q + ' (' + columns + ') VALUES (' + ','.join('?' for _ in t['columns']) + ')', rows)
         need(not conn.execute('PRAGMA foreign_key_check').fetchall(), 'foreign key violations')
@@ -369,7 +369,7 @@ def main():
         elif args.command == 'install': install(args.path)
         else: rollback(args.path)
     except Exception as exc:
-        # Never print DSNs, SQL parameters, private rows or secrets from exception messages.
+
         print('REFRESH_FAILED: ' + (str(exc) if isinstance(exc, ValueError) and str(exc).startswith('REFUSED:') else type(exc).__name__), file=sys.stderr)
         return 2
     return 0

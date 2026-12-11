@@ -193,7 +193,7 @@ def _linearize_math_chains(sessions: list[TrainingSessionDTO]) -> list[list[Trai
     for root in roots:
         dfs(root, [root], {root.session_id})
 
-    # 若存在孤立环导致部分节点未被任何根触及，按独立单节点路径 fail-closed 兜底
+
     for s in sorted(sessions, key=lambda x: ((x.created_at or datetime.min.replace(tzinfo=timezone.utc)), x.session_id)):
         if s.session_id not in visited_in_any_path:
             chains.append([s])
@@ -429,7 +429,7 @@ def build_observation_threads(
         latest_t_status = _latest_training_status(subject, chains)
         training_counts[latest_t_status] += 1
 
-        # 收集所有候选后续校考条目与已审核配对的后续条目
+
         candidate_later_ids: set[str] = set()
         for cand in all_confirmed_items:
             if _is_auto_candidate_pair(anchor, cand):
@@ -494,7 +494,7 @@ def build_observation_threads(
             key=lambda lc: (lc["later_exam_date"] or "", lc["later_question_label"] or "", lc["later_item_id"])
         )
 
-        # 剥离内部 goal_valid_for_subject 辅助字段后再输出
+
         public_chains = [
             {k: v for k, v in c.items() if k not in {"goal_valid_for_subject", "sealed_completed"}}
             for c in chains
@@ -560,9 +560,9 @@ def build_admin_pending_pairs(
     lost_by_id = {it.item_id: it for it in lost_items}
     all_by_id = {it.item_id: it for it in all_confirmed_items}
 
-    # 收集所有待评估配对：
-    # 1) 满足新配对过滤条件且无历史审核的候选；
-    # 2) 已有审核记录（不受新配对 max_points/同知识点条件限制）以便检测 stale_source_snapshot。
+
+
+
     candidate_pairs: set[tuple[str, str]] = set()
     for prev_item in lost_items:
         for later_item in all_confirmed_items:
@@ -571,7 +571,7 @@ def build_admin_pending_pairs(
     for pair in latest_audits_by_pair:
         candidate_pairs.add(pair)
 
-    # 缓存各源题的训练链，避免重复线性化
+
     chains_cache: dict[str, list[dict[str, Any]]] = {}
     pending: list[dict[str, Any]] = []
 
@@ -585,7 +585,7 @@ def build_admin_pending_pairs(
         later_fact = all_by_id.get(later_id)
         if prev_fact is None or later_fact is None:
             continue
-        # 新配对必须源于确认失分题；已审核失效重审不受此限
+
         if queue_reason == "new_pair" and prev_id not in lost_by_id:
             continue
 

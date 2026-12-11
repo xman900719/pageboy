@@ -54,7 +54,7 @@ const isCurrentExamGoalComparable = computed(() =>
   areExamAndGoalComparable(confirmedLatestExam.value, currentGrowth.value?.current_goal),
 )
 
-/** F01 纪律：满分不同严禁直接比较分差。 */
+
 const goalGapInfo = computed<{ prefix: string; value?: string; suffix?: string; tone: 'gap' | 'met' | 'muted' }>(() => {
   const goal = currentGrowth.value?.current_goal
   const exam = confirmedLatestExam.value
@@ -77,7 +77,7 @@ const pendingReflectionItems = computed(() => {
   return reflectionItems.value.filter(it => it.subject === props.subject && it.lost_points > 0 && it.reflection_status !== 'completed')
 })
 
-/** F01：直接复用后端按重复失分场次降序排列的 opportunities，不新增复杂评价算法。 */
+
 const topGaps = computed(() => (currentGrowth.value?.opportunities ?? []).slice(0, 3))
 const primaryOpportunity = computed(() => topGaps.value[0] ?? null)
 
@@ -92,11 +92,11 @@ const masterySummary = computed(() => {
   }
 })
 
-/** 4 级最小推荐优先顺序（保留 PLAN-UI-01 既定优先级）：
- *  1. 恢复未完成任务（含已封卷待自检会话与未答诊断曝光）
- *  2. 处理已确认重点失分问题（待复盘学校考试失分）
- *  3. 对应专项训练或独立检验
- *  4. 证据不足时引导复盘或诊断 */
+
+
+
+
+
 const recommendation = computed(() => {
   if (loading.value) {
     return {
@@ -258,7 +258,7 @@ const recommendation = computed(() => {
   }
 })
 
-/** 后续任务队列（最多 3 条紧凑摘要，不与当前优先任务重复） */
+
 const followUpTasks = computed(() => {
   const list: { id: string; title: string; meta: string; cta: string; run: () => void }[] = []
   const pendingCount = pendingReflectionItems.value.length
@@ -450,7 +450,7 @@ watch([() => props.client, () => props.subject], () => {
   <div class="home-workbench">
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-    <!-- 上方：五科切换 + 学习状态、目标差距、知识掌握与已核实成效 -->
+
     <section class="card home-top-panel" aria-label="学习概览" :aria-busy="loading">
       <div class="home-top-head">
         <div class="subject-summary home-subject-strip" role="group" aria-label="五科学习概览">
@@ -468,7 +468,7 @@ watch([() => props.client, () => props.subject], () => {
       </div>
 
       <div class="home-status-strip">
-        <!-- 1. 成绩与目标差距 -->
+
         <div class="home-stat-block">
           <div class="home-stat-head">
             <span class="eyebrow">学校考试与目标</span>
@@ -505,7 +505,7 @@ watch([() => props.client, () => props.subject], () => {
           </div>
         </div>
 
-        <!-- 2. 知识掌握状态（复用成长数据） -->
+
         <div class="home-stat-block">
           <div class="home-stat-head">
             <span class="eyebrow">知识掌握状态</span>
@@ -531,7 +531,7 @@ watch([() => props.client, () => props.subject], () => {
           </p>
         </div>
 
-        <!-- 3. 已核实学习成效 -->
+
         <div class="home-stat-block">
           <div class="home-stat-head">
             <span class="eyebrow">已核实成效</span>
@@ -558,9 +558,9 @@ watch([() => props.client, () => props.subject], () => {
         </div>
       </div>
 
-      <!-- 中部双栏：左能力短板（Top-3），右当前优先任务与后续任务 -->
+
       <div class="home-main-grid">
-        <!-- 左侧：最需突破的前三项知识或能力 -->
+
         <section class="home-pane" aria-label="最需突破的能力短板">
           <div class="home-pane-head">
             <h3>优先突破短板（前 3 项）</h3>
@@ -597,7 +597,7 @@ watch([() => props.client, () => props.subject], () => {
           </div>
         </section>
 
-        <!-- 右侧：当前优先学习任务、路径进度与后续任务 -->
+
         <section class="home-pane home-task-pane" aria-label="当前优先学习任务">
           <div class="home-hero-task">
             <div class="eyebrow">{{ recommendation.eyebrow }}</div>
@@ -642,7 +642,7 @@ watch([() => props.client, () => props.subject], () => {
         </section>
       </div>
 
-      <!-- 底部：紧凑快捷功能入口（按功能分类协调配色） -->
+
       <nav class="home-shortcuts-bar" aria-label="学习快捷入口">
         <template v-if="isEthics">
           <button type="button" class="home-shortcut-btn tone-knowledge" @click="emit('goView', 'knowledge')">

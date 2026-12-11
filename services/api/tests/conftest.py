@@ -44,7 +44,7 @@ def setup_test_curriculum_standards():
                 if not fname:
                     continue
                 fpath = pdf_dir / fname
-                # 如果文件不存在，或者已存在但为轻量合成文件，写入最新的合成标记
+
                 if not fpath.exists() or (fpath.is_file() and fpath.stat().st_size < 1024):
                     fpath.write_text(
                         f"%PAGEBOY_SYNTHETIC_STANDARD:{s.get('file_sha256')}:{s.get('byte_size')}\n",

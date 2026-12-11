@@ -14,7 +14,6 @@ from datetime import date
 from hashlib import sha256
 from pathlib import Path
 
-from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +21,6 @@ from sqlalchemy.exc import IntegrityError
 from shutong import models as m
 from shutong import private_files as files
 from shutong import school_exam_matcher as matcher
-from shutong import school_exam_pipeline as ep
 from shutong import school_report_pipeline as rp
 from shutong.database import get_db
 from shutong.main import app
@@ -278,7 +276,7 @@ def test_dirty_inventory_reconcile_read_parity_and_idempotency(client, auth, mon
         db.add_all([rep_k12, rep_inbox])
         db.flush()
 
-        # 制造历史跨科错配残留：math 挂载了 page 9 与本属 english 的 page 16
+
         db.add_all([
             m.SchoolExamReportAttachment(
                 report_id=rep_k12.id, learner_id="owner", subject="math", page_number=9,
@@ -310,14 +308,14 @@ def test_dirty_inventory_reconcile_read_parity_and_idempotency(client, auth, mon
         ])
         db.commit()
 
-        # 1. 读路径在未跑合并前就必须折叠成唯一场次，绝不把 1 场渲染为 2 场
+
         center = client.get("/api/school-exams/sync-center", headers=headers).json()
         assert len(center["synced_reports"]) == 1
         assert center["synced_reports"][0]["external_exam_id"] == "EXT-UP1"
         reports_list = client.get("/api/school-exams/reports", headers=headers).json()
         assert len(reports_list) == 1
 
-        # 2. 执行本地补全合并：合并 2->1、清理数学错配的第 16 页英语卡、规范 english 年级且保持独立待核对
+
         monkeypatch.setattr(rp, "parse_report_pdf", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("not needed")))
         summary = rp.hydrate_incomplete_local_reports(db, owner="owner")
         assert summary["deduped_reports"] == 1
@@ -335,13 +333,13 @@ def test_dirty_inventory_reconcile_read_parity_and_idempotency(client, auth, mon
         ).scalars().all()
         assert [c.filename for c in math_cards] == ["报告答题卡-math-第9页.png"]
 
-        # 3. 连续二次执行必须严格幂等（零重复变更）
+
         summary2 = rp.hydrate_incomplete_local_reports(db, owner="owner")
         assert summary2["deduped_reports"] == 0
         assert summary2["cards_synced"] == 0
         assert summary2["ranks_synced"] == 0
 
-        # 4. 模拟 inbox 再次扫入缺失 grade 且带 (西校区) 后缀的同场不同哈希 PDF，绝不新建重复行或覆盖权威标题
+
         from shutong.school_report_parser import ReportDocument, ReportIdentity, ReportSubject
         fake_doc = ReportDocument(
             kind="exam_analysis_report",

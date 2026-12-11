@@ -13,7 +13,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any, List, Optional
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 
 class SubjectEnum(str, Enum):
@@ -34,16 +34,16 @@ class StageEnum(str, Enum):
 
 class SectionTypeEnum(str, Enum):
     """课程标准栏目结构类型。"""
-    CONTENT_REQUIREMENT = "content_requirement"   # 内容要求
-    ACADEMIC_REQUIREMENT = "academic_requirement" # 学业要求
-    TEACHING_HINT = "teaching_hint"               # 教学提示
+    CONTENT_REQUIREMENT = "content_requirement"
+    ACADEMIC_REQUIREMENT = "academic_requirement"
+    TEACHING_HINT = "teaching_hint"
 
 
 class ReviewStatusEnum(str, Enum):
     """人工审核状态。"""
-    PENDING = "pending"     # 待人工审核（候选数据集导入强约束必须且只能处于此状态）
-    APPROVED = "approved"   # 人工审核通过
-    REJECTED = "rejected"   # 人工审核驳回
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
 class BeijingApplicability(BaseModel):
@@ -112,7 +112,7 @@ class CurriculumClause(BaseModel):
     @model_validator(mode="after")
     def validate_page_and_status(self) -> CurriculumClause:
         """校验页码逻辑与审核状态边界约束。"""
-        # 正文区域物理页码应当大于等于书籍印刷页码（前言和目录占用初始物理页）
+
         if self.pdf_page < self.print_page:
             raise ValueError(f"PDF物理页码 ({self.pdf_page}) 不能小于书籍印刷页码 ({self.print_page})")
         return self
@@ -147,14 +147,14 @@ def load_curriculum_clauses(clauses_json_path: Path | str) -> List[CurriculumCla
 
 def validate_curriculum_sources(sources: List[SourceStandardMetadata]) -> None:
     """核验四科课程标准来源清单：断言四科学科集合完整性及来源 ID 唯一性。"""
-    # 1. 来源 ID 唯一性断言
+
     seen_source_ids = set()
     for s in sources:
         if s.source_id in seen_source_ids:
             raise ValueError(f"发现重复来源 ID: {s.source_id}")
         seen_source_ids.add(s.source_id)
 
-    # 2. 四科学科集合完整性断言
+
     expected_subjects = {
         SubjectEnum.CHINESE,
         SubjectEnum.MATH,
@@ -178,28 +178,28 @@ def validate_candidate_dataset(
     clauses: List[CurriculumClause]
 ) -> None:
     """严格核验候选数据集：来源完整性、条款ID唯一性、来源学科一致性，以及强约束初始状态为 pending。"""
-    # 0. 课标来源四科集合完整性与来源 ID 唯一性先验强约束
+
     validate_curriculum_sources(sources)
 
     source_map = {s.source_id: s for s in sources}
     seen_clause_ids = set()
 
     for c in clauses:
-        # 1. 条款 ID 全局唯一性
+
         if c.clause_id in seen_clause_ids:
             raise ValueError(f"发现重复条款 ID: {c.clause_id}")
         seen_clause_ids.add(c.clause_id)
 
-        # 2. 来源关联存在性
+
         if c.source_id not in source_map:
             raise ValueError(f"条款引用了未登记的来源 ID: {c.source_id}")
 
-        # 3. 来源与条款学科一致性
+
         expected_subject = source_map[c.source_id].subject
         if c.subject != expected_subject:
             raise ValueError(f"条款学科 ({c.subject}) 与其关联来源学科 ({expected_subject}) 不一致: {c.clause_id}")
 
-        # 4. 候选数据集状态强约束：自动生成候选只能以 pending 进入候选数据集，禁止虚构为 approved/rejected
+
         if c.review_status != ReviewStatusEnum.PENDING:
             raise ValueError(
                 f"自动生成候选只能以 pending 状态进入候选数据集，发现非法状态 '{c.review_status.value}': {c.clause_id}"
@@ -220,12 +220,12 @@ def verify_source_integrity(
         "errors": []
     }
 
-    # 1. 基础元数据完整性校验
+
     if not metadata.source_url.startswith("http://www.moe.gov.cn/") and not metadata.source_url.startswith("https://www.moe.gov.cn/"):
         result["errors"].append(f"来源 URL 并非教育部官方域名: {metadata.source_url}")
         result["metadata_verified"] = False
 
-    # 2. 如果提供了本地实际下载的原件，核验其实际哈希与大小
+
     if actual_file_path is not None:
         fpath = Path(actual_file_path)
         if not fpath.exists():
@@ -234,7 +234,7 @@ def verify_source_integrity(
             actual_size = fpath.stat().st_size
             actual_hash = calculate_sha256(fpath)
 
-            # 测试环境下支持轻量合成课标标记（当且仅当显式设置 SHUTONG_ALLOW_SYNTHETIC_STANDARDS=1 且文件小于 1024 字节）
+
             if os.getenv("SHUTONG_ALLOW_SYNTHETIC_STANDARDS") == "1" and actual_size < 1024:
                 try:
                     with open(fpath, "r", encoding="utf-8", errors="ignore") as pf_txt:

@@ -66,7 +66,7 @@ def _extract_answer_tokens(correct_answer: str, choices: list[str] | None) -> li
     if not ans:
         return []
     tokens = [ans]
-    # 若为单字母选项且存在选项文本，也检查对应选项全文是否被完整泄出
+
     if len(ans) == 1 and ans.upper() in "ABCD" and choices:
         idx = ord(ans.upper()) - ord("A")
         if 0 <= idx < len(choices):
@@ -86,7 +86,7 @@ def contains_direct_answer(reply: str, correct_answer: str, choices: list[str] |
     norm_reply = _normalize_text(text)
     norm_ans = _normalize_text(ans)
 
-    # 1. 显式“答案是 X / 选 X / 正确答案为 X”模式
+
     explicit_patterns = [
         r"(?:正确)?答案(?:应该)?(?:是|为|选)[:：]?\s*([A-Da-d])(?![A-Za-z])",
         r"(?:所以|因此|故|应该|应当)?选(?:择|项)?[:：]?\s*([A-Da-d])(?![A-Za-z])",
@@ -98,11 +98,11 @@ def contains_direct_answer(reply: str, correct_answer: str, choices: list[str] |
             if captured and (captured == norm_ans or (len(norm_ans) == 1 and captured.startswith(norm_ans))):
                 return True
 
-    # 2. 对非单字母的完整答案文本直接出现在回复中（例如填空/计算/简答结果）
+
     for token in _extract_answer_tokens(ans, choices):
         norm_token = _normalize_text(token)
         if len(norm_token) >= 2 and norm_token in norm_reply:
-            # 过滤“你的作答是...”中可能复述的学生错误答案，仅当与学生作答不同时视为泄露
+
             return True
     return False
 
@@ -118,7 +118,7 @@ def sanitize_socratic_reply(
 ) -> tuple[str, bool]:
     """若 AI 回复疑似直接泄题，则替换为苏格拉底式引导提示并标记已拦截。"""
     cleaned = (reply or "").strip()
-    # 如果与学生原本错误作答完全相同，则不误杀；否则严格校验是否泄露正确答案
+
     if _normalize_text(correct_answer) != _normalize_text(student_answer) and contains_direct_answer(
         cleaned, correct_answer, choices
     ):
@@ -199,7 +199,7 @@ def _post_chat_completion(
     """调用 OpenAI 兼容 /chat/completions 接口并返回 (文本内容, 实际模型名)。"""
     cfg = load_ai_tutor_config()
     endpoint = f"{cfg.base_url}/v1/chat/completions"
-    # DeepSeek 兼容 /v1/chat/completions 与 /chat/completions；默认统一按 OpenAI 规范 /v1/chat/completions
+
     if cfg.base_url.endswith("/v1"):
         endpoint = f"{cfg.base_url}/chat/completions"
 
@@ -217,7 +217,7 @@ def _post_chat_completion(
         payload["response_format"] = response_format
 
     timeout = max(cfg.timeout_seconds, min_timeout_seconds) if min_timeout_seconds else cfg.timeout_seconds
-    # 对本机回环地址绕过环境代理（如 socks5://），避免本地模拟或内网网关因缺少 socksio 或代理转发失败
+
     is_loopback = (urlparse(endpoint).hostname or "") in {"127.0.0.1", "localhost", "::1"}
     try:
         with _open_httpx_client(timeout, trust_env=not is_loopback) as client:
@@ -358,7 +358,7 @@ def parse_error_root_cause_json(raw_text: str) -> dict[str, Any]:
     if not text:
         raise AiTutorUnavailableError("AI 错因分析返回为空")
 
-    # 允许模型外层包裹 ```json ... ``` 代码块，提取最外层 JSON 对象
+
     fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, flags=re.DOTALL | re.IGNORECASE)
     if fence_match:
         text = fence_match.group(1).strip()
@@ -840,7 +840,7 @@ def build_p2_compatible_reflection_rubric(
         if ai_targeted is not None:
             steps = ai_targeted["steps"]
         else:
-            # 无 AI 配置或极小分值时，仍结合题干/答案摘要生成非空洞本地兜底步骤
+
             half = (max_dec / Decimal("2")).quantize(Decimal("0.01"))
             rem = (max_dec - half).quantize(Decimal("0.01"))
             stem_hint = re.sub(r"\s+", " ", (stem_text or "").strip())[:24]

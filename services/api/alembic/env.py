@@ -1,10 +1,9 @@
 from __future__ import annotations
 import os
-from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 from shutong.database import Base, DEFAULT_DATABASE_URL
-from shutong import models  # noqa: F401
+from shutong import models
 config = context.config
 target_metadata = Base.metadata
 url = os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)

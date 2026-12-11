@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from io import BytesIO
-import json
 
 from PIL import Image, ImageDraw
 import pytest
@@ -58,7 +57,7 @@ def test_parse_paper_skeleton_extracts_sections_and_sum():
     assert by_label["第26题"]["max_points"] == 7.0
     assert by_label["第26题"]["knowledge_id"] == "math.geo.triangle"
 
-    # 骨架模式绝不猜分：全员草稿未确认且得分默认为 0
+
     for it in items:
         assert it["scoring_origin"] == "ocr_draft"
         assert it["confirmed_by_user"] is False
@@ -80,7 +79,7 @@ def test_mask_top_student_header_blanks_pii_and_preserves_body(monkeypatch):
     """顶部 24% 姓名/考号区域涂白，正文解答笔迹区域保持原像素不变。"""
     img = Image.new("RGB", (400, 500), (255, 255, 255))
     draw = ImageDraw.Draw(img)
-    # 顶部（y=30..70）绘制模拟姓名黑字；中下部（y=260..320）绘制模拟解答笔迹
+
     draw.rectangle([(20, 30), (200, 70)], fill=(10, 10, 10))
     draw.rectangle([(40, 260), (240, 320)], fill=(20, 20, 20))
     raw = BytesIO()
@@ -150,7 +149,7 @@ def test_parse_items_with_deepseek_vision_enforces_guardrails(monkeypatch):
                 {
                     "question_label": "1",
                     "max_points": 2,
-                    "draft_earned_points": 99,  # 故意超界 -> 钳位到 2.0 且抹去 error_category
+                    "draft_earned_points": 99,
                     "knowledge_id": "math.eq.quadratic",
                     "error_category": "calculation",
                     "confidence": "high",
@@ -160,7 +159,7 @@ def test_parse_items_with_deepseek_vision_enforces_guardrails(monkeypatch):
                     "question_label": "第18题",
                     "max_points": 8,
                     "draft_earned_points": 5,
-                    "knowledge_id": "math.fabricated.code",  # 故意编造非法编码 -> 回退白名单
+                    "knowledge_id": "math.fabricated.code",
                     "stem_summary": "解一元二次方程移项",
                     "error_category": "calculation",
                     "error_note": "符号移项出错",
@@ -209,8 +208,8 @@ def test_parse_items_with_deepseek_vision_enforces_guardrails(monkeypatch):
 
     q1, q18 = items[0], items[1]
     assert q1["question_label"] == "第1题"
-    assert q1["earned_points"] == 2.0  # 99 钳位至满分 2.0
-    assert q1["error_category"] is None  # 满分题不得带错因
+    assert q1["earned_points"] == 2.0
+    assert q1["error_category"] is None
     assert q1["scoring_origin"] == "ocr_draft"
     assert q1["confirmed_by_user"] is False
 
@@ -276,7 +275,7 @@ def test_enrich_external_items_chunks_large_exam_batches(monkeypatch):
     batch_sizes: list[int] = []
 
     def fake_post(cfg, **kw):
-        # 从 prompt 末尾 JSON 解析本批题目并回传对应标注
+
         user_msg = kw["messages"][-1]["content"]
         payload_text = user_msg.split("待对齐明细：\n", 1)[1]
         batch_rows = json.loads(payload_text)
@@ -471,21 +470,21 @@ def test_auto_associate_tier2_ai_and_unavailable_fallback(monkeypatch):
 
 def test_reflection_anti_perfunctory_local_and_ai_audit(monkeypatch):
     """防敷衍硬规则拦截套话/字数不足/重复刷屏，DeepSeek 语义审阅可追问打回并在无网时降级。"""
-    # 1. 字数不足
+
     assert parser.validate_reflection_not_perfunctory("不会", "下次注意") is not None
-    # 2. 连续重复字符与灌水
+
     assert parser.validate_reflection_not_perfunctory("111111111111111", "aaaaaaaaaaaaaaa") is not None
-    # 3. 敷衍套话剥离后实质内容不足
+
     assert parser.validate_reflection_not_perfunctory("太粗心了没看清看错了", "下次一定注意认真审题多做练习") is not None
-    # 4. 两栏复制粘贴雷同
+
     same = "一元二次方程求根公式分母漏乘二导致结果出错"
     assert parser.validate_reflection_not_perfunctory(same, same) is not None
-    # 5. 具体实质分析通过本地校验
+
     good_stuck = "解分式方程时两边同乘最简公分母后忘记检验增根 x=2"
     good_fix = "以后每道分式方程解出未知数后，必须代回原分母验证不为零再作答"
     assert parser.validate_reflection_not_perfunctory(good_stuck, good_fix) is None
 
-    # 6. 结构化编解码与退回重写保留原文
+
     encoded = parser.format_structured_reflection_note(good_stuck, good_fix)
     parsed = parser.parse_structured_reflection_note(encoded, "method", is_lost=True)
     assert parsed["reflection_status"] == "completed"
@@ -498,7 +497,7 @@ def test_reflection_anti_perfunctory_local_and_ai_audit(monkeypatch):
     assert parsed_ret["return_reason"] == "请补充说明为什么 x=2 是增根"
     assert parsed_ret["stuck_point"] == good_stuck
 
-    # 7. AI 语义打回与超时降级
+
     monkeypatch.setenv("SHUTONG_AI_API_KEY", "sk-test")
     monkeypatch.setattr(
         parser,
@@ -536,10 +535,10 @@ def test_reflection_anti_perfunctory_local_and_ai_audit(monkeypatch):
 
 def test_orientation_scoring_ignores_outer_footer_and_masks_barcode_2d(monkeypatch):
     """4向朝向评分不被外层报告页脚干扰；二维条码同时覆盖水平和垂直条形码，分栏遮罩不越界右栏。"""
-    # 1. 验证外层页脚“第11页”权重低于内嵌答题卡“数学答题卡/非答题区”
+
     assert parser._score_orientation_text("第11页") < parser._score_orientation_text("数学答题卡 非答题区")
 
-    # 2. 验证竖向与横向条形码均可被 _detect_barcode_boxes 检出
+
     im_v = Image.new("RGB", (300, 300), (255, 255, 255))
     draw_v = ImageDraw.Draw(im_v)
     for idx in range(50):
@@ -556,11 +555,11 @@ def test_orientation_scoring_ignores_outer_footer_and_masks_barcode_2d(monkeypat
             draw_h.line([(40, y), (85, y)], fill=(0, 0, 0), width=2)
     assert len(parser._detect_barcode_boxes(im_h)) >= 1
 
-    # 3. 验证 A3 双栏局部遮罩仅遮左栏表头，绝不覆盖右栏顶部像素
+
     im_a3 = Image.new("RGB", (1400, 990), (255, 255, 255))
     draw_a3 = ImageDraw.Draw(im_a3)
     draw_a3.rectangle([(90, 40), (1350, 900)], outline=(0, 0, 0), width=2)
-    # 在右栏顶部 (x=900, y=80) 画黑色手写作答笔迹
+
     draw_a3.rectangle([(880, 60), (960, 110)], fill=(0, 0, 0))
     buf = BytesIO()
     im_a3.save(buf, format="PNG")
@@ -569,7 +568,7 @@ def test_orientation_scoring_ignores_outer_footer_and_masks_barcode_2d(monkeypat
 
     def fake_ocr(_im):
         call_cnt["n"] += 1
-        # 前几次为 4 角度 + sparse + 初始扫描，返回左栏姓名锚点；post 核验返回不含 PII
+
         if call_cnt["n"] <= 6:
             return (
                 "数学答题卡 姓名 张三 考场号 16 非答题区",
@@ -585,7 +584,7 @@ def test_orientation_scoring_ignores_outer_footer_and_masks_barcode_2d(monkeypat
     red_bytes, meta = parser.redact_sheet_image_offline(buf.getvalue())
     assert meta["safe"] is True
     with Image.open(BytesIO(red_bytes)) as out_im:
-        # 左栏姓名区域已涂白，右栏顶部 (900, 80) 手写作答完好保留（黑色）
+
         assert out_im.getpixel((130, 95)) == (255, 255, 255)
         assert out_im.getpixel((900, 80)) == (0, 0, 0)
 

@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-/**
- * k12100.com 拟人化低频浏览器辅助抓取器（仅用于已有账号的家长本机核对同步）。
- *
- * 严格防封号与合规边界：
- * 1. 默认可见 Chromium 窗口 + 持久化本地 Profile，复用登录态与 Cookie，减少重复登录风控。
- * 2. 所有输入、悬停、点击、翻看均带随机人类延迟，绝不发起并发接口扫描。
- * 3. 遇到 401/403/429、滑块/验证码、扫码或异常校验时立刻熔断并交还用户人工处理，绝不自动绕过或重试。
- * 4. 不向标准输出/快照文件写入姓名、考号、密码或授权令牌等敏感字段。
- */
+
+
+
+
+
+
+
+
+
 
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { selectExactReflectionCard, assertSafeReflectionQuestionIds } from './k12100_reflection_target.mjs'
@@ -211,7 +210,7 @@ async function ensureLoggedIn(page, { username, password, waitSeconds, headless,
     return { loggedIn: true, reason: 'reuse_persistent_profile' }
   }
 
-  // 若配置了学生账号密码且无验证码遮挡，则执行拟人化慢速输入并轻点登录
+
   const challengeBeforeLogin = await detectPageChallenge(page)
   if (headless && challengeBeforeLogin) {
     state.circuitBreaker = challengeBeforeLogin
@@ -224,7 +223,7 @@ async function ensureLoggedIn(page, { username, password, waitSeconds, headless,
         await humanClick(studentTab)
         await humanPause(500, 1000)
       } catch {
-        // 默认可能已选中对应端，继续后续输入
+
       }
     }
     await humanType(page, accountInput, username)
@@ -243,7 +242,7 @@ async function ensureLoggedIn(page, { username, password, waitSeconds, headless,
     console.error('[书童同步] 请在可见浏览器窗口中确认并完成登录。')
   }
 
-  // 等待用户完成可能的手动验证/登录跳转，绝不并发刷接口或强行重试；无头模式下遇到验证立即熔断
+
   const deadline = Date.now() + waitSeconds * 1000
   while (Date.now() < deadline) {
     if (state.circuitBreaker) {
@@ -321,7 +320,7 @@ function normalizeScrapedExams(xhrPayloads, domSnapshot, maxExams) {
       }
     }
   }
-  // 回退读取表格行文本摘要，供无 XHR 匹配时识别并触发 probe 提示
+
   void domSnapshot
   return exams.slice(0, maxExams)
 }
@@ -356,7 +355,7 @@ async function fetchValidatedCardImages(imgUrlList, subjectName) {
         data_base64: bytes.toString('base64'),
       })
     } catch {
-      // 单页下载超时时保留 URL 元数据供后端安全回退，不中断其余学科采集
+
     }
   }
   return images
@@ -432,7 +431,7 @@ async function collectExamPackets(page, state, args) {
     const examName = exact ? exact.examName : String(matchedMeta.examName || fallbackTitle).trim()
     const dateMatch = cardText.match(/\b(20\d{2}[-/.]\d{1,2}[-/.]\d{1,2})\b/)
     const examDateRaw = String(matchedMeta.examDate || matchedMeta.examTime || (dateMatch ? dateMatch[1] : '')).slice(0, 10)
-    // 不得用抓取当天伪造平台考试日期；缺失时留空，由后端阻断自动建档。
+
     const examDate = exact ? exact.examDate : (examDateRaw.replace(/[/.]/g, '-') || '')
 
     const totalCourses = await card.locator('.course_img').count()
@@ -536,7 +535,7 @@ async function collectExamPackets(page, state, args) {
       const cardInfo = byName.findStudentCard || {}
       const smallQuestions = Array.isArray(smallInfo.tableData) ? smallInfo.tableData : []
       if (!subjInfo.subjectName || smallQuestions.length === 0) {
-        // 跳过全科总报告等非单科细目入口
+
         continue
       }
 
@@ -679,7 +678,7 @@ async function probeTotalReport(page, context, state, args) {
     .filter(r => /exam|list|report|student/i.test(r.url))
     .map(r => ({ endpoint: r.url.split('/').pop(), url: r.url, data: r.data }))
 
-  // 点开第一场下的「总分」入口
+
   state.collectBucket = []
   const firstCard = page.locator('.list_item').first()
   let clickedEntry = null
@@ -740,7 +739,7 @@ async function probeTotalReport(page, context, state, args) {
 
   const detailXhrsBeforeDownload = state.collectBucket.map(b => ({ endpoint: b.endpoint, url: b.url, data: b.data }))
 
-  // 点「报告打印」按钮，观察跳转/弹窗/下载按钮与 XHR
+
   state.collectBucket = []
   let printClickInfo = null
   const printBtn = activePage.locator('button:has-text("报告打印"), .mm_btn:has-text("报告打印")').first()
@@ -771,7 +770,7 @@ async function probeTotalReport(page, context, state, args) {
   }))
   const printXhrs = state.collectBucket.map(b => ({ endpoint: b.endpoint, url: b.url, data: b.data }))
 
-  // 若出现下载/生成PDF/导出报告按钮，轻点一次并等待下载或 XHR（最多 25 秒）
+
   state.collectBucket = []
   let downloadClickInfo = null
   const dlLocators = [
@@ -1014,7 +1013,7 @@ async function downloadTotalReports(page, context, state, args) {
   try {
     fs.chmodSync(downloadDir, 0o700)
   } catch {
-    // 忽略不支持 chmod 的文件系统
+
   }
 
   await ensureOnReportList(page)
@@ -1026,7 +1025,7 @@ async function downloadTotalReports(page, context, state, args) {
     return { status: 'circuit_breaker', reason: state.circuitBreaker || ch0, home_exams: [], downloads: [], failures: [] }
   }
 
-  // 等待首页列表 XHR 落桶（首次跳转时可能与登录重定向并发）
+
   const xhrDeadline = Date.now() + 6000
   while (Date.now() < xhrDeadline) {
     if (state.xhrRecords.some(r => String(r.url || '').endsWith('/queryStudentExamDataList'))) break
@@ -1122,14 +1121,14 @@ async function downloadTotalReports(page, context, state, args) {
       try {
         fs.chmodSync(tmpOut, 0o600)
       } catch {
-        // 忽略不支持 chmod 的文件系统
+
       }
       fs.renameSync(tmpOut, args.output)
     } catch {
       try {
         fs.writeFileSync(args.output, JSON.stringify(payload, null, 2), { mode: 0o600 })
       } catch {
-        // 忽略局部写盘异常
+
       }
     }
   }
@@ -1317,7 +1316,7 @@ async function main() {
   try {
     fs.chmodSync(args.profileDir, 0o700)
   } catch {
-    // 忽略不支持 chmod 的文件系统
+
   }
 
   const state = {
@@ -1369,7 +1368,7 @@ async function main() {
           })
         }
       } catch {
-        // 非法或空响应体静默忽略
+
       }
     })
 
@@ -1461,7 +1460,7 @@ async function main() {
       return
     }
 
-    // sync 模式：温和翻看页面 1~2 次，严格不超过 maxExams 场，无并发请求
+
     await humanPause(1800, 3400)
     await page.evaluate(() => window.scrollBy(0, 320))
     await humanPause(1600, 2800)

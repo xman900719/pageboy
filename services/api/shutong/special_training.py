@@ -79,7 +79,7 @@ def reviewed_content(version):
 
 
 def special_question_ids(db):
-    # All P2 versions are isolated from generic practice; reserved identities remain isolated across revisions.
+
     return select(m.QuestionVersion.question_id).where(
         m.QuestionVersion.p2_content['specialty'].as_string().in_(['math_function', 'ethics_open_book']))
 
@@ -144,7 +144,7 @@ def settle(db, session, state, at):
 
 
 def save_state(db, session, state, old_revision):
-    # CAS also protects SQLite; PostgreSQL additionally serializes on the session row lock.
+
     status, completed_at = session.status, session.completed_at
     db.expire(session, ['status', 'completed_at'])
     result = db.execute(update(m.PracticeSession).where(m.PracticeSession.id == session.id,

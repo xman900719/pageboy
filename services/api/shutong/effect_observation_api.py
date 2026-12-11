@@ -250,7 +250,7 @@ def _collect_p2_sessions(
 
         if s.p2_specialty == "ethics_open_book":
             if source_item_id is not None:
-                # 历史脏关联在读取侧静默排除，既不入锚点也不降级进独立会话
+
                 if not _is_valid_ethics_source(db, learner_id, source_item_id) or source_item_id not in lost_item_subjects:
                     continue
             four_complete, items = _build_ethics_completeness(db, s)

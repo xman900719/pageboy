@@ -37,7 +37,7 @@ _SUBJECT_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ethics", ("道德与法治", "道法", "政治")),
 )
 
-# 规范年级为数字字符串；匹配时仍兼容中文学段名称。
+
 _GRADE_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("7", ("七年级", "初一", "7年级")),
     ("8", ("八年级", "初二", "8年级")),
@@ -61,14 +61,14 @@ _EXAM_TYPE_LABELS = {
     "other": "其他",
 }
 
-# 支持半角/全角波浪、长短横线、至；要求结束年份为起始年+1。
+
 _ACADEMIC_YEAR_RE = re.compile(r"(20\d{2})\s*[~～—–\-至]\s*(20\d{2})\s*(?:学年度|学年|年度)?")
-# 完整日期或年月；年份后必须出现年/点/斜杠/横线，避免把学年区间误识别为日期。
+
 _DATE_RE = re.compile(
     r"(20\d{2})\s*(?:年|[./-])\s*(\d{1,2})"
     r"(?:\s*(?:月|[./-])\s*(\d{1,2})\s*日?)?"
 )
-# 卷头日期只在页首区域查找；试题正文中的“2020 年 6 月”等不能污染考试日期。
+
 _DATE_HEADER_LINES = 12
 _OTHER_TYPE_RE = re.compile(r"([\u4e00-\u9fa5]{2,10}(?:考试|练习|检测|测试|调研|模拟))")
 _EXCLUDED_TYPE_WORDS = ("试卷", "答题卡", "数学", "语文", "英语", "物理", "化学", "历史", "地理", "生物")
@@ -279,7 +279,7 @@ def _exam_date_from_text(text: str) -> HeaderField:
     unique_full = {value for value, _ in full}
     if len(unique_full) == 1:
         full_value = full[0][0]
-        # 同一月份内同时出现“2026.10”和“2026.10.12”时，采用更精确的完整日期。
+
         if all(value[:7] == full_value[:7] for value, _ in months):
             return _field("found", full_value, full[0][1])
         return _field("ambiguous", None, "；".join(raw for _, raw in found)[:300])
@@ -325,7 +325,7 @@ def _exam_type_from_text(lines: list[str]) -> tuple[HeaderField, str | None]:
 def recognize_header_text(text: str, filename: str = "") -> HeaderRecognition:
     """从卷头文字识别五项身份；缺失/冲突进入人工核对，不填充日期或类型。"""
     sanitized = sanitize_header_text(text)
-    # OCR 常把连接号识别为中文“一/–”，只在两个年份之间做保守归一化。
+
     sanitized = re.sub(r"(20\d{2})\s*[—–一]\s*(20\d{2})", r"\1-\2", sanitized)
     lines = [line for line in sanitized.splitlines() if line.strip()]
     subject = _subject_from_text(lines, filename or "")
@@ -333,7 +333,7 @@ def recognize_header_text(text: str, filename: str = "") -> HeaderRecognition:
     grade_code, grade_evidence, grade_status = _find_unique(lines, _GRADE_ALIASES)
     grade = _field(grade_status, grade_code, grade_evidence)
     exam_type, exam_type_label = _exam_type_from_text(lines)
-    # 页首区域内的日期候选；排除以题号开头的题干行，避免正文历史日期污染。
+
     header_date_lines = [
         line
         for line in lines[:_DATE_HEADER_LINES]

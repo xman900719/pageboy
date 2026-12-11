@@ -268,9 +268,9 @@ function pickDistractorNode(
   return allNodes.find(n => !excludeCodes.has(n.code)) ?? null
 }
 
-/**
- * 基于图谱先修拓扑边与层级树构建「⚗️ 知识合成工坊」三阶滚雪球连续进化关卡。
- */
+
+
+
 export function buildAlchemyCampaign(
   graph: KnowledgeGraph,
   config?: Partial<KnowledgeGameSubjectConfig>,
@@ -299,7 +299,7 @@ export function buildAlchemyCampaign(
     outgoing.set(e.source, outList)
   }
 
-  // 搜索长度为 3 或 2 的有向先修序列，构建滚雪球连续进化链
+
   interface RawChain {
     steps: { target: KnowledgeMasteryItem; p1: KnowledgeMasteryItem; rel: string }[]
   }
@@ -327,7 +327,7 @@ export function buildAlchemyCampaign(
     }
   }
 
-  // 补充尚未覆盖的单跳核心先修边（至少覆盖各领域）
+
   for (const e of prereqEdges) {
     const a = byCode.get(e.source)
     const b = byCode.get(e.target)
@@ -338,7 +338,7 @@ export function buildAlchemyCampaign(
     usedTargets.add(b.code)
   }
 
-  // 兜底：若测试图谱没有 prerequisite 边，基于同模块父子关系构建合成挑战
+
   if (rawChains.length === 0) {
     for (const leaf of pool.slice(0, 4)) {
       const sibling = pool.find(n => n.code !== leaf.code)
@@ -478,9 +478,9 @@ export function buildAlchemyCampaign(
   return chains.slice(0, 12)
 }
 
-/**
- * 基于先修因果链构建「🧭 迷雾科技树探险」三岛破甲战区与三连斩挑战题组。
- */
+
+
+
 export function buildExpeditionCampaign(
   graph: KnowledgeGraph,
   config?: Partial<KnowledgeGameSubjectConfig>,
@@ -508,7 +508,7 @@ export function buildExpeditionCampaign(
   const routes: TripleRoute[] = []
   const seenBoss = new Set<string>()
 
-  // 1. 优先采集标准 2-hop 先修航线 N1 -> N2 -> N3
+
   for (const e1 of prereqEdges) {
     const n1 = byCode.get(e1.source)
     const n2 = byCode.get(e1.target)
@@ -528,7 +528,7 @@ export function buildExpeditionCampaign(
     }
   }
 
-  // 2. 补充单跳先修边 N2 -> N3（借用同域前置/父模块作 N1）
+
   for (const e of prereqEdges) {
     const n2 = byCode.get(e.source)
     const n3 = byCode.get(e.target)
@@ -548,7 +548,7 @@ export function buildExpeditionCampaign(
     seenBoss.add(n3.code)
   }
 
-  // 3. 极简图谱兜底
+
   if (routes.length === 0 && pool.length >= 3) {
     routes.push({
       n1: pool[0],
@@ -571,7 +571,7 @@ export function buildExpeditionCampaign(
     if (distA) exclude.add(distA.code)
     const distB = pickDistractorNode(exclude, rt.n2.domain, pool, nodes)
 
-    // 第 1 斩（-150 HP）：识破 2 号岛核心定义内涵
+
     const s1Choices = deterministicOrder(
       [
         {
@@ -596,7 +596,7 @@ export function buildExpeditionCampaign(
       `${rt.n2.code}:s1`,
     )
 
-    // 第 2 斩（-200 HP）：辨析所属课标知识域
+
     const allDomainNames = Array.from(
       new Set(nodes.map(n => resolveDomainChinese(n, byCode)).filter(Boolean)),
     )
@@ -612,7 +612,7 @@ export function buildExpeditionCampaign(
       `${rt.n2.code}:s2`,
     )
 
-    // 第 3 斩（-650 HP 终结技）：打通先修桥梁关系
+
     const wrongRel1 =
       prereqEdges.find(e => e.target !== rt.n2.code && e.target !== rt.n3.code)?.relation ||
       '完全无关的独立模块对照'
@@ -727,7 +727,7 @@ export function loadSubjectGameProgress(
     if (!raw) return createEmptyProgress(serverResetEpoch)
     const parsed = JSON.parse(raw) as Partial<SubjectGameProgress>
     const storedEpoch = typeof parsed.resetEpoch === 'number' ? parsed.resetEpoch : 0
-    // 若管理端已递增 reset_epoch，则自动清空本机旧游戏进度并同步新纪元
+
     if (serverResetEpoch > storedEpoch) {
       const fresh = createEmptyProgress(serverResetEpoch)
       fresh.soundEnabled = parsed.soundEnabled ?? true
@@ -754,6 +754,6 @@ export function saveSubjectGameProgress(subject: Subject, progress: SubjectGameP
     if (typeof window === 'undefined' || !window.localStorage) return
     window.localStorage.setItem(key, JSON.stringify(progress))
   } catch {
-    // 忽略无痕模式或存储受限异常
+
   }
 }

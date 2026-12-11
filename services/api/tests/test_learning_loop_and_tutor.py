@@ -9,7 +9,6 @@ import uuid
 from pathlib import Path
 
 import httpx
-import pytest
 from sqlalchemy import inspect
 
 from shutong import ai_tutor
@@ -151,18 +150,18 @@ def test_guidance_v2_mastery_growth_and_compose():
 
     eval_plan = compose_practice_plan(candidates, mastery, edges, target_count=4, purpose="evaluation")
     eval_qids = [it["question_id"] for it in eval_plan["items"]]
-    assert "q_w1" not in eval_qids  # evaluation 禁止已见题
+    assert "q_w1" not in eval_qids
 
 
 def test_practice_session_growth_graph_and_token_isolation(client, admin_auth, student_auth):
     """端到端 API：双令牌隔离、图谱屏蔽选学、智能组卷作答、结算错题且不直接泄密答案。"""
-    # 1. 双令牌互访边界
+
     assert client.post("/api/practice/sessions", json={"subject": "math"}, headers=admin_auth).status_code == 403
     assert client.get("/api/growth/status?subject=math", headers=admin_auth).status_code == 403
     assert client.get("/api/knowledge/graph?subject=math", headers=admin_auth).status_code == 403
     assert client.post("/api/admin/knowledge/nodes/batch-review", json={"items": []}, headers=student_auth).status_code == 403
 
-    # 2. 发布映射到 math_cand.num.real 与 math.func.linear 的测试题（含 3 道用于触发薄弱结论 + 1 道对照）
+
     _publish_mapped_questions(
         client,
         admin_auth,
@@ -174,7 +173,7 @@ def test_practice_session_growth_graph_and_token_isolation(client, admin_auth, s
         ],
     )
 
-    # 3. 图谱确认选学节点绝对不出现在学生端
+
     electives = get_elective_codes("math")
     graph_res = client.get("/api/knowledge/graph?subject=math", headers=student_auth)
     assert graph_res.status_code == 200
@@ -182,7 +181,7 @@ def test_practice_session_growth_graph_and_token_isolation(client, admin_auth, s
     assert electives.isdisjoint(graph_codes), f"学生图谱不得暴露选学节点：{electives & graph_codes}"
     assert len(graph_res.json()["edges"]) > 0
 
-    # 4. 开始智能综合练习（4题）：前 3 题故意答错，第 4 题答对
+
     sess_res = client.post(
         "/api/practice/sessions",
         json={"subject": "math", "target_count": 4, "purpose": "training"},
@@ -214,7 +213,7 @@ def test_practice_session_growth_graph_and_token_isolation(client, admin_auth, s
             assert nxt.status_code == 200
             sess = nxt.json()
 
-    # 5. 交卷结算：错题列表不能提前泄露 correct_answer
+
     comp = client.post(f"/api/practice/sessions/{session_id}/complete", headers=student_auth)
     assert comp.status_code == 200
     comp_data = comp.json()
@@ -222,7 +221,7 @@ def test_practice_session_growth_graph_and_token_isolation(client, admin_auth, s
     assert comp_data["wrong_count"] >= 2
     assert "correct_answer" not in comp_data["wrong_items"][0]
 
-    # 6. 成长状态应准确识别薄弱节点
+
     growth_res = client.get("/api/growth/status?subject=math", headers=student_auth)
     assert growth_res.status_code == 200
     assert growth_res.json()["summary_counts"]["weak_count"] >= 1
@@ -244,12 +243,12 @@ def test_ai_tutor_socratic_guardrail_and_error_handling(client, admin_auth, stud
     ).json()
     attempt_id = att["id"]
 
-    # 1. 未配置 API KEY -> 503
+
     monkeypatch.delenv("SHUTONG_AI_API_KEY", raising=False)
     res_no_key = client.post(f"/api/tutor/attempts/{attempt_id}/start", headers=student_auth)
     assert res_no_key.status_code == 503
 
-    # 2. Mock httpx 返回“直接泄露答案”文本 -> 防泄密守卫必须拦截改写
+
     monkeypatch.setenv("SHUTONG_AI_API_KEY", "sk-test-fake")
     monkeypatch.setenv("SHUTONG_AI_BASE_URL", "https://api.deepseek.com")
 
@@ -295,12 +294,12 @@ def test_ai_tutor_socratic_guardrail_and_error_handling(client, admin_auth, stud
     assert sdata["turns"][0]["sanitized_guard_triggered"] is True
     assert "选 A" not in sdata["turns"][0]["content"]
 
-    # 幂等再次 start 不应再请求上游
+
     started_again = client.post(f"/api/tutor/attempts/{attempt_id}/start", headers=student_auth)
     assert started_again.status_code == 201
     assert started_again.json()["id"] == sdata["id"]
 
-    # 多轮引导回复：合法苏格拉底文本不触发拦截
+
     msg_res = client.post(
         f"/api/tutor/sessions/{sdata['id']}/message",
         json={"content": "我觉得要把等号左边的 +3 移到右边去"},
@@ -312,7 +311,7 @@ def test_ai_tutor_socratic_guardrail_and_error_handling(client, admin_auth, stud
     assert mdata["turns"][2]["sanitized_guard_triggered"] is False
     assert "移到右边" in mdata["turns"][2]["content"]
 
-    # 3. 上游超时 -> 503 且轮次数保持 3（无孤儿 user 发言）
+
     class TimeoutClient:
         def __init__(self, *args, **kwargs):
             pass
@@ -339,7 +338,7 @@ def test_ai_tutor_socratic_guardrail_and_error_handling(client, admin_auth, stud
 
 def test_batch_review_and_full_taxonomy_audit_publish(client, admin_auth):
     """管理端批量审核接口检验与四学科 135 节点全量条款审核发布验证。"""
-    # 先验证缺少真实审核意见被拒绝
+
     bad_batch = client.post(
         "/api/admin/knowledge/nodes/batch-review",
         json={"items": [{"node_id": "non-existent", "reviewer_id": "", "review_status": "approved", "review_opinion": " "}]},
@@ -347,7 +346,7 @@ def test_batch_review_and_full_taxonomy_audit_publish(client, admin_auth):
     )
     assert bad_batch.status_code == 422
 
-    # 借由应用同库验证批量接口与全量审计发布模块
+
     from shutong.database import get_db
     db_gen = client.app.dependency_overrides[get_db]()
     db = next(db_gen)
@@ -360,12 +359,12 @@ def test_batch_review_and_full_taxonomy_audit_publish(client, admin_auth):
             total_published += res["total_candidate_nodes"]
         assert total_published == 135
 
-        # 幂等二跑：全部保持 already_published
+
         res_idempotent = audit_and_publish_subject(db, subject="math", reviewer_id="test_reviewer")
         assert res_idempotent["release_status"] == "already_published"
         assert res_idempotent["approved_now"] == 0
 
-        # 验证北京市中考全科专家 135 个节点专项定位全覆盖与 force_update_existing 快照刷新
+
         from shutong.taxonomy_audit import BEIJING_ZHONGKAO_EXPERT_NOTES, _load_candidates
         from shutong import models as m
         from sqlalchemy import select
@@ -404,7 +403,7 @@ def test_batch_review_and_full_taxonomy_audit_publish(client, admin_auth):
             for item in rel.snapshot["nodes"]
         )
 
-        # 验证管理端发布快照查询接口返回 200 且计数正确
+
         rel_api = client.get("/api/admin/knowledge/releases?subject=math", headers=admin_auth)
         assert rel_api.status_code == 200
         rel_list = rel_api.json()
@@ -459,10 +458,10 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
         ],
     )
 
-    # 1. 双令牌隔离：学生 Token 访问管理端诊断接口一律 403
+
     assert client.get("/api/admin/wrong-diagnostics?subject=math", headers=student_auth).status_code == 403
 
-    # 2. 学生做 2 题：第 1 题答对（满分），第 2 题答错（选 B）
+
     sess = client.post("/api/practice/sessions", json={"subject": "math", "target_count": 2}, headers=student_auth).json()
     q1 = sess["current_item"]
     att1 = client.post(
@@ -480,10 +479,10 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
     wrong_id = att2["id"]
     right_id = att1["id"]
 
-    # 反例：满分作答不可用于错因诊断
+
     assert client.get(f"/api/admin/wrong-diagnostics/{right_id}", headers=admin_auth).status_code == 422
 
-    # 3. 无引导对话前，管理端列表可见错题且允许手动触发分析
+
     monkeypatch.setenv("SHUTONG_AI_API_KEY", "test-deepseek-key")
     monkeypatch.setenv("SHUTONG_AI_BASE_URL", "https://api.deepseek.com")
 
@@ -497,7 +496,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
         def json(self):
             return {"model": "deepseek-chat", "choices": [{"message": {"content": self._content}}]}
 
-    # 3a. 反例：上游返回非 3 个方案 JSON -> 503 Fail-Closed
+
     class BadAnalysisClient:
         def __init__(self, *args, **kwargs):
             pass
@@ -515,7 +514,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
     fail_analyze = client.post(f"/api/admin/wrong-diagnostics/{wrong_id}/analyze", headers=admin_auth)
     assert fail_analyze.status_code == 503
 
-    # 4. 学生开启引导并多轮对话，验证对话及 sanitized_guard_triggered 落库
+
     tutor_replies = iter(["先把题目里的常数项看清楚，移项时符号怎么变化？", "对的，移到等号右侧后要变号。"])
 
     class GoodTutorClient:
@@ -535,7 +534,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
     ts = client.post(f"/api/tutor/attempts/{wrong_id}/start", headers=student_auth).json()
     client.post(f"/api/tutor/sessions/{ts['id']}/message", json={"content": "移项后我忘记变号了"}, headers=student_auth)
 
-    # 管理端列表与详情应能完整回放已保存的多轮引导对话
+
     list_res = client.get("/api/admin/wrong-diagnostics?subject=math", headers=admin_auth)
     assert list_res.status_code == 200
     rows = list_res.json()
@@ -550,7 +549,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
     assert len(detail_before.json()["tutor_turns"]) == 3
     assert detail_before.json()["tutor_turns"][1]["content"] == "移项后我忘记变号了"
 
-    # 反例：未生成诊断前不能直接选方案
+
     assert (
         client.post(
             f"/api/admin/wrong-diagnostics/{wrong_id}/select-solution",
@@ -560,7 +559,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
         == 404
     )
 
-    # 5. 管理端手动触发 AI 错因分析，返回真正原因 + 3 个可选方案并落库
+
     valid_analysis = {
         "cognitive_gap_type": "concept_confusion",
         "root_cause_summary": "学生对等式基本性质（移项变号本质）理解不牢，机械记忆移项步骤导致符号出错。",
@@ -611,7 +610,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
     assert adata["diagnosis"]["cognitive_gap_type"] == "concept_confusion"
     assert len(adata["diagnosis"]["solutions"]) == 3
 
-    # 6. 管理员选定方案 opt_2 + 备注，并验证 Level 2 透出到学生端 wrong-attempts（且不泄参考答案）
+
     assert client.post(
         f"/api/admin/wrong-diagnostics/{wrong_id}/select-solution",
         json={"option_id": "opt_9"},
@@ -627,7 +626,7 @@ def test_admin_wrong_diagnostics_and_level2_solution_loop(client, admin_auth, st
     assert selected.json()["diagnosis"]["selected_option_id"] == "opt_2"
     assert selected.json()["diagnosis"]["admin_note"] == "今晚先用红笔圈出移项符号练习 5 分钟"
 
-    # 学生端历史错题回顾透出 adopted_solution 与错答/正解对照（做题中与刚交卷仍不提前泄答）
+
     student_wrongs = client.get("/api/practice/wrong-attempts?subject=math", headers=student_auth)
     assert student_wrongs.status_code == 200
     wlist = student_wrongs.json()
@@ -713,7 +712,7 @@ def test_safe_stem_excerpt_preserves_latex_pairs():
 
 def test_knowledge_game_config_admin_control_and_student_isolation(client, admin_auth, student_auth):
     """正反例：管理端可配置各科双游戏开关/护盾/闭环与递增 reset_epoch，学生端只读且越权写返回 403。"""
-    # 默认值读取（学生端与管理端隔离凭据各自可访问对应只读接口）
+
     s_default = client.get("/api/knowledge/game-config", headers=student_auth)
     assert s_default.status_code == 200
     math_cfg = s_default.json()["subjects"]["math"]
@@ -722,7 +721,7 @@ def test_knowledge_game_config_admin_control_and_student_isolation(client, admin
     assert math_cfg["initial_shields"] == 3
     assert math_cfg["reset_epoch"] == 0
 
-    # 反例：学生令牌越权访问管理端接口或写入接口 -> 403；管理端令牌误用学生接口 -> 403
+
     assert client.get("/api/admin/knowledge/game-config", headers=student_auth).status_code == 403
     assert (
         client.put(
@@ -734,7 +733,7 @@ def test_knowledge_game_config_admin_control_and_student_isolation(client, admin
     )
     assert client.get("/api/knowledge/game-config", headers=admin_auth).status_code == 403
 
-    # 正例：管理端更新物理游戏配置并递增 reset_epoch
+
     updated = client.put(
         "/api/admin/knowledge/game-config/physics",
         json={
@@ -756,14 +755,14 @@ def test_knowledge_game_config_admin_control_and_student_isolation(client, admin
     assert body["practice_gate"] == "required"
     assert body["reset_epoch"] == 1
 
-    # 学生端实时可见更新，且其它学科保持隔离默认
+
     s_after = client.get("/api/knowledge/game-config", headers=student_auth)
     assert s_after.status_code == 200
     assert s_after.json()["subjects"]["physics"]["expedition_enabled"] is False
     assert s_after.json()["subjects"]["physics"]["reset_epoch"] == 1
     assert s_after.json()["subjects"]["math"]["expedition_enabled"] is True
 
-    # 反例：非法护盾数（4）或未知学科被 422 拦截
+
     assert (
         client.put(
             "/api/admin/knowledge/game-config/math",

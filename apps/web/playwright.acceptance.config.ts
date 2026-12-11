@@ -18,15 +18,15 @@ if (!root || !/^\/tmp\/pageboy-acceptance-[A-Za-z0-9]+$/.test(root) ||
 const servers = Array.isArray(base.webServer) ? base.webServer : []
 if (servers.length !== 3) throw new Error('E2E 服务拓扑已改变，需重新核验隔离配置')
 
-// Host RCA: headed WebKit + recording stalls at login; video-off preserves UI,
-// trace and step screenshots. Keep ordinary E2E and Chromium recording unchanged.
+
+
 const video = process.env.E2E_DEVICE === 'ipad' ? 'off' : 'retain-on-failure'
 
 export default defineConfig({
   ...base,
   testDir: './acceptance',
   testMatch: '**/cases/**/*.spec.ts',
-  // 不加载现有旅程种子；用例从全新临时库开始，业务操作走 UI。
+
   globalSetup: undefined,
   workers: 1,
   retries: 0,

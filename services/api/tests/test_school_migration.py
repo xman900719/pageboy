@@ -35,7 +35,7 @@ def test_school_tables_migration(tmp_path):
         'draft_reason',
         'draft_knowledge_candidates',
     } <= item_cols
-    # 唯一性可由 UNIQUE 约束或唯一索引任一形态承载（SQLite 反射两者皆可查）。
+
     constraints = inspector.get_unique_constraints('school_exam_items')
     unique_indexes = [index for index in inspector.get_indexes('school_exam_items') if index.get('unique')]
     enforcers = [dict(name=c['name'], column_names=c['column_names']) for c in constraints] + unique_indexes
@@ -57,7 +57,7 @@ def test_school_tables_migration(tmp_path):
 
     duplicate_label_raises()
 
-    # 校验 0012 -> 0011 及 0011 -> 0010 降级后再升回 head，字段增删与既往数据约束均完好。
+
     alembic('downgrade', '0011')
     cols_0011 = {col['name'] for col in inspect(engine).get_columns('school_exam_items')}
     assert 'draft_reason' not in cols_0011 and 'error_category' in cols_0011
@@ -72,8 +72,8 @@ def test_school_tables_migration(tmp_path):
     names = set(inspect(engine).get_table_names())
     assert 'school_exam_items' not in names and 'school_paper_attachments' not in names
     with engine.connect() as connection:
-        assert connection.scalar(text('SELECT count(*) FROM source_documents')) == 1  # 基础数据保留
-        assert connection.scalar(text('SELECT count(*) FROM school_exams')) == 1  # 0001 基础表行保留，仅 0004 新表被删
+        assert connection.scalar(text('SELECT count(*) FROM source_documents')) == 1
+        assert connection.scalar(text('SELECT count(*) FROM school_exams')) == 1
 
     alembic('upgrade', 'head')
     alembic('check')

@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from hashlib import sha256
 import json
 import os
@@ -20,7 +20,7 @@ import re
 from tempfile import NamedTemporaryFile
 from typing import Any, Protocol
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import models as m
@@ -29,7 +29,6 @@ from .home import (
     HomeIdentityError,
     assert_no_cross_environment_path,
     default_school_exams_dir,
-    get_env_home,
     normalize_environment,
     resolve_home_root,
 )
@@ -37,6 +36,7 @@ from .school_exam_headers import analyze_paper_bytes
 from .school_report_parser import classify_report_text
 from .school_exam_matcher import (
     ExamIdentity,
+    MatchResult,
     match_exam_identity,
     normalize_grade,
     reports_represent_same_exam,
@@ -76,8 +76,8 @@ class SchoolPaperSource(Protocol):
     def acquire(self, inbox: Path) -> list[Path]: ...
 
 
-# 仓库当前没有已审核、可合法自动获取的学校月考/期中/期末真实卷源。
-# 仅登记显式实现并通过授权审查的适配器；空表时 acquire 必须报告 SOURCE_NOT_CONFIGURED。
+
+
 REGISTERED_SOURCES: dict[str, SchoolPaperSource] = {}
 
 
@@ -640,7 +640,7 @@ def scan_local_papers(
             recognition = analyze_paper_bytes(data, media_type, path.name)
             report_kind, _ = classify_report_text(recognition.text_excerpt)
             if "分析报告册" in (recognition.text_excerpt or "") or report_kind == "exam_analysis_report":
-                # 分析报告册由报告扫描入口处理，绝不能当成单科试卷建档。
+
                 continue
             storage_key = files.write_blob(data)
             paper = m.SchoolExamPaper(

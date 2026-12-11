@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 开发/生产隔离自检（在开发用户下运行，只读）。任一项失败即退出码 1。
-#   bash scripts/check_env_isolation.sh
+
+
 set -uo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 home_root="${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}"
@@ -10,7 +10,7 @@ fail=0
 ok()   { echo "PASS  $1"; }
 bad()  { echo "FAIL  $1"; fail=1; }
 
-# 1. 开发/生产 Home 目录结构与权限隔离
+
 if [[ -d "$dev_home" && -f "$dev_home/home.json" ]]; then
   dev_perm="$(stat -c '%a:%U' "$dev_home")"
   if [[ "$dev_perm" == "700:$(id -un)" ]]; then
@@ -70,7 +70,7 @@ else
   bad "缺少 production Home 目录 ($prod_home)"
 fi
 
-# 2. 开发用户绝对不可读生产机密、数据与工作树
+
 for forbidden in \
   "$prod_home/env/prod.env" \
   "$prod_home/env/restic-password" \
@@ -86,14 +86,14 @@ for forbidden in \
   fi
 done
 
-# 3. 开发用户不在系统 docker 组（docker 组等同 root，可读生产卷）
-if id -nG "${USER:-$(id -un)}" | tr ' ' '\n' | grep -qx docker; then
+
+if id -nG "${USER:-$(id -un)}" | tr ' ' '\n' | grep -x docker >/dev/null; then
   bad "开发用户仍在 docker 组"
 else
   ok "开发用户不在 docker 组"
 fi
 
-# 4. 代码仓库内严禁残留数据库、机密、附件、课标原件或本地运行状态
+
 for f in \
   infra/.env \
   infra/.local \
@@ -108,7 +108,7 @@ for f in \
   fi
 done
 
-# 5. 开发/测试服务端口只能监听回环地址；生产入口 8180 不可由开发用户进程占用
+
 for port in 18765 5173 8000; do
   listen="$(ss -ltnH "sport = :$port" 2>/dev/null | awk '{print $4}')"
   if [[ -z "$listen" ]]; then ok "端口 $port 未监听"
@@ -116,7 +116,7 @@ for port in 18765 5173 8000; do
   else ok "端口 $port 仅回环"; fi
 done
 
-# 旧人工测试 Preview 端口已废弃；存在监听即视为遗留服务。
+
 legacy_4173="$(ss -ltnH "sport = :4173" 2>/dev/null | awk '{print $4}')"
 if [[ -n "$legacy_4173" ]]; then bad "端口 4173 已废弃但仍被占用：$legacy_4173"
 else ok "端口 4173 已禁用"; fi

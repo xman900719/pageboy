@@ -11,14 +11,14 @@ def build_physics_data():
     source_id = "MOE-2022-PHYSICS"
     subject = "physics"
     stage = "stage4"
-    pdf_offset = 7  # 印刷第1页对应 PDF 物理第8页，如印刷第9页对应PDF第16页
+    pdf_offset = 7
 
-    # 1. 物理课程标准全量条款集合 (覆盖 5 个一级主题、二级主题所有官方编号条文、必做实验与学业质量要求)
+
     clauses = [
-        # =========================================================================
-        # 一级主题 1：物质 (matter)
-        # =========================================================================
-        # --- 1.1 物质的形态和变化 ---
+
+
+
+
         {
             "clause_id": "cs:physics:2022:s4:matter:content_req:state_features:c01",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "matter",
@@ -72,7 +72,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.thermal.state"]
         },
 
-        # --- 1.2 物质的属性 ---
+
         {
             "clause_id": "cs:physics:2022:s4:matter:content_req:prop_physical:c05",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "matter",
@@ -126,7 +126,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.density"]
         },
 
-        # --- 1.3 物质的结构和物质世界的尺度 ---
+
         {
             "clause_id": "cs:physics:2022:s4:matter:content_req:molecule_atom:c09",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "matter",
@@ -179,7 +179,7 @@ def build_physics_data():
             "is_elective": False, "derived_requirement": "建立物质世界从微观粒子到宏观天体的宏大空间尺度观念",
             "review_status": "pending", "legacy_mappings": ["physics.mech.density"]
         },
-        # --- 物质学业要求 ---
+
         {
             "clause_id": "cs:physics:2022:s4:matter:acad_req:matter_overview:c13",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "matter",
@@ -194,10 +194,10 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.thermal.state", "physics.mech.density"]
         },
 
-        # =========================================================================
-        # 一级主题 2：运动和相互作用 (motion_energy)
-        # =========================================================================
-        # --- 2.1 多种多样的运动形式 ---
+
+
+
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:motion_relative:c14",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -238,7 +238,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.motion"]
         },
 
-        # --- 2.2 机械运动和力 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:length_time:c17",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -357,7 +357,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.buoyancy"]
         },
 
-        # --- 2.3 声和光 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:sound_produce:c26",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -437,7 +437,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.light.reflection_refraction"]
         },
 
-        # --- 2.4 电和磁 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:static_electricity:c32",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -516,7 +516,7 @@ def build_physics_data():
             "is_elective": False, "derived_requirement": "电磁波波速公式计算与现代无线通信科技应用常识",
             "review_status": "pending", "legacy_mappings": ["physics.elec.circuit", "physics.elec.magnetism"]
         },
-        # --- 运动和相互作用学业要求 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:acad_req:motion_overview:c38",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -531,10 +531,10 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.motion", "physics.mech.forces", "physics.sound"]
         },
 
-        # =========================================================================
-        # 一级主题 3：能量 (motion_energy)
-        # =========================================================================
-        # --- 3.1 能量、能量的转化和转移 ---
+
+
+
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:energy_forms:c39",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -575,7 +575,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.work"]
         },
 
-        # --- 3.2 机械能 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:mech_energy:c42",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -629,7 +629,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.work"]
         },
 
-        # --- 3.3 内能 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:internal_heat:c46",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -670,7 +670,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.thermal.heat"]
         },
 
-        # --- 3.4 电磁能 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:power_supply:c49",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -763,7 +763,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.elec.power"]
         },
 
-        # --- 3.5 能量守恒 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:energy_conservation:c56",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -804,7 +804,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.thermal.heat"]
         },
 
-        # --- 3.6 能源与可持续发展 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:content_req:energy_resources:c59",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -844,7 +844,7 @@ def build_physics_data():
             "is_elective": False, "derived_requirement": "太阳能利用形式、化石能源环境影响与低碳节能意识",
             "review_status": "pending", "legacy_mappings": ["physics.thermal.heat"]
         },
-        # --- 能量学业要求 ---
+
         {
             "clause_id": "cs:physics:2022:s4:motion_energy:acad_req:energy_overview:c62",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "motion_energy",
@@ -859,10 +859,10 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.mech.work", "physics.thermal.heat", "physics.elec.power"]
         },
 
-        # =========================================================================
-        # 一级主题 4：实验探究 (experiment)
-        # =========================================================================
-        # --- 4.1 测量类学生必做实验 (9 项) ---
+
+
+
+
         {
             "clause_id": "cs:physics:2022:s4:experiment:content_req:exp_mass:c63",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "experiment",
@@ -981,7 +981,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry", "physics.elec.ohm"]
         },
 
-        # --- 4.2 探究类学生必做实验 (12 项) ---
+
         {
             "clause_id": "cs:physics:2022:s4:experiment:content_req:inq_boiling:c72",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "experiment",
@@ -1138,7 +1138,7 @@ def build_physics_data():
             "is_elective": False, "derived_requirement": "探究电流与电压电阻关系（欧姆定律探究）必做实验",
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry", "physics.elec.ohm"]
         },
-        # --- 实验探究学业要求 ---
+
         {
             "clause_id": "cs:physics:2022:s4:experiment:acad_req:experiment_overview:c84",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "experiment",
@@ -1153,10 +1153,10 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry"]
         },
 
-        # =========================================================================
-        # 一级主题 5：跨学科实践 (comp_prac)
-        # =========================================================================
-        # --- 5.1 物理学与日常生活 ---
+
+
+
+
         {
             "clause_id": "cs:physics:2022:s4:comp_prac:content_req:daily_problem:c85",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "comp_prac",
@@ -1197,7 +1197,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry"]
         },
 
-        # --- 5.2 物理学与工程实践 ---
+
         {
             "clause_id": "cs:physics:2022:s4:comp_prac:content_req:eng_ancient:c88",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "comp_prac",
@@ -1238,7 +1238,7 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry"]
         },
 
-        # --- 5.3 物理学与社会发展 ---
+
         {
             "clause_id": "cs:physics:2022:s4:comp_prac:content_req:soc_energy:c91",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "comp_prac",
@@ -1278,7 +1278,7 @@ def build_physics_data():
             "is_elective": False, "derived_requirement": "知晓国家重大科技突破，传承科学家精神，厚植爱国情怀",
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry"]
         },
-        # --- 跨学科实践学业要求 ---
+
         {
             "clause_id": "cs:physics:2022:s4:comp_prac:acad_req:interdisciplinary_overview:c94",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "comp_prac",
@@ -1293,9 +1293,9 @@ def build_physics_data():
             "review_status": "pending", "legacy_mappings": ["physics.exp.inquiry"]
         },
 
-        # =========================================================================
-        # 五、学业质量标准 (academic quality standards)
-        # =========================================================================
+
+
+
         {
             "clause_id": "cs:physics:2022:s4:matter:acad_qual:physics_concept:c95",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "matter",
@@ -1353,9 +1353,9 @@ def build_physics_data():
     def filter_clauses(predicate):
         return [c["clause_id"] for c in clauses if predicate(c)]
 
-    # 2. 物理权威候选知识体系契约 (遵循课标真实架构，覆盖初中物理教学与中考诊断能力)
+
     candidates = [
-        # 一级领域 1：物质与微观结构
+
         {
             "code": "physics_cand.matter",
             "name": "物质与微观结构",
@@ -1412,7 +1412,7 @@ def build_physics_data():
             "legacy_mapping_codes": ["physics.mech.density"]
         },
 
-        # 一级领域 2：运动和相互作用
+
         {
             "code": "physics_cand.motion_interaction",
             "name": "运动和相互作用",
@@ -1591,7 +1591,7 @@ def build_physics_data():
             "legacy_mapping_codes": ["physics.elec.magnetism"]
         },
 
-        # 一级领域 3：能量与能源
+
         {
             "code": "physics_cand.energy",
             "name": "能量与能源",
@@ -1722,7 +1722,7 @@ def build_physics_data():
             "legacy_mapping_codes": ["physics.elec.power", "physics.thermal.heat"]
         },
 
-        # 一级领域 4：实验探究
+
         {
             "code": "physics_cand.experiment",
             "name": "物理实验与科学探究能力",
@@ -1774,7 +1774,7 @@ def build_physics_data():
             "legacy_mapping_codes": ["physics.exp.inquiry"]
         },
 
-        # 一级领域 5：跨学科实践
+
         {
             "code": "physics_cand.interdisciplinary",
             "name": "跨学科实践与现代工程技术",
@@ -1815,7 +1815,7 @@ def build_physics_data():
         }
     ]
 
-    # 3. 存量 21 个物理旧节点映射契约 (严格映射至新候选体系，详细演进理由与历史兼容保障)
+
     legacy_mappings = [
         {
             "legacy_code": "physics.acoustics_optics",

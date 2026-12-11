@@ -22,7 +22,7 @@ MAX_JSON = 1024 * 1024
 MAX_PDF = 35 * 1024 * 1024
 HEARTBEAT_TTL = 15
 REQUEST_TTL = 30
-WAIT_SECONDS = 480  # existing browser timeout is 420 seconds
+WAIT_SECONDS = 480
 VERSION = 1
 _REQUEST = re.compile(r"request-([0-9a-f]{32})\.json\Z")
 _ARTIFACT = re.compile(r"(?:request|claim|result)-[0-9a-f]{32}\.json\Z|[0-9a-f]{32}-[0-2]\.pdf\Z")
@@ -43,7 +43,7 @@ def check_root(root: Path) -> None:
 
 
 def _read(path: Path, limit: int) -> bytes:
-    # O_NONBLOCK prevents an unexpected FIFO from blocking the host worker.
+
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
@@ -63,7 +63,7 @@ def _read_json(path: Path) -> dict:
 
 
 def _write(path: Path, data: bytes) -> None:
-    # A fresh O_EXCL file followed by rename never follows a destination symlink.
+
     fd, name = tempfile.mkstemp(prefix=".exchange-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
@@ -165,7 +165,7 @@ def _publish(root: Path, key: str, bundle: dict, private: Path, max_exams: int, 
         if not re.fullmatch(r"K12100_[A-Z0-9_]{1,80}", code):
             code = "K12100_BROWSER_FAILED"
         clean_failures.append({**_metadata(row), "code": code, "reason": code})
-    # Publish the manifest last, only after every PDF has been written.
+
     _write_json(root / f"result-{key}.json", {"version": VERSION, "error": error,
         "bundle": {"status": "collected", "home_exams": clean_home, "downloads": out, "failures": clean_failures}})
 
@@ -187,7 +187,7 @@ def serve_once(root: Path, private_root: Path, downloader: Callable, *,
             os.replace(request, claim)
         except FileNotFoundError:
             continue
-        # Idle heartbeat is deliberately absent during a claimed job.
+
         (root / "heartbeat.json").unlink(missing_ok=True)
         error = "K12100_REPORT_EXCHANGE_INVALID"
         try:
@@ -292,8 +292,8 @@ def purge_stale(root: Path) -> None:
                 pass
 
 
-# Reflection packets use the same private request/claim/result channel as reports.
-# Only the fields consumed by incremental matching and local cropping may cross it.
+
+
 _REFLECTION_EXAM_FIELDS = ("examName", "exam_name", "title", "examDate", "exam_date",
                            "external_exam_id", "examId", "platformExamId", "externalExamId")
 _REFLECTION_QUESTION_FIELDS = ("id", "questionId", "questionName", "question_label", "titleType",

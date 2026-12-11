@@ -22,10 +22,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "services" / "api"))
 
-from sqlalchemy import delete, or_, select  # noqa: E402
-from shutong import models as m  # noqa: E402
-from shutong import private_files as files  # noqa: E402
-from shutong.database import make_engine, sessionmaker  # noqa: E402
+from sqlalchemy import delete, or_, select
+from shutong import models as m
+from shutong import private_files as files
+from shutong.database import make_engine, sessionmaker
 
 DEMO_KEYWORDS = ["虚构", "演示", "iPad 真机公式验收题源"]
 
@@ -55,14 +55,14 @@ def clean_demo_data(
     }
 
     with Session() as session:
-        # 1. 查找所有演示题源
+
         query_conditions = [m.SourceDocument.title.like(f"%{kw}%") for kw in DEMO_KEYWORDS]
         demo_sources = session.scalars(select(m.SourceDocument).where(or_(*query_conditions))).all()
         demo_source_ids = [s.id for s in demo_sources]
         counts["sources"] = len(demo_source_ids)
 
         if demo_source_ids:
-            # 2. 查找关联的题目与版本
+
             demo_questions = session.scalars(
                 select(m.Question).where(m.Question.source_document_id.in_(demo_source_ids))
             ).all()
@@ -79,7 +79,7 @@ def clean_demo_data(
             demo_version_ids = [v.id for v in demo_versions]
             counts["question_versions"] = len(demo_version_ids)
 
-            # 3. 查找关联的曝光与作答
+
             demo_exposures = (
                 session.scalars(
                     select(m.Exposure).where(m.Exposure.question_id.in_(demo_question_ids))
@@ -100,7 +100,7 @@ def clean_demo_data(
             demo_attempt_ids = [a.id for a in demo_attempts]
             counts["answer_attempts"] = len(demo_attempt_ids)
 
-            # 4. 查找关联的知识点链接与导入记录
+
             demo_links = (
                 session.scalars(
                     select(m.QuestionKnowledgeLink).where(
@@ -123,7 +123,7 @@ def clean_demo_data(
             )
             counts["imported_questions"] = len(demo_imported)
 
-            # 5. 查找审核记录与附件
+
             demo_reviews = session.scalars(
                 select(m.SourceReview).where(m.SourceReview.source_document_id.in_(demo_source_ids))
             ).all()
@@ -184,7 +184,7 @@ def clean_demo_data(
                     )
                     session.execute(delete(m.SourceDocument).where(m.SourceDocument.id.in_(demo_source_ids)))
 
-        # 6. 若启用 clean_test_traces，清理官方真题源下误传的未确认测试附件、补齐历史考点审核人并清理测试曝光/目标
+
         if clean_test_traces:
             official_sources = session.scalars(
                 select(m.SourceDocument).where(m.SourceDocument.source_class == "official_exam")
@@ -200,7 +200,7 @@ def clean_demo_data(
                     if att.id not in linked_att_ids and att.status != "confirmed":
                         stray_attachments.append(att)
                 if not dry_run:
-                    # 恢复已具备有效来源审核的官方真题源状态
+
                     has_applicable_review = session.scalar(
                         select(m.SourceReview.id)
                         .where(
@@ -222,7 +222,7 @@ def clean_demo_data(
                         pass
                     session.delete(att)
 
-            # 补齐存量历史考点（无 reviewer_id 的 approved 版本）的北京市中考全科专家审核记录
+
             legacy_vers = session.scalars(
                 select(m.KnowledgeNodeVersion).where(m.KnowledgeNodeVersion.reviewer_id.is_(None))
             ).all()
@@ -239,7 +239,7 @@ def clean_demo_data(
                     )
                     lv.reviewed_at = now_dt
 
-            # 清理开发测试留下的练习曝光、会话、AI引导与目标记录
+
             all_exps = session.scalars(select(m.Exposure.id)).all()
             all_goals = session.scalars(select(m.Goal.id)).all()
             counts["test_exposures_cleaned"] = len(all_exps)

@@ -41,7 +41,7 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
       const state = await post('/api/practice/sessions', sessionInput, student)
       sessionId = state.id
       let next = state
-      // Complete every planned item; only the reviewed synthetic subjective item targets this leaf.
+
       for (let i = 0; next.current_item && i < 20; i++) {
         const current = next.current_item
         const attempt = await post('/api/practice/attempts', {
@@ -65,7 +65,7 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
       expect(attempts).toContainEqual(expect.objectContaining({ id: attemptId, earned_points: null,
         self_assessment: expect.objectContaining({ id: assessmentId, self_earned_points: 4, scoring_origin: 'self_assessment' }) }))
       expect((await (await request.get('/api/growth/status?subject=math', { headers: student })).json()).progress_records).toEqual([])
-      // A new training session preserves the same goal and source anchors without replacing the first.
+
       expect((await post('/api/practice/sessions', sessionInput, student)).id).not.toBe(sessionId)
     }
   }
@@ -129,7 +129,7 @@ test('P1 可比性审核从真实界面持久化并在撤销后移除成长战�
     else await expect(results).not.toContainText('本次表现提高')
   }
   await checkStudent(studentPage, true)
-  // A fresh navigation must read the committed review rather than component memory.
+
   panel = await openAdmin()
   await panel.locator('.cmp-history-collapse > summary').click()
   await panel.locator('article').filter({ hasText: '确认可比 · owner' }).getByRole('button', { name: '复核／撤销此记录' }).click()

@@ -122,7 +122,7 @@ watch(() => props.client, load, { immediate: true })
         <h2>道法教材索引与个人标注</h2>
         <p class="card-sub">{{ publisherLine }}</p>
       </div>
-      <!-- F03：紧凑动态教材更新状态条，保留既有更新入口与需求，不硬编码出版结论 -->
+
       <section aria-label="后续教材更新入口" class="tb-update-bar">
         <span class="small muted">{{ unpublishedSummaryText }}</span>
         <button
@@ -156,7 +156,7 @@ watch(() => props.client, load, { immediate: true })
       <p v-if="selectedBook?.source_completeness === 'incomplete'" class="small muted">此册版本信息待核：{{ selectedBook.missing_source_parts?.join('；') }}。已核实的课节内容及索引可用。</p>
 
       <div class="wb-split-panel">
-        <!-- 左侧：局部滚动已核实目录列表 -->
+
         <div class="wb-list-col" aria-label="已核实教材目录">
           <p v-if="!entries.length" class="muted small">暂无符合筛选条件的已核实索引。未收录的页码和知识点关联不足以判断。</p>
           <button
@@ -186,7 +186,7 @@ watch(() => props.client, load, { immediate: true })
           </section>
         </div>
 
-        <!-- 右侧：当前选中条目详情与个人标注表单 -->
+
         <div class="wb-detail-col">
           <form v-if="selectedEntry || annotations[selected]" class="goal-form tb-detail-form" aria-label="个人教材标注" @submit.prevent="save">
             <div class="tb-detail-head">

@@ -27,10 +27,10 @@ def test_repeat_does_not_inflate_evidence():
     assert summarize([e,e])[0]["sample_size"] == 1
 
 
-# ---- ST-005 增补：compare_validation 边界（全部虚构测试数据；实现落地前为红） ----
+
 
 def val_evidence(id, knowledge_id="k", correct=True, independent=True, first=True, max_points=1.0):
-    # 复用本文件既有 evidence() 助手形态，局部扩展 knowledge_id（不改动上方既有助手）。
+
     return Evidence(source_event_id=id, question_version_id=id, knowledge_id=knowledge_id, earned_points=max_points if correct else 0.0, max_points=max_points, independent=independent, is_first_exposure=first)
 
 def test_validation_empty_is_cannot_compare():
@@ -64,13 +64,13 @@ def test_validation_insufficient_baseline_side():
     assert r["comparable"] is False
 
 def test_validation_improved_on_comparable_scope():
-    baseline = [val_evidence(f"b{i}", correct=False) for i in range(3)]  # 观察率 0
-    retest = [val_evidence(f"r{i}") for i in range(3)]  # 观察率 1
+    baseline = [val_evidence(f"b{i}", correct=False) for i in range(3)]
+    retest = [val_evidence(f"r{i}") for i in range(3)]
     r = compare_validation(baseline, retest)
     assert r["verdict"] == "IMPROVED_ON_COMPARABLE_SCOPE"
     assert r["comparable"] is True
     assert r["score_prediction"] is None
-    assert r["disclaimer"]  # 小样本对比必须有免责声明，且不得是涨分宣称
+    assert r["disclaimer"]
     entry = r["knowledge"][0]
     assert entry["knowledge_id"] == "k"
     assert entry["verdict"] == "improved"
@@ -79,9 +79,9 @@ def test_validation_improved_on_comparable_scope():
 
 def test_validation_no_improvement_not_overstated():
     baseline = [val_evidence(f"b{i}") for i in range(3)]
-    retest = [val_evidence(f"r{i}") for i in range(3)]  # 两侧观察率相等
+    retest = [val_evidence(f"r{i}") for i in range(3)]
     r = compare_validation(baseline, retest)
-    assert r["knowledge"][0]["verdict"] == "no_improvement"  # 相等不得宣称 improved
+    assert r["knowledge"][0]["verdict"] == "no_improvement"
     assert r["verdict"] == "NO_OBSERVED_IMPROVEMENT"
     assert r["comparable"] is True
     assert r["score_prediction"] is None
@@ -89,24 +89,24 @@ def test_validation_no_improvement_not_overstated():
 def test_validation_filters_non_independent_and_repeats():
     baseline_k = [
         val_evidence("b0", correct=False), val_evidence("b1", correct=False), val_evidence("b2", correct=False),
-        val_evidence("b2", correct=False),  # 同 question_version_id 重复提交：去重，不得膨胀样本
-        val_evidence("hinted", correct=True, independent=False),  # 带提示作答：非独立，必须过滤
-        val_evidence("zero", correct=False, max_points=0),  # max_points<=0：与 summarize 同纪律过滤
+        val_evidence("b2", correct=False),
+        val_evidence("hinted", correct=True, independent=False),
+        val_evidence("zero", correct=False, max_points=0),
     ]
     retest_k = [
         val_evidence("r0"), val_evidence("r1"), val_evidence("r2"),
-        val_evidence("r1"),  # 重复条目：去重后 retest_items 仍为 3
+        val_evidence("r1"),
     ]
-    baseline_only = [val_evidence(f"o{i}", knowledge_id="k.only") for i in range(3)]  # 仅一侧存在且够量
+    baseline_only = [val_evidence(f"o{i}", knowledge_id="k.only") for i in range(3)]
     r = compare_validation(baseline_k + baseline_only, retest_k)
     by_id = {e["knowledge_id"]: e for e in r["knowledge"]}
     assert set(by_id) == {"k", "k.only"}
     entry = by_id["k"]
     assert entry["verdict"] == "improved"
     assert entry["baseline_items"] == 3 and entry["retest_items"] == 3
-    assert entry["baseline_rate"] == 0 and entry["retest_rate"] == 1  # 混入提示/重复条目会改变观察率
+    assert entry["baseline_rate"] == 0 and entry["retest_rate"] == 1
     only = by_id["k.only"]
-    assert only["verdict"] == "cannot_compare"  # 单侧样本充足仍不可比
+    assert only["verdict"] == "cannot_compare"
     assert only["reason"] == "insufficient_retest"
     assert r["comparable"] is True
 
@@ -117,15 +117,15 @@ def test_validation_mixed_knowledge_scopes():
     thin_retest = [val_evidence("tr0", knowledge_id="k.thin")]
     r = compare_validation(gap_base + thin_base, gap_retest + thin_retest)
     assert r["comparable"] is True
-    assert r["verdict"] == "IMPROVED_ON_COMPARABLE_SCOPE"  # 总判决只由可比范围决定
-    assert [e["knowledge_id"] for e in r["knowledge"]] == ["k.gap", "k.thin"]  # knowledge 按 id 排序
+    assert r["verdict"] == "IMPROVED_ON_COMPARABLE_SCOPE"
+    assert [e["knowledge_id"] for e in r["knowledge"]] == ["k.gap", "k.thin"]
     assert r["knowledge"][0]["verdict"] == "improved"
     thin = r["knowledge"][1]
     assert thin["verdict"] == "cannot_compare"
     assert thin["reason"] == "insufficient_retest"
 
 
-# ---- 学校考试错误分析与跨场次对比纯函数测试（全部虚构测试数据） ----
+
 
 def _exam_meta(exam_id="ex-cur", subject="math", title="虚构测试数据：十月月考", exam_date="2026-10-15",
                earned_points=82.0, max_points=100.0, confirmed_by_user=True):
@@ -157,7 +157,7 @@ def _school_item(item_id, label, knowledge_id, earned, max_pts, confirmed=True,
 
 
 def test_school_error_analysis_totals_only_and_unconfirmed_drafts():
-    # 反例 1：仅录总分无逐题明细 -> insufficient_items，绝不凭空推算考点
+
     r = analyze_school_exam_errors(_exam_meta(earned_points=85.0), [], [])
     assert r["status"] == "insufficient_items"
     assert r["overview"]["paper_lost_points"] == 15.0
@@ -165,7 +165,7 @@ def test_school_error_analysis_totals_only_and_unconfirmed_drafts():
     assert r["by_category"] == []
     assert r["by_knowledge"] == []
 
-    # 反例 2：未确认总分的归档场次，不虚构 paper_lost_points；仅有未确认 OCR 草稿亦不进正式统计
+
     drafts = [_school_item("d1", "第1题", "math.geom", 1.0, 4.0, confirmed=False, error_category="concept")]
     r_draft = analyze_school_exam_errors(
         _exam_meta(earned_points=0.0, confirmed_by_user=False),
@@ -231,7 +231,7 @@ def test_school_error_analysis_single_cross_and_recurring():
     assert ov["confirmed_item_count"] == 4
     assert ov["lost_item_count"] == 3
     assert ov["unconfirmed_draft_count"] == 1
-    assert ov["itemized_lost_points"] == 11.0  # 4 + 2 + 5
+    assert ov["itemized_lost_points"] == 11.0
     assert ov["paper_lost_points"] == 18.0
     assert ov["unaccounted_lost_points"] == 7.0
     assert ov["categorized_item_count"] == 2
@@ -239,23 +239,23 @@ def test_school_error_analysis_single_cross_and_recurring():
     assert ov["primary_error_category"] == "concept"
     assert ov["primary_knowledge_id"] == "math.geo"
 
-    # 错因分布：第22题未归类失5分、concept失4分、calculation失2分
+
     cats = {c["category"]: c for c in r["by_category"]}
     assert cats["uncategorized"]["lost_points"] == 5.0
     assert cats["concept"]["lost_points"] == 4.0
     assert cats["calculation"]["lost_points"] == 2.0
 
-    # 知识点交叉诊断
+
     by_kid = {k["knowledge_id"]: k for k in r["by_knowledge"]}
     assert set(by_kid) == {"math.geo", "math.eq", "math.calc"}
-    assert by_kid["math.eq"]["item_count"] == 2  # 含第5题满分3/3与第18题1/5
+    assert by_kid["math.eq"]["item_count"] == 2
     assert by_kid["math.eq"]["lost_item_count"] == 1
-    assert by_kid["math.eq"]["exam_observed_rate"] == 0.5  # (3+1)/(3+5)
+    assert by_kid["math.eq"]["exam_observed_rate"] == 0.5
     assert by_kid["math.eq"]["diagnosis_tag"] == "double_weak"
     assert by_kid["math.calc"]["diagnosis_tag"] == "exam_slip"
     assert by_kid["math.geo"]["diagnosis_tag"] == "blind_spot"
 
-    # 同科历次顽固失分点（>=2场）：math.eq (ex-cur + ex-past-1, 本场再犯), math.old (ex-past-1 + ex-past-2, 非本场)
+
     assert [rk["knowledge_id"] for rk in r["recurring_knowledge"]] == ["math.eq", "math.old"]
     assert r["recurring_knowledge"][0]["repeat_in_current_exam"] is True
     assert r["recurring_knowledge"][0]["total_lost_points"] == 6.0

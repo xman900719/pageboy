@@ -17,8 +17,8 @@ function sourceId(value) {
   return String(value).trim()
 }
 
-// Match a unique structured exam AND a unique independently identified DOM card.
-// Never assign a source date or ID from the requested identity.
+
+
 export function selectExactReflectionCard(rows, cardTexts, args) {
   const name = identity(args.examKeyword)
   const day = args.examDate

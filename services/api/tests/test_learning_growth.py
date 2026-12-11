@@ -1,7 +1,7 @@
 """P1 isolated temporary database tests; all records are 虚构测试数据."""
 from datetime import date
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from shutong import models as m
 from shutong.database import Base, get_db

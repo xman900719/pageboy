@@ -1,4 +1,4 @@
-// Runtime-generated synthetic data; only called by Playwright's isolated temporary API.
+
 import { expect, type APIRequestContext } from '@playwright/test'
 import { syntheticPaper } from '../acceptance/fixtures/synthetic-pdf'
 

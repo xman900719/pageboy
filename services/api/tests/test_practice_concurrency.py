@@ -39,7 +39,7 @@ def postgres_engine():
     finally:
         engine.dispose()
         with admin.begin() as connection:
-            # 只清理本测试创建的随机 schema，不操作已有表或数据库。
+
             connection.execute(text(f'DROP SCHEMA {schema} CASCADE'))
         admin.dispose()
 
@@ -69,7 +69,7 @@ def practice_server(postgres_engine, monkeypatch):
         assert server.started, '临时 HTTP 服务未启动'
         admin_headers = {'Authorization': f'Bearer {admin_token}'}
         student_headers = {'Authorization': f'Bearer {student_token}'}
-        # Exercise the real authorization boundary before any race.
+
         with httpx.Client(base_url=base_url, timeout=45, trust_env=False) as client:
             denied = client.get('/api/practice/next?subject=math', headers=admin_headers)
             assert denied.status_code == 403
@@ -86,7 +86,7 @@ def practice_server(postgres_engine, monkeypatch):
 
 
 def make_gate(needed, pids, lock):
-    # 一次性门：作答失败后的重查会再次触发钩子，循环 Barrier 会卡死，Event 只开一次。
+
     gate = Event(); state = {'count': 0}
     def wait(statement, pid):
         with lock:

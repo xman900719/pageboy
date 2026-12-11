@@ -30,7 +30,7 @@ export interface StepFlowContext {
   statusTone?: 'good' | 'wait' | 'bad' | 'mid' | 'subtle'
 }
 
-/** 根据前置条件解析当前应激活的合法步骤 ID，防止停留在未解锁或不存在的步骤。 */
+
 export function resolveActiveStepId(
   steps: readonly StepDefinition[],
   requestedId?: string | null,
@@ -44,7 +44,7 @@ export function resolveActiveStepId(
   return (firstUnlocked ?? steps[0]).id
 }
 
-/** 方式 A 严格锁步点击判定：前置未满时拦截切换并返回明确解锁引导文案。 */
+
 export function evaluateStepClick(
   steps: readonly StepDefinition[],
   targetId: string,

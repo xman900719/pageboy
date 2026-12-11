@@ -11,11 +11,11 @@ def build_chinese_data():
     source_id = "MOE-2022-CHINESE"
     subject = "chinese"
     stage = "stage4"
-    pdf_offset = 7  # 印刷第1页对应 PDF 物理第8页
+    pdf_offset = 7
 
-    # 1. 语文课程标准第四学段全量条款集合 (覆盖六大学习任务群、学段目标与第四学段学业质量标准)
+
     clauses = [
-        # --- 课程目标·学段要求（第四学段 7~9年级）---
+
         {
             "clause_id": "cs:chinese:2022:s4:lang_usage:goals:character_accumulation:c00a",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -43,7 +43,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.base.character", "chinese.base.calligraphy"]
         },
 
-        # --- 基础型学习任务群：语言文字积累与梳理 ---
+
         {
             "clause_id": "cs:chinese:2022:s4:lang_usage:content_req:phonetics:c01",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -136,7 +136,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.base.comprehensive"]
         },
 
-        # --- 发展型学习任务群 1：实用性阅读与交流 ---
+
         {
             "clause_id": "cs:chinese:2022:s4:reading:content_req:informative:c08",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -177,7 +177,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.reading.non_continuous"]
         },
 
-        # --- 发展型学习任务群 2：文学阅读与创意表达 ---
+
         {
             "clause_id": "cs:chinese:2022:s4:reading:content_req:narrative_plot:c11",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -257,7 +257,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.writing.composition"]
         },
 
-        # --- 发展型学习任务群 3：思辨性阅读与表达 ---
+
         {
             "clause_id": "cs:chinese:2022:s4:reading:content_req:argument_claim:c17",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -311,7 +311,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.reading.argumentative"]
         },
 
-        # --- 拓展型学习任务群 1：整本书阅读 ---
+
         {
             "clause_id": "cs:chinese:2022:s4:reading:content_req:whole_book_reading:c21",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -326,7 +326,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.reading.literary"]
         },
 
-        # --- 拓展型学习任务群 2：跨学科学习 (第四学段 5 条全集) ---
+
         {
             "clause_id": "cs:chinese:2022:s4:comp_prac:content_req:interdisciplinary_science:c22",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "comp_prac",
@@ -393,7 +393,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.base.comprehensive"]
         },
 
-        # --- 古诗文与文言文阅读（依据课程目标与附录推荐篇目）---
+
         {
             "clause_id": "cs:chinese:2022:s4:reading:content_req:poetry_dictation:c27",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -447,7 +447,7 @@ def build_chinese_data():
             "review_status": "pending", "legacy_mappings": ["chinese.ancient.prose_content"]
         },
 
-        # --- 学业质量标准（第四学段）---
+
         {
             "clause_id": "cs:chinese:2022:s4:lang_usage:academic_req:chinese_eval:c31",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -463,12 +463,12 @@ def build_chinese_data():
         }
     ]
 
-    # 2. 语文初中候选知识点体系 (25 个节点，基于任务群独立推导，层级严密无环)
+
     def filter_clauses(cond):
         return [c["clause_id"] for c in clauses if cond(c)]
 
     candidates = [
-        # 一级领域 1：基础型任务群·语言文字积累与基础运用
+
         {
             "code": "chinese_cand.base_accumulation",
             "name": "语言文字积累与基础运用",
@@ -559,7 +559,7 @@ def build_chinese_data():
             "legacy_mappings": ["chinese.base.comprehensive"]
         },
 
-        # 一级领域 2：发展型任务群·古诗文阅读与传统文化
+
         {
             "code": "chinese_cand.classical_literature",
             "name": "古诗文阅读与传统文化",
@@ -621,7 +621,7 @@ def build_chinese_data():
             "legacy_mappings": ["chinese.ancient.prose_content"]
         },
 
-        # 一级领域 3：现代文多文本阅读与整本书阅读
+
         {
             "code": "chinese_cand.modern_reading",
             "name": "现代文多文本阅读与整本书阅读",
@@ -713,7 +713,7 @@ def build_chinese_data():
             "legacy_mappings": ["chinese.reading.literary"]
         },
 
-        # 一级领域 4：表达交流与写作素养
+
         {
             "code": "chinese_cand.composition_expression",
             "name": "表达交流与写作素养",
@@ -746,7 +746,7 @@ def build_chinese_data():
         }
     ]
 
-    # 3. 存量 18 个语文旧节点映射契约 (严格映射至新候选体系，详细演进理由与历史兼容保障)
+
     legacy_mappings = [
         {
             "legacy_code": "chinese.base",

@@ -15,7 +15,7 @@ FIELDS = {
 }
 
 def upgrade():
-    # 0001 historically uses current metadata on fresh databases, so add only missing columns.
+
     for table, fields in FIELDS.items():
         existing = {c['name'] for c in sa.inspect(op.get_bind()).get_columns(table)}
         for name, kind in fields:

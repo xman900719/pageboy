@@ -32,7 +32,7 @@ from shutong.database import make_engine, sessionmaker
 from shutong.main import save_school_paper
 from shutong.private_files import DOCX_MEDIA_TYPE
 
-# 校考支持科目及中文显示名
+
 SUBJECT_NAMES: dict[str, str] = {
     "math": "数学",
     "physics": "物理",
@@ -41,7 +41,7 @@ SUBJECT_NAMES: dict[str, str] = {
     "ethics": "道法",
 }
 
-# 各科默认满分（可通过 --max-points 覆盖）
+
 DEFAULT_MAX_POINTS: dict[str, float] = {
     "math": 100.0,
     "chinese": 100.0,
@@ -50,7 +50,7 @@ DEFAULT_MAX_POINTS: dict[str, float] = {
     "ethics": 50.0,
 }
 
-# 支持上传的校考文档媒体类型
+
 EXT_MEDIA_TYPES: dict[str, str] = {
     ".pdf": "application/pdf",
     ".docx": DOCX_MEDIA_TYPE,
@@ -59,7 +59,7 @@ EXT_MEDIA_TYPES: dict[str, str] = {
     ".jpeg": "image/jpeg",
 }
 
-# 文件名关键字到科目的映射（按匹配优先级排序）
+
 SUBJECT_KEYWORDS: list[tuple[tuple[str, ...], str]] = [
     (("数学",), "math"),
     (("物理",), "physics"),
@@ -142,7 +142,7 @@ def build_plan_from_dir(
     """扫描本地目录并生成按科目分组的幂等导入计划。"""
     if not directory.is_dir():
         raise FileNotFoundError(f"目标目录不存在: {directory}")
-    # 校验日期格式合法性
+
     date.fromisoformat(exam_date)
 
     max_map = {**DEFAULT_MAX_POINTS, **(max_points_map or {})}
@@ -356,7 +356,7 @@ def import_via_api(
         return stats
 
     base = api_url.rstrip("/")
-    # 先校验管理令牌有效性
+
     _http_json(f"{base}/api/admin/verify", token=token, method="GET")
 
     for plan in plans:

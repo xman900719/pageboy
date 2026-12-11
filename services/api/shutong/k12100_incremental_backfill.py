@@ -383,7 +383,7 @@ def run_incremental_backfill(
         else:
             skipped_unchanged += 1
 
-    # 同时对已有条目标记英语听口 scope_excluded（不依赖外部采集包）
+
     for it in items:
         if is_scope_excluded_label(exam.subject, it.question_label) and not it.scope_excluded:
             if not dry_run:

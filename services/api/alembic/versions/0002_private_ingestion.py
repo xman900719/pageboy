@@ -46,7 +46,7 @@ def upgrade():
 
 
 def downgrade():
-    # 仅用于隔离开发库；实际导入数据应采用保留数据的应用回退。
+
     op.drop_table("imported_questions")
     op.drop_table("source_attachments")
     op.drop_table("source_reviews")

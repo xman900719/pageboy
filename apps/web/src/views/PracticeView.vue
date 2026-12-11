@@ -83,7 +83,7 @@ function saveActiveSessionId(sub: Subject, id: string | null) {
     if (id) window.sessionStorage.setItem(key, id)
     else window.sessionStorage.removeItem(key)
   } catch {
-    // 忽略无痕模式或存储受限
+
   }
 }
 
@@ -107,7 +107,7 @@ async function loadContext() {
     recentWrong.value = wrongs
     attempts.value = atts
 
-    // 刷新页面后如仍有未完成的同会话 ID，只读恢复进度，不重复消耗未见题曝光。
+
     if (!session.value && !completion.value) {
       const savedId = readActiveSessionId(props.subject)
       if (savedId) {
@@ -169,7 +169,7 @@ function clearEffectiveFocus() {
 function handleAttemptSubmitted(record: AttemptResult) {
   currentAnswered.value = true
   if (session.value) {
-    // 刷新后端会话已完成计数与槽位状态，保留当前题卡完整反馈视图
+
     void props.client.attempts(props.subject).then(rows => {
       attempts.value = rows
     })
@@ -254,7 +254,7 @@ watch(
     <button type="button" class="back-link-btn" @click="emit('goView', 'home')">
       ‹ 返回学习
     </button>
-    <!-- 1. 练习编排工作区（未开练且未刚结算时显示；日常练习错题已统一归入「复盘」模块） -->
+
     <template v-if="!session && !completion">
         <section class="card practice-lobby" aria-label="智能综合练习编排">
           <div class="card-head">
@@ -398,7 +398,7 @@ watch(
         </div>
     </template>
 
-    <!-- 2. 进行中练习会话 -->
+
     <template v-if="session">
       <section class="card session-bar" aria-label="本轮练习进度">
         <div class="session-head">
@@ -516,7 +516,7 @@ watch(
       </section>
     </template>
 
-    <!-- 3. 练习完成结算 + AI 错题引导区 -->
+
     <section v-if="completion" class="card completion-card" aria-label="本轮练习结算与错题讲解">
       <div class="card-head">
         <div>
@@ -573,7 +573,7 @@ watch(
       </div>
     </section>
 
-    <!-- 4. 作答溯源记录（默认折叠为单行面板，保留可访问 region 供练习大厅与结算复核） -->
+
     <section
       v-if="!session && attempts.length > 0"
       aria-label="作答溯源记录"

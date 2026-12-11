@@ -44,6 +44,6 @@ def upgrade():
 
 
 def downgrade():
-    # 仅用于隔离开发库（删两表）；实际校卷数据回退须保留数据的应用级处理。
+
     op.drop_table("school_paper_attachments")
     op.drop_table("school_exam_items")

@@ -95,7 +95,7 @@ async function handleError(cause: unknown) {
   if (disposed) return
   error.value = describeError(cause)
   if (cause instanceof ApiError && cause.status === 409 && session.value) {
-    try { accept(await props.client.p2Session(session.value.id)) } catch { /* Preserve the original conflict. */ }
+    try { accept(await props.client.p2Session(session.value.id)) } catch {   }
     error.value += '；已重新读取会话，请确认状态后重试。'
   }
 }
@@ -323,13 +323,13 @@ onBeforeUnmount(() => {
   generation++
   clearInterval(timer)
   document.removeEventListener('visibilitychange', visibilityChanged)
-  // A best-effort exit pause; an interrupted request still has a server-side lease capped at 30s.
+
   void serial(async () => {
     if (session.value?.status !== 'active') return
     try {
       await flushDrafts()
       if (session.value?.status === 'active') await props.client.p2Action(session.value.id, 'pause', session.value.revision)
-    } catch { /* A client-only draft must never be reported as persisted. */ }
+    } catch {   }
   })
 })
 </script>

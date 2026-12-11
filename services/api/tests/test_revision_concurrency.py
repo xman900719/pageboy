@@ -38,7 +38,7 @@ def postgres_engine():
     finally:
         engine.dispose()
         with admin.begin() as connection:
-            # 只清理本测试创建的随机 schema，不操作已有表或数据库。
+
             connection.execute(text(f'DROP SCHEMA {schema} CASCADE'))
         admin.dispose()
 
@@ -68,7 +68,7 @@ def revision_server(postgres_engine, monkeypatch):
         assert server.started, '临时 HTTP 服务未启动'
         admin_headers = {'Authorization': f'Bearer {admin_token}'}
         student_headers = {'Authorization': f'Bearer {student_token}'}
-        # Exercise the real authorization boundary before any race.
+
         with httpx.Client(base_url=base_url, timeout=45, trust_env=False) as client:
             denied = client.get('/api/practice/next?subject=math', headers=admin_headers)
             assert denied.status_code == 403
@@ -126,7 +126,7 @@ def test_concurrent_revisions(postgres_engine, revision_server, synchronize_read
         if 'max(question_versions.version)' in statement:
             with lock:
                 pids.add(connection.connection.driver_connection.info.backend_pid)
-            # 查询和返回结果完全来自 PostgreSQL，仅在读后阻挡写入。
+
             if synchronize_reads:
                 reads.wait(timeout=20)
 
@@ -168,7 +168,7 @@ def test_concurrent_revisions(postgres_engine, revision_server, synchronize_read
             assert row.status == 'draft' and not row.reviewed_by_human and row.published_at is None
     assert history() == before
 
-    # 冲突请求重新提交后逐一成功，且不遗留失败事务或编号空洞。
+
     with httpx.Client(base_url=base_url, headers=admin_headers, timeout=45, trust_env=False) as client:
         for index in rejected:
             response = client.post(f'/api/admin/questions/{old_id}/revisions', json={

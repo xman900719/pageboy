@@ -18,15 +18,15 @@ const value = ref('')
 const busy = ref(false)
 const error = ref('')
 const visible = ref(false)
-// 默认不勾选，学生端必须由用户主动勾选才持久化；管理端不支持记住
+
 const remember = ref(false)
 
 onMounted(() => {
-  // 清理废弃的旧版全局凭据键，避免历史管理员凭据残留
+
   try {
     localStorage.removeItem('shutong.token')
   } catch {
-    // 忽略异常
+
   }
 })
 

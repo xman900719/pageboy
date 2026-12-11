@@ -5,7 +5,7 @@ def test_health_live_defaults_to_dev(client):
     r = client.get("/health/live")
     assert r.status_code == 200
     assert r.json()["status"] == "alive"
-    assert r.json()["app_revision"] == "dev"  # 缺省不得包装成具体版本
+    assert r.json()["app_revision"] == "dev"
 
 
 def test_health_live_reports_build_revision(client, monkeypatch):
@@ -16,7 +16,7 @@ def test_health_live_reports_build_revision(client, monkeypatch):
 
 
 def test_health_live_env_defaults_to_dev(client):
-    assert client.get("/health/live").json()["env"] == "dev"  # 缺省不得冒充 prod
+    assert client.get("/health/live").json()["env"] == "dev"
 
 
 def test_health_live_reports_env(client, monkeypatch):

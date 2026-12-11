@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# 一键生产发布与验证脚本（在开发用户 xc 下执行；保留 xc ↔ shutong-prod 双用户安全隔离）。
-#
-# 三阶段流程：
-#   阶段 A（开发用户 xc）：分支/工作区/隔离预检 → 推送 release.git
-#   阶段 B（单次 sudo -iu shutong-prod）：env 与课标预检 → R2 联合备份 → git pull → deploy.sh --web → alembic/taxonomy_audit
-#   阶段 C（退回开发用户 xc）：线上环回探针（app_revision/ready/静态资源/CF-Ray 403）与环境隔离复检
-#
-# 用法：
-#   bash scripts/release_prod.sh --approve-sha=<完整SHA>  # 正式发布必须有独立授权
-#   bash scripts/release_prod.sh --dry-run   # 仅执行开发侧预检、打印发布命令并探测当前线上状态
-#   bash scripts/release_prod.sh --approve-sha=<完整SHA>
+
+
+
+
+
+
+
+
+
+
+
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -76,7 +76,7 @@ verify_prod_http() {
   echo "静态入口资源：main=$main_js (200), admin=$admin_js (200)"
 }
 
-# 禁止在 root 或 shutong-prod 下直接运行开发侧脚本
+
 current_user="$(id -un)"
 [[ "$current_user" != "root" && "$current_user" != "shutong-prod" ]] || \
   fail "请使用开发用户（xc）在开发仓库运行本脚本，切勿以 $current_user 直接运行"
@@ -119,8 +119,8 @@ log "阶段 A · 推送单向发布仓库 ($release_git)"
 git -C "$repo_root" push "$release_git" HEAD:refs/heads/release
 
 log "阶段 B · 切入 shutong-prod 执行 R2 备份、部署与知识体系核对"
-# 通过命令行参数传入脚本，保持 stdin 连接 TTY 以便 sudo 正常提示输入口令
-# Avoid sudo -i: it re-parses the multiline command through the login shell.
+
+
 sudo -u shutong-prod -H -- /bin/bash -l -ceu '
   prod_home="$1"
   expected_sha="$2"

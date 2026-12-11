@@ -1,4 +1,4 @@
-import hashlib, json, io, tarfile, tempfile, unittest, os
+import hashlib, json, io, tarfile, tempfile, unittest
 from pathlib import Path
 import exam_bank_backup as b
 

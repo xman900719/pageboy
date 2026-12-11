@@ -136,7 +136,7 @@ def get_evidence(
             )
         )
     if include_school_items:
-        # 已人工确认的校卷逐题得分并入证据（合成键按 item 独立计数）；总分行永不折算（INV-05）。
+
         school_rows = db.execute(
             select(m.SchoolExamItem, m.SchoolExam).where(
                 m.SchoolExam.id == m.SchoolExamItem.school_exam_id,
@@ -1700,7 +1700,7 @@ def submit_student_school_exam_reflection(
     if item.earned_points >= item.max_points:
         raise HTTPException(status_code=422, detail="FULL_SCORE_ITEM_HAS_NO_ERROR_CATEGORY")
 
-    # 主观题强锁步前置条件：必须先通过正确答案核验/人工确认，且完成采分点针对性纠错任务
+
     if item.question_kind == "subjective":
         if not _has_verified_correct_answer(item):
             raise HTTPException(status_code=409, detail="ANSWER_VERIFICATION_REQUIRED")
@@ -1708,7 +1708,7 @@ def submit_student_school_exam_reflection(
         if not rubric_obj.get("correction_completed_at"):
             raise HTTPException(status_code=409, detail="TARGETED_CORRECTION_REQUIRED")
 
-    # Stage 1: 本地反敷衍硬规则校验
+
     local_err = validate_reflection_not_perfunctory(payload.stuck_point, payload.fix_strategy)
     if local_err is not None:
         raise HTTPException(status_code=422, detail=f"REFLECTION_TOO_PERFUNCTORY: {local_err}")
@@ -1726,7 +1726,7 @@ def submit_student_school_exam_reflection(
         item.correct_answer_text if is_stem_confirmed and item.correct_answer_text else None
     )
 
-    # Stage 2: DeepSeek 语义审阅官把关（未配置或超时时平滑降级为本地严规放行）
+
     passed, coach_feedback, audit_mode = audit_reflection_with_deepseek(
         subject=effective_subject,
         topic=topic,
@@ -2434,7 +2434,7 @@ def build_student_validation(db: Session, learner_id: str, subject: Subject) -> 
     for a, v in rows:
         if len(v.knowledge_ids) != 1:
             continue
-        # 装配侧已保证独立未见单考点；去重属防御性（ST-004 已保证每版本至多一条 evaluation 作答）。
+
         per_kid.setdefault(v.knowledge_ids[0], {}).setdefault(
             v.id,
             Evidence(

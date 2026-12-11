@@ -23,7 +23,7 @@ def _run_seed(env_value, *, approved=True):
 
         def do_POST(self):
             posts.append(self.path)
-            self.send_response(500)  # 立即失败，避免真正灌数据
+            self.send_response(500)
             self.end_headers()
 
         def log_message(self, *args):
@@ -45,7 +45,7 @@ def _run_seed(env_value, *, approved=True):
 def test_seed_refuses_prod_target():
     result, posts = _run_seed("prod")
     assert result.returncode != 0 and "env=prod" in result.stderr
-    assert posts == []  # 一次写请求都不得发出
+    assert posts == []
 
 
 def test_seed_proceeds_on_non_prod_target():

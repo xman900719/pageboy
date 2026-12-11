@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 生产环境真题库安全补灌与可选重构脚本
-# 严格遵循 docs/operations/production-environment.md 与 AGENTS.md 安全红线：
-# 1. 默认走安全幂等增量模式，仅当显式传入 --rebuild 才执行清库重建；
-# 2. 必须先完成生产前置热备份方可写入数据库；
-# 3. 通过一次性只读挂载容器执行 scripts/ 与 .docx 转换缓存，解决容器无 LibreOffice 问题。
+
+
+
+
+
 set -euo pipefail
 
 PROD_ROOT="/media/xc/backup_ext4/pageboy-home/production"
@@ -79,7 +79,7 @@ COMPOSE_CMD=(
   -f "$PROD_ROOT/repo/infra/compose.local.yaml"
 )
 
-# 在触库前，使用只读挂载容器校验 10 份 .doc 对应的缓存 .docx 均真实可用且非测试桩
+
 "${COMPOSE_CMD[@]}" run --rm --no-deps \
   -v "$PROD_ROOT/repo/scripts:/app/scripts:ro" \
   -v "$CACHE_DIR:/app/.cache/converted_docx:ro" \
@@ -147,8 +147,8 @@ echo "✓ 生产环境真题库与物理附件写入完成"
 echo "================================================================="
 echo "  [5/5] 执行生产健康检查冒烟核验"
 echo "================================================================="
-curl -fsS http://127.0.0.1:18000/health/live | grep -q "alive" && echo "✓ /health/live PASS"
-curl -fsS http://127.0.0.1:18000/health/ready | grep -q "ready" && echo "✓ /health/ready PASS"
+curl -fsS http://127.0.0.1:18000/health/live | grep "alive" >/dev/null && echo "✓ /health/live PASS"
+curl -fsS http://127.0.0.1:18000/health/ready | grep "ready" >/dev/null && echo "✓ /health/ready PASS"
 echo "================================================================="
 echo "  🎉 生产真题灌库流程安全完成！"
 echo "================================================================="

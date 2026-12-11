@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from io import BytesIO
-from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image
 import pytest
 
 from shutong import ai_tutor
@@ -118,7 +117,7 @@ def test_incremental_backfill_idempotent_and_conflict_preserving(db_session):
     }
     r1 = ib.run_incremental_backfill(db_session, exam, bundle, dry_run=False)
     assert r1["filled"] == 1
-    assert r1["conflicts_added"] == 2  # correct_answer_text + earned_points
+    assert r1["conflicts_added"] == 2
 
     db_session.refresh(item)
     assert item.external_question_id == "Q-PHY-17"
@@ -128,7 +127,7 @@ def test_incremental_backfill_idempotent_and_conflict_preserving(db_session):
     assert item.earned_points == 3.0
     assert len(item.backfill_conflicts or []) == 2
 
-    # 二次运行严格幂等
+
     r2 = ib.run_incremental_backfill(db_session, exam, bundle, dry_run=False)
     assert r2["filled"] == 0
     assert r2["conflicts_added"] == 0
@@ -142,7 +141,7 @@ def test_incremental_backfill_real_k12100_exams_structure_and_synthetic_upgrade(
         label="英语·38",
         earned=0.0,
         max_pts=1.5,
-        question_kind="subjective",  # R1 误判为 subjective
+        question_kind="subjective",
     )
     obj_item.external_question_id = "K12-synthetic-eng-38"
     sub_item = m.SchoolExamItem(
@@ -153,7 +152,7 @@ def test_incremental_backfill_real_k12100_exams_structure_and_synthetic_upgrade(
         max_points=2.0,
         scoring_origin="manual_entry",
         confirmed_by_user=True,
-        question_kind="objective",  # R1 误判为 objective
+        question_kind="objective",
         external_question_id="K12-synthetic-chn-5",
     )
     db_session.add(sub_item)
@@ -209,7 +208,7 @@ def test_incremental_backfill_real_k12100_exams_structure_and_synthetic_upgrade(
     res1 = ib.run_incremental_backfill(db_session, exam, real_shape_bundle, dry_run=False)
     assert res1["correct_answer_filled"] == 1
     assert res1["student_answer_filled"] == 1
-    assert res1["metadata_updated_count"] == 4  # 2 external_id upgrades + 2 question_kind corrections
+    assert res1["metadata_updated_count"] == 4
 
     db_session.refresh(obj_item)
     db_session.refresh(sub_item)
@@ -222,7 +221,7 @@ def test_incremental_backfill_real_k12100_exams_structure_and_synthetic_upgrade(
     assert sub_item.question_kind == "subjective"
     assert sub_item.answer_states["correct_answer_state"] == "missing"
 
-    # 二次运行 100% 幂等
+
     res2 = ib.run_incremental_backfill(db_session, exam, real_shape_bundle, dry_run=False)
     assert res2["filled"] == 0
     assert res2["correct_answer_filled"] == 0
@@ -269,7 +268,7 @@ def test_english_listening_speaking_excluded_full_chain(client, student_auth, db
         scope_excluded=True,
         knowledge_id="en.listening",
     )
-    # 同场考试中英语笔试失分题正常可见
+
     item_keep = m.SchoolExamItem(
         school_exam_id=exam.id,
         question_label="英语·27",
@@ -284,7 +283,7 @@ def test_english_listening_speaking_excluded_full_chain(client, student_auth, db
     db_session.add(item_keep)
     db_session.commit()
 
-    # guidance.py 排除听口
+
     g = guidance.analyze_school_exam_errors(
         exam_meta={"id": exam.id, "subject": "english", "title": exam.title, "exam_date": "2026-11-12", "earned_points": 85.0, "max_points": 100.0, "confirmed_by_user": True},
         exam_items=[
@@ -304,7 +303,7 @@ def test_english_listening_speaking_excluded_full_chain(client, student_auth, db
 
 
 def test_pii_redaction_fail_closed_and_asset_auth_and_batch_rollback(client, admin_auth, student_auth, db_session, monkeypatch):
-    # 1. OCR 无有效检出结果时不得认定脱敏通过，且异常时禁止外发外部模型
+
     im = Image.new("RGB", (400, 400), color=(255, 255, 255))
     buf = BytesIO()
     im.save(buf, format="PNG")
@@ -316,7 +315,7 @@ def test_pii_redaction_fail_closed_and_asset_auth_and_batch_rollback(client, adm
     _, meta = parser.redact_sheet_image_offline(buf.getvalue())
     assert meta["safe"] is False
 
-    # 2. 派生图权限隔离与按 batch_id 精准回滚
+
     exam, item = _make_exam_and_item(db_session, label="数学·22", earned=1.0, max_pts=5.0)
     item.stem_state = "vision_draft"
     key1 = files.write_blob(buf.getvalue())
@@ -327,13 +326,13 @@ def test_pii_redaction_fail_closed_and_asset_auth_and_batch_rollback(client, adm
     db_session.commit()
 
     a1_id, a2_id = a1.id, a2.id
-    # 未确认 stem_state 时 stem_figure 返回 403；handwriting_crop 放行
+
     r_fig = client.get(f"/api/student/school-exam-reflections/{item.id}/assets/{a1_id}", headers=student_auth)
     assert r_fig.status_code == 403
     r_hw = client.get(f"/api/student/school-exam-reflections/{item.id}/assets/{a2_id}", headers=student_auth)
     assert r_hw.status_code == 200
 
-    # 仅回滚 batch-2，batch-1 完好
+
     r_rb = client.post(f"/api/school-exams/{exam.id}/assets/rollback-batch/batch-2", headers=admin_auth)
     assert r_rb.status_code == 200
     assert r_rb.json()["deleted_assets"] == 1
@@ -354,7 +353,7 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     item.answer_states = {"correct_answer_state": "missing"}
     db_session.commit()
 
-    # 未过答案核验拦截采分点生成与正式提交
+
     r_rub_block = client.post(f"/api/student/school-exam-reflections/{item.id}/rubric-diagnose", headers=student_auth)
     assert r_rub_block.status_code == 409
 
@@ -365,7 +364,7 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     )
     assert r_block.status_code == 409
 
-    # 仅暂存草稿（draft）同样不允许跳步生成采分点或正式提交
+
     r_draft = client.put(
         f"/api/student/school-exam-reflections/{item.id}/answer-draft",
         headers=student_auth,
@@ -374,7 +373,7 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert r_draft.status_code == 200
     assert client.post(f"/api/student/school-exam-reflections/{item.id}/rubric-diagnose", headers=student_auth).status_code == 409
 
-    # 敷衍答案被拦截
+
     r_rej = client.put(
         f"/api/student/school-exam-reflections/{item.id}/answer-draft",
         headers=student_auth,
@@ -383,7 +382,7 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert r_rej.status_code == 200, r_rej.text
     assert r_rej.json()["answer_states"]["correct_answer_state"] == "rejected"
 
-    # 合理等价解法通过核验（且不依赖学校得分）
+
     monkeypatch.setattr(ai_tutor, "_post_chat_completion", lambda *a, **kw: ('{"status": "passed", "reason": "配方正确", "basis": "二次函数顶点公式"}', "deepseek-test"))
     r_ok = client.put(
         f"/api/student/school-exam-reflections/{item.id}/answer-draft",
@@ -393,14 +392,14 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert r_ok.status_code == 200
     assert r_ok.json()["answer_states"]["correct_answer_state"] == "verified_ai"
 
-    # 生成 Step Rubric 并校验 P2 validate_rubric 100% 兼容
+
     r_rub = client.post(f"/api/student/school-exam-reflections/{item.id}/rubric-diagnose", headers=student_auth)
     assert r_rub.status_code == 200
     rub = r_rub.json()["reflection_rubric"]
     assert rub["rubric_source"] == "ai_derived_reflection"
     p2.validate_rubric({"rubric": rub["rubric"]}, item.max_points)
 
-    # 仅生成采分点但未完成针对性纠错任务时，仍禁止正式提交复盘
+
     r_block_corr = client.post(
         f"/api/student/school-exam-reflections/{item.id}",
         headers=student_auth,
@@ -409,7 +408,7 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert r_block_corr.status_code == 409
     assert r_block_corr.json()["detail"] == "TARGETED_CORRECTION_REQUIRED"
 
-    # 勾选完成针对性纠错任务后，正式提交复盘成功
+
     tasks_done = [{**t, "completed": True} for t in rub["targeted_tasks"]]
     r_done_corr = client.put(
         f"/api/student/school-exam-reflections/{item.id}/rubric-draft",
@@ -425,7 +424,7 @@ def test_answer_verification_p2_rubric_compat_and_capability_boundaries(client, 
     assert r_sub_ok.status_code == 200
     assert r_sub_ok.json()["reflection_status"] == "completed"
 
-    # 核查四态能力边界（math_function vs ethics_open_book vs physics practice_view_only）
+
     _make_exam_and_item(db_session, subject="physics", label="物理·19", earned=1.0, max_pts=4.0, knowledge_id="phy.ohm")
     r_list = client.get("/api/student/school-exam-reflections", headers=student_auth)
     assert r_list.status_code == 200

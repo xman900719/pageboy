@@ -4,7 +4,7 @@ const ADMIN_AUTH = { Authorization: 'Bearer test-admin-secret' }
 const STUDENT_AUTH = { Authorization: 'Bearer test-student-secret' }
 
 test('PLAN-UI-01 双端核心验收（AC-UI-01..09 与 NEG-01..09 门禁反例）', async ({ page, request }) => {
-  // 1. NEG-06 / BE-01：校考未确认草稿直调 analysis 必须 409（仅破坏 confirmed_by_user 单一条件）
+
   const ex1Res = await request.post('/api/school-exams', {
     headers: ADMIN_AUTH,
     data: { subject: 'math', title: '虚构测试数据 · UI01验收校考1', exam_date: '2026-11-20', max_points: 100, earned_points: 72 },
@@ -22,7 +22,7 @@ test('PLAN-UI-01 双端核心验收（AC-UI-01..09 与 NEG-01..09 门禁反例�
   })
   expect(neg06.status()).toBe(409)
 
-  // 2. NEG-05：使用两场不同校考的两个已确认题项，仅缺少 9 维字段，直调 comparisons 必须 409/422
+
   const item1ConfirmedRes = await request.post(`/api/school-exams/${exam1Id}/items`, {
     headers: ADMIN_AUTH,
     data: { items: [{ question_label: '24', knowledge_id: 'math.func.quadratic', max_points: 10, earned_points: 5, scoring_origin: 'manual_entry', confirmed_by_user: true }] },
@@ -50,7 +50,7 @@ test('PLAN-UI-01 双端核心验收（AC-UI-01..09 与 NEG-01..09 门禁反例�
   })
   expect([409, 422]).toContain(neg05.status())
 
-  // 3. 学生端登录默认进入「学习」首页，三入口导航与去功利化校验
+
   await page.goto('/')
   await page.getByLabel('访问令牌').fill('test-student-secret')
   await page.getByRole('button', { name: '进入' }).click()
@@ -61,7 +61,7 @@ test('PLAN-UI-01 双端核心验收（AC-UI-01..09 与 NEG-01..09 门禁反例�
   const homeText = await page.locator('main').innerText()
   expect(homeText).not.toMatch(/提分|赢分/)
 
-  // 4. 一次点击进入成长 5 分类与知识图谱
+
   await page.getByRole('button', { name: '查看成长记录' }).click()
   await expect(page.locator('.rail-btn')).toHaveCount(5)
   await page.getByRole('navigation', { name: '主要视图' }).getByRole('button', { name: /^学习/ }).click()
@@ -72,7 +72,7 @@ test('PLAN-UI-01 双端核心验收（AC-UI-01..09 与 NEG-01..09 门禁反例�
     await leaf.click({ force: true })
   }
 
-  // 5. BE-05 / BE-06 接口权限与可用性
+
   const p2List = await request.get('/api/admin/p2/questions', { headers: ADMIN_AUTH })
   expect(p2List.status()).toBe(200)
   const tbAdmin = await request.get('/api/admin/textbook-index', { headers: ADMIN_AUTH })
@@ -87,7 +87,7 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('region', { name: '学习概览' })).toBeVisible()
 
-  // 1. 延迟数学 reflection 响应，快速切到物理，验证慢响应不会把数学标题覆盖到物理首页
+
   await page.route('**/api/student/school-exam-reflections?subject=math', async route => {
     await new Promise(r => setTimeout(r, 400))
     await route.fulfill({
@@ -109,7 +109,7 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await expect(page.getByRole('region', { name: '学习概览' })).not.toContainText('不应出现的数学旧请求校考')
   await page.unroute('**/api/student/school-exam-reflections?subject=math')
 
-  // 2. 数学无函数失分前置条件时，不得无条件推荐「数学函数专项训练」
+
   await page.route('**/api/practice/p2/sessions?subject=math', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route('**/api/practice/resume?subject=math', route =>
@@ -133,7 +133,7 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await page.unroute('**/api/student/school-exam-reflections?subject=math')
   await page.unroute('**/api/growth/status?subject=math')
 
-  // 3. 接口加载失败时，不得展示误导性推荐，应提供重试按钮
+
   await page.route('**/api/student/school-exam-reflections?subject=english', route =>
     route.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"mock fault"}' }))
   await page.getByRole('group', { name: '五科学习概览' }).getByRole('button', { name: /英语/ }).click()
@@ -141,7 +141,7 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await expect(page.getByRole('button', { name: '重新加载' })).toBeVisible()
   await page.unroute('**/api/student/school-exam-reflections?subject=english')
 
-  // 4. F03-R2 反例1（原题题干未确认）：函数失分但 stem_excerpt 为 null 时，不得推荐数学函数专项训练
+
   await page.route('**/api/practice/p2/sessions?subject=math', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route('**/api/practice/resume?subject=math', route =>
@@ -178,7 +178,7 @@ test('F03 学习首页：快速切科防竞态覆盖、加载失败不误导推�
   await expect(page.getByRole('region', { name: '学习概览' })).not.toContainText('进入专项训练')
   await expect(page.getByRole('button', { name: '开始独立诊断 →' })).toBeVisible()
 
-  // 5. F03-R2 反例2（混合函数与非函数失分）：op 为几何但存在已确认题干的函数失分时，实际传入训练的 itemId 必须是函数题而非几何题
+
   await page.route('**/api/student/school-exam-reflections?subject=math', route =>
     route.fulfill({
       status: 200,
@@ -264,16 +264,16 @@ test('F01 & F02 数学三阶段真实进度、限时锁定、暂停退出与已�
   await page.getByLabel('访问令牌').fill('test-student-secret')
   await page.getByRole('button', { name: '进入' }).click()
 
-  // F02：已封卷未自检从首页 Tier 1 恢复
+
   await expect(page.getByRole('button', { name: '继续自检 →' })).toBeVisible()
   await page.getByRole('button', { name: '继续自检 →' }).click()
   await expect(page.getByRole('region', { name: '数学函数专项训练' })).toBeVisible()
-  // F01：限时封卷未自检时，「限时检验」为当前步（on），未跳到「完成本轮」
+
   const rail = page.getByRole('complementary', { name: '本轮学习路径' })
   await expect(rail.locator('.rail-step-item').nth(2)).toHaveClass(/on/)
   await expect(rail.locator('.rail-step-item').nth(3)).not.toHaveClass(/on|done/)
 
-  // F02：已封卷未自检允许退出回首页；活动限时检验则锁定「返回学习」；暂停保存后可正常退出
+
   currentSessions = [timedActiveSession]
   await page.getByRole('button', { name: '‹ 返回学习' }).click()
   await expect(page.getByRole('region', { name: '学习概览' })).toBeVisible()
@@ -294,7 +294,7 @@ test('F04 管理端待办：子接口故障注入不误报零待办、不误导�
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.getByRole('region', { name: '待办工作台' })).toBeVisible()
 
-  // 1. 四个原被吞错的子接口逐一注入 500，均必须显式报错而非零待办
+
   for (const urlPattern of [
     '**/api/school-exams/reports',
     '**/api/admin/p2/questions',
@@ -308,13 +308,13 @@ test('F04 管理端待办：子接口故障注入不误报零待办、不误导�
     await page.unroute(urlPattern)
   }
 
-  // 2. 道法教材索引只读提示存在，且绝不作为可点击跳转至数学知识点库的按钮
+
   await page.getByRole('button', { name: '刷新待办' }).click()
   const uncountable = page.getByRole('region', { name: '暂无法自动统计的核查入口' })
   await expect(uncountable).toContainText('道德与法治教材索引只读状态')
   await expect(uncountable.locator('button', { hasText: '道德与法治教材索引只读状态' })).toHaveCount(0)
 
-  // 3. F04-R2 双报告精确直达：构造两份不同报告，点击非默认第二份报告 rep-b，验证实际选中的报告 ID 与待办一致
+
   await page.route('**/api/school-exams/reports', route =>
     route.fulfill({
       status: 200,

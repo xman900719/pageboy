@@ -46,12 +46,12 @@ const reviewStep = ref<ReviewStepId>('pick')
 const releaseStep = ref<ReleaseStepId>('publish')
 const reviewFilter = ref<NodeFilterId>('all')
 const reviewerInputRef = ref<HTMLInputElement | null>(null)
-// 标记当前学科初次加载时是否已根据审核状态自动定位默认筛选项
+
 const hasAutoSelectedFilter = ref(false)
-// 默认隐藏底层英文技术编码，按配置决定是否允许一键展开排障
+
 const showTechnicalCodes = ref<boolean>(LOCALE_PREFS.showTechnicalCodesByDefault)
 
-// 学科官方课程标准原件依据说明（去除英文代码）
+
 const SUBJECT_CURRICULUM_DOCS: Record<Subject, string> = {
   chinese: '基于教育部 2022 年版初中语文课程标准与北京市中考考查范围',
   math: '基于教育部 2022 年版初中数学课程标准（含 2022-05-09 修正版）与北京市中考考查范围',
@@ -59,26 +59,26 @@ const SUBJECT_CURRICULUM_DOCS: Record<Subject, string> = {
   physics: '基于教育部 2022 年版初中物理课程标准与北京市中考考查范围',
 }
 
-// 1. 候选知识体系状态
+
 const candidates = ref<CandidateNode[]>([])
 const loadingCandidates = ref(false)
 const selectedNodeCode = ref<string | null>(null)
-// 默认严格为空，禁止预填虚假专家标识与意见，必须由真实操作人提供
+
 const reviewerId = ref('')
 const reviewOpinion = ref('')
 const reviewing = ref(false)
 const seeding = ref(false)
 
-// 2. 课标条款状态
+
 const clauses = ref<CurriculumClause[]>([])
 const loadingClauses = ref(false)
 const clauseDomainFilter = ref<string>('all')
 
-// 3. 新旧映射状态
+
 const legacyMapping = ref<LegacyMappingResult | null>(null)
 const loadingMapping = ref(false)
 
-// 4. 版本发布状态
+
 const releases = ref<TaxonomyRelease[]>([])
 const releaseVersion = ref(`${props.subject}-v2022.1.0`)
 const publishedBy = ref('系统管理员')
@@ -86,7 +86,7 @@ const releaseSummary = ref(`教育部2022年版初中${SUBJECT_LABELS[props.subj
 const publishing = ref(false)
 const releaseError = ref('')
 
-// 未通过审核（待审或已驳回）节点与已审定节点集合
+
 const pendingTabNodes = computed(() => {
   return candidates.value.filter(c => c.review_status !== 'approved')
 })
@@ -120,7 +120,7 @@ const approvedCount = computed(() => {
   return approvedNodes.value.length
 })
 
-// 建立条款 ID -> 候选考点列表反查索引
+
 const clauseToCandidatesMap = computed(() => {
   const map: Record<string, CandidateNode[]> = {}
   for (const cand of candidates.value) {
@@ -132,7 +132,7 @@ const clauseToCandidatesMap = computed(() => {
   return map
 })
 
-// 建立候选代码 -> 候选对象索引
+
 const candidateMap = computed(() => {
   const map: Record<string, CandidateNode> = {}
   for (const cand of candidates.value) {
@@ -141,7 +141,7 @@ const candidateMap = computed(() => {
   return map
 })
 
-// 建立条款 ID -> 条款对象索引
+
 const clauseMap = computed(() => {
   const map: Record<string, CurriculumClause> = {}
   for (const cl of clauses.value) {
@@ -150,7 +150,7 @@ const clauseMap = computed(() => {
   return map
 })
 
-// 建立旧考点代码 -> 映射对象索引
+
 const legacyMappingByCode = computed(() => {
   const map: Record<string, any> = {}
   for (const m of legacyMapping.value?.legacy_mappings ?? []) {
@@ -159,7 +159,7 @@ const legacyMappingByCode = computed(() => {
   return map
 })
 
-// 建立候选考点代码 -> 映射到它的旧考点列表
+
 const candidateToLegacyMappings = computed(() => {
   const map: Record<string, any[]> = {}
   for (const m of legacyMapping.value?.legacy_mappings ?? []) {
@@ -171,7 +171,7 @@ const candidateToLegacyMappings = computed(() => {
   return map
 })
 
-// 安全汇总统计旧考点映射动作
+
 const mappingSummary = computed(() => {
   const mappings = legacyMapping.value?.legacy_mappings ?? []
   const summaryObj = (legacyMapping.value as any)?.summary
@@ -188,7 +188,7 @@ const mappingSummary = computed(() => {
   }
 })
 
-// 动态提取当前学科课标领域（确保回退中文名称）
+
 const availableDomains = computed(() => {
   const map = new Map<string, string>()
   for (const cl of clauses.value) {
@@ -204,7 +204,7 @@ const filteredClauses = computed(() => {
   return clauses.value.filter(c => c.domain === clauseDomainFilter.value)
 })
 
-// 三阶段分组工作区导航与单卡分步状态
+
 const knowledgeStageGroups = computed<StageGroup[]>(() => {
   const allApproved = candidates.value.length > 0 && pendingCount.value === 0 && rejectedCount.value === 0
   return [
@@ -361,7 +361,7 @@ async function loadCandidates() {
   loadingCandidates.value = true
   try {
     candidates.value = await props.client.adminKnowledgeCandidates(props.subject)
-    // 初次加载或切换学科时：有待审核则聚焦待审核，全部审定则默认展示已审定列表
+
     if (!hasAutoSelectedFilter.value) {
       hasAutoSelectedFilter.value = true
       reviewFilter.value = pendingTabNodes.value.length > 0 ? 'pending' : 'all'
@@ -569,7 +569,7 @@ watch(activeTab, tab => {
 
 <template>
   <div class="knowledge-workbench admin-workspace">
-    <!-- 紧凑顶部摘要与全局工具条（非卡片形态，专注下方单卡工作区） -->
+
     <div class="slim-tool-bar" role="region" aria-label="知识点工作台总览">
       <div class="slim-tool-main">
         <div class="slim-tool-title-row">
@@ -632,7 +632,7 @@ watch(activeTab, tab => {
       </div>
     </div>
 
-    <!-- 三阶段分组导航条：第一阶段同步与逐条审定 → 第二阶段全局依据参照 → 第三阶段强门禁发布 -->
+
     <StageTabStrip
       :model-value="activeTab"
       :groups="knowledgeStageGroups"
@@ -641,7 +641,7 @@ watch(activeTab, tab => {
       @update:model-value="id => (activeTab = id as ReviewTabId)"
     />
 
-    <!-- 第一阶段：知识点审定（单卡三步：1. 选择待审知识节点 → 2. 核对课标溯源与兼容 → 3. 提交专家审核决定） -->
+
     <div
       v-if="activeTab === 'review'"
       id="kr-panel-review"
@@ -976,7 +976,7 @@ watch(activeTab, tab => {
       </StepFlowWorkspace>
     </div>
 
-    <!-- 子 Tab 2：课标条款全集 -->
+
     <div
       v-else-if="activeTab === 'clauses'"
       id="kr-panel-clauses"
@@ -1065,7 +1065,7 @@ watch(activeTab, tab => {
       </section>
     </div>
 
-    <!-- 子 Tab 3：新旧考点映射 -->
+
     <div
       v-else-if="activeTab === 'mapping'"
       id="kr-panel-mapping"
@@ -1148,7 +1148,7 @@ watch(activeTab, tab => {
       </section>
     </div>
 
-    <!-- 第三阶段 · 强门禁发布：版本发布与快照（单卡两步：1. 发布正式版本快照 → 2. 历史发布版本快照） -->
+
     <div
       v-else-if="activeTab === 'releases'"
       id="kr-panel-releases"
@@ -1256,7 +1256,7 @@ watch(activeTab, tab => {
       </StepFlowWorkspace>
     </div>
 
-    <!-- 第四阶段：学生端双游戏基础管控 -->
+
     <div
       v-else-if="activeTab === 'games'"
       id="kr-panel-games"

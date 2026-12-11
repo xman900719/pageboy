@@ -52,12 +52,12 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
 
     exam_id, full_id, lost_id = _seed_exam_with_lost_item(client, auth)
 
-    # 1. 权限与题型边界：管理端不可调学生端接口；学生端不可调管理端只读接口；满分题不可开启
+
     assert client.get(f"/api/student/school-exam-reflections/{lost_id}/coach", headers=auth).status_code == 403
     assert client.get(f"/api/school-exams/{exam_id}/items/{lost_id}/coach", headers=student_auth).status_code == 403
     assert client.post(f"/api/student/school-exam-reflections/{full_id}/coach/start", json={}, headers=student_auth).status_code == 422
 
-    # 2. 未配置 Key 时优雅返回 503 COACH_NOT_CONFIGURED，且 GET 零 AI 调用
+
     monkeypatch.delenv("SHUTONG_AI_API_KEY", raising=False)
     get_empty = client.get(f"/api/student/school-exam-reflections/{lost_id}/coach", headers=student_auth)
     assert get_empty.status_code == 200
@@ -68,7 +68,7 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
     assert no_key.status_code == 503
     assert no_key.json()["detail"] == "COACH_NOT_CONFIGURED"
 
-    # 3. 暂存未确认题干（绝不能进入书童上下文）+ 验证无题干诚实约束与幂等开启
+
     client.patch(
         f"/api/school-exams/{exam_id}/items/{lost_id}/stem",
         json={"stem_text": "未确认草稿题干不应泄露", "confirm": False},
@@ -78,7 +78,7 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
     captured_prompts: list[str] = []
     reply_queue = [
         ("你好！我暂时看不到原卷文字，你能先说说这道题问什么、你第一步怎么想的吗？", "deepseek-chat"),
-        ("正确答案是 x=3，所以选 B。", "deepseek-chat"),  # 触发防泄题守卫
+        ("正确答案是 x=3，所以选 B。", "deepseek-chat"),
         ("抓到关键啦！那下次遇到分式方程，你打算给自己定一个什么小动作防踩坑？", "deepseek-chat"),
     ]
 
@@ -105,12 +105,12 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
     assert "绝不可以猜测或编造" in captured_prompts[0]
     assert "math_cand" not in captured_prompts[0]
 
-    # 幂等：再次调用 /start 直接返回已有对话，不重复调用 AI
+
     s1_again = client.post(f"/api/student/school-exam-reflections/{lost_id}/coach/start", json={}, headers=student_auth)
     assert s1_again.status_code == 200
     assert len(captured_prompts) == 1
 
-    # 4. 家长确认题干与作答后，后续轮次即可使用已确认题干，且测试防泄题守卫拦截
+
     client.patch(
         f"/api/school-exams/{exam_id}/items/{lost_id}/stem",
         json={"stem_text": "解分式方程 $\\frac{1}{x-2}=1$", "student_answer_text": "解得 x=2", "confirm": True},
@@ -129,12 +129,12 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
     assert "正确答案是" not in last_turn["content"]
     assert m1.json()["can_summarize"] is False
 
-    # 仅 1 轮学生发言时整理草稿必须被 422 拦截
+
     too_short = client.post(f"/api/student/school-exam-reflections/{lost_id}/coach/summarize", headers=student_auth)
     assert too_short.status_code == 422
     assert too_short.json()["detail"] == "COACH_DIALOGUE_TOO_SHORT"
 
-    # 第 2 轮学生发言后允许整理草稿，但绝不自动提交复盘
+
     m2 = client.post(
         f"/api/student/school-exam-reflections/{lost_id}/coach/message",
         json={"content": "忘了把解代回分母检验增根，下次解完分式方程立刻代回原分母验算"},
@@ -151,13 +151,13 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
     assert "验根" in draft["fix_strategy"]
     assert draft["ready"] is True
 
-    # 校验小题本身仍为 pending（书童绝不替学生自动提交复盘）
+
     stu_list = client.get("/api/student/school-exam-reflections?subject=math", headers=student_auth).json()
     q8_stu = next(x for x in stu_list["items"] if x["item_id"] == lost_id)
     assert q8_stu["reflection_status"] == "pending"
     assert q8_stu["coach_turn_count"] == 5
 
-    # 5. 管理端可只读查看学生与书童的完整对话及计数
+
     admin_detail = client.get(f"/api/school-exams/{exam_id}", headers=auth).json()
     q8_admin = next(x for x in admin_detail["items"] if x["id"] == lost_id)
     assert q8_admin["coach_turn_count"] == 5
@@ -166,7 +166,7 @@ def test_school_reflection_coach_full_flow_guards_and_admin_readonly(client, aut
     assert admin_coach.status_code == 200
     assert len(admin_coach.json()["turns"]) == 5
 
-    # 6. 删除校考可安全级联清理书童会话与轮次
+
     del_res = client.delete(f"/api/school-exams/{exam_id}?confirm=true", headers=auth)
     assert del_res.status_code == 200, del_res.text
 

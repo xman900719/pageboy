@@ -232,7 +232,7 @@ watch(
 
 <template>
   <div class="admin-workspace" role="region" aria-label="错题 AI 深度诊断工作台">
-    <!-- 顶部信息汇总卡（沿用题库 / 学校考试 / 知识点库同款 .slim-tool-bar） -->
+
     <div class="slim-tool-bar" role="region" aria-label="错题诊断工作台总览">
       <div class="slim-tool-main">
         <div class="slim-tool-title-row">
@@ -276,7 +276,7 @@ watch(
       </p>
     </div>
 
-    <!-- 方案 A：沿用前三项同款 StepFlowWorkspace 三步锁步单卡流 -->
+
     <StepFlowWorkspace
       v-else
       v-model="activeStep"
@@ -296,7 +296,7 @@ watch(
         </button>
       </template>
 
-      <!-- 第 1 步：选定待诊断错题 -->
+
       <template #step-pick>
         <section class="card" aria-label="选定待诊断错题">
           <div class="card-head">
@@ -369,7 +369,7 @@ watch(
         </section>
       </template>
 
-      <!-- 第 2 步：对话回放与 AI 错因剖析 -->
+
       <template #step-analyze>
         <section class="card" aria-label="对话回放与 AI 错因剖析">
           <div class="card-head">
@@ -385,7 +385,7 @@ watch(
           <div v-if="loadingDetail" class="tutor-loading">正在读取题目详情与数据库保存的对话记录…</div>
 
           <div v-else-if="detail" class="diag-split-2">
-            <!-- 左列：原题与对话回放 -->
+
             <div class="diag-panel">
               <div class="diag-panel-head">
                 <b>题目与作答对照</b>
@@ -434,7 +434,7 @@ watch(
               </div>
             </div>
 
-            <!-- 右列：AI 剖析面板 -->
+
             <div class="diag-panel diag-ai-panel">
               <div class="diag-panel-head">
                 <div>
@@ -490,7 +490,7 @@ watch(
         </section>
       </template>
 
-      <!-- 第 3 步：全宽 3 列拍板解决对策 -->
+
       <template #step-decide>
         <section class="card" aria-label="三选一解决对策拍板">
           <div class="card-head">

@@ -1,24 +1,24 @@
 import { dishonestLearningClaims } from '../src/honestLanguage'
-/* V2.0：J1–J9 端到端用户旅程验收（全部数据为 globalSetup 种入的虚构测试数据）。
- *
- * 覆盖核心契约：
- * - J1 成长状态总览与缺证据诚实解释、目标保存
- * - J2 智能综合练习编排、整轮提交结算与 AI 苏格拉底启发式错题引导（mock_ai + 禁直给答案）
- * - J3 知识图谱定向 → 阶段诊断未见题基线差距 → 成长状态短板定位 → 复测改善判决与免责声明
- * - J4 学校考试总分隔离边界（总分不产生考点证据）
- * - J5 管理端题库审核台（题源→附件解析→导入→审核→发布人工门禁闭环）
- * - J6/J6b 双令牌隔离与本机记住令牌安全门禁
- * - J7 知识图谱交互展示（层级/前置关系、未掌握高亮筛选、领域过滤与清单切换）
- * - J8 管理端知识点审核台（同步候选→课标审核依据草稿→批量审核→发布版本快照）
- * - J9 练习会话刷新续答（重载恢复同一未完成会话与题干，交卷后无残留）
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const ADMIN_TOKEN = 'test-admin-secret'
 const STUDENT_TOKEN = 'test-student-secret'
 
-/* ---------- helpers ---------- */
+
 
 async function enterSpace(page: Page): Promise<void> {
   await page.goto('/')
@@ -51,7 +51,7 @@ function comparisonRow(page: Page, topic: string, root: Locator): Locator {
   return root.locator('li', { has: page.locator('.comp-topic', { hasText: topic }) })
 }
 
-/** 通用作答辅助：客观单选根据 correct 选甲/乙；短答填 x=1 或错误文本；提交并处理主观自评（若遇到）。 */
+
 async function answerCurrentCard(page: Page, correct: boolean): Promise<void> {
   const card = questionCard(page)
   await expect(card).toBeVisible()
@@ -75,7 +75,7 @@ async function expectHonestLanguage(page: Page): Promise<void> {
   expect(dishonestLearningClaims(text), '不得出现未经验证的成绩承诺或能力值').toEqual([])
 }
 
-/* ---------- J1 成长状态总览与缺证据解释 ---------- */
+
 
 test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目标经 UI 保存后反映新版本', async ({ page }) => {
   await enterSpace(page)
@@ -105,7 +105,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   await expect(weaknessCard).toContainText('待突破 (0)')
   await expect(weaknessCard).toContainText('暂未发现已确认低于阈值的薄弱知识点')
 
-  // 缺证据状态不得把未测领域/知识点渲染成 0% 或 0 分。
+
   const freshText = await page.evaluate(() => document.body.innerText)
   expect(freshText).not.toMatch(/(?<!\d)0%/)
   for (const match of freshText.matchAll(/(?<!\d)0\s*分/g)) {
@@ -113,7 +113,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
     expect(before, `「0 分」只能出现在否定式说明里，实际上下文为「${before}0 分」`).toMatch(/不显示|不是|不会|绝不|不推算/)
   }
 
-  // 修改并保存目标版本 v2
+
   await page.locator('.rail-btn', { hasText: '学校考试' }).click()
   await goalSection.getByRole('button', { name: '调整学习目标' }).click()
   await expect(goalSection.locator('.goal-form')).toBeVisible()
@@ -125,7 +125,7 @@ test('J1 成长状态总览与缺证据解释：缺证据不显示 0 分，目�
   await expectHonestLanguage(page)
 })
 
-/* ---------- J2 智能综合练习 + 错题 AI 苏格拉底引导 ---------- */
+
 
 test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与多轮启发式对话不泄题', async ({ page }) => {
   await enterSpace(page)
@@ -141,7 +141,7 @@ test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与�
   await expect(progress).toContainText('已完成 0 / 3 题')
   await expect(page.locator('.question-reason-banner')).toContainText('选题依据：')
 
-  // 第 1 题刻意答错（选 乙），触发错题记录；第 2、3 题答对（选 甲）
+
   await answerCurrentCard(page, false)
   await expect(questionCard(page).getByText('评分来源：已审核答案自动比对')).toBeVisible()
   await page.getByRole('button', { name: '进入下一题 →' }).click()
@@ -152,7 +152,7 @@ test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与�
   await answerCurrentCard(page, true)
   await page.getByRole('button', { name: '结束本轮并查看错题讲解' }).click()
 
-  // 结算与错题 AI 引导抽屉自动展开
+
   const completion = page.getByRole('region', { name: '本轮练习结算与错题讲解' })
   await expect(completion).toBeVisible()
   await expect(completion).toContainText('共作答 3 题：客观答对 2 题，待引导订正错题 1 题')
@@ -164,7 +164,7 @@ test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与�
   await expect(turns).toContainText('我们先不急着下结论')
   expect(await turns.innerText()).not.toContain('正确答案是 A')
 
-  // 学生输入思考内容，触发 AI 多轮启发式回应
+
   await tutor.locator('#tutor-reply-input').fill('我先看清题干里的实数条件')
   await tutor.getByRole('button', { name: '发送' }).click()
   await expect(turns).toContainText('我先看清题干里的实数条件')
@@ -173,20 +173,20 @@ test('J2 智能综合练习与 AI 错题引导：整轮作答、结算错题与�
   await tutor.getByRole('button', { name: '收起' }).click()
   await expect(tutor).toHaveCount(0)
 
-  // 作答溯源区域保留可读记录
+
   const trace = page.getByRole('region', { name: '作答溯源记录' })
   await expect(trace).toContainText('已审核答案自动比对')
 
   await expectHonestLanguage(page)
 })
 
-/* ---------- J3 图谱定向 → 基线差距 → 复测改善判决 ---------- */
+
 
 test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测答对形成可观察改善判决', async ({ page }) => {
   await enterSpace(page)
   await page.getByRole('button', { name: /知识点图谱/ }).click()
 
-  // 通过图谱（或清单）定位到「实数与无理数概念及估算」发起阶段诊断基线测试
+
   const graphSection = page.getByRole('region', { name: '知识点关系图谱展示' })
   await expect(graphSection).toBeVisible()
   await graphSection.getByRole('button', { name: '切换清单视图' }).click()
@@ -196,7 +196,7 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   await expect(detail).toContainText('实数与无理数概念及估算')
   await detail.getByRole('button', { name: '针对此知识点开始练习' }).click()
 
-  // 自动跳回练习大厅并锁定该知识点，启动 3 题未见题基线诊断并全部答错
+
   const lobby = page.getByRole('region', { name: '智能综合练习编排' })
   await expect(lobby).toContainText('已锁定知识点定向突破')
   await expect(lobby).toContainText('实数与无理数概念及估算')
@@ -216,7 +216,7 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   }
   await expect(page.getByRole('region', { name: '本轮练习结算与错题讲解' })).toContainText('待引导订正错题 3 题')
 
-  // 前往「成长」查看：该知识点立即进入「待突破」，且支持一键跳转针对练习
+
   await navTab(page, /^成长/).click()
   await page.getByRole('button', { name: /独立复测/ }).click()
   await expect(page.getByRole('region', { name: '独立未见题复测' }).locator('.validation')).toContainText('证据不足，无法比较')
@@ -227,7 +227,7 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   const weakRow = weaknessCard.locator('li', { hasText: '实数与无理数概念及估算' })
   await weakRow.getByRole('button', { name: '针对练习' }).click()
 
-  // 复测：3 道独立未见题全部答对（选 甲）
+
   await expect(lobby).toContainText('已锁定知识点定向突破')
   await lobby.getByRole('radio', { name: /阶段诊断/ }).click()
   await lobby.getByRole('button', { name: '3 题' }).click()
@@ -244,7 +244,7 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   }
   await expect(page.getByRole('region', { name: '本轮练习结算与错题讲解' })).toContainText('本轮已作答的客观题全部掌握！')
 
-  // 回到「成长」查看同一明确候选知识点的阶段对比：基线 0% → 复测 100%
+
   await navTab(page, /^成长/).click()
   await page.getByRole('button', { name: '刷新状态' }).click()
   await page.getByRole('button', { name: /独立复测/ }).click()
@@ -261,7 +261,7 @@ test('J3 知识图谱定向与阶段诊断：基线错题形成短板、复测�
   await expectHonestLanguage(page)
 })
 
-/* ---------- J4 校卷总分 ---------- */
+
 
 test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明示「总分不产生考点证据」', async ({ page }) => {
   await enterAdminSpace(page)
@@ -269,7 +269,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
 
   const examRegion = page.getByRole('region', { name: '学校考试总分' })
 
-  // 校考录入说明由气泡弹窗承载：总分不产生考点证据，也不折算成知识点表现
+
   await examRegion.getByRole('button', { name: /校考录入说明/ }).click()
   const helpDialog = page.getByRole('dialog', { name: '校考录入说明' })
   await expect(helpDialog).toBeVisible()
@@ -279,7 +279,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await helpDialog.getByRole('button', { name: '关闭说明' }).click()
   await expect(helpDialog).toBeHidden()
 
-  // 默认落在第一阶段第 1 步（无校考时自动进入建档模式，且第 2 步「上传原卷」严防跳步锁定；获得分数默认等于考试满分）
+
   await expect(examRegion.getByLabel('考试名称')).toBeVisible()
   await expect(examRegion.locator('#exam-panel-scores .step-stage-body section.card')).toHaveCount(1)
   const uploadPill = examRegion.getByRole('button', { name: /2\. 上传原卷/ })
@@ -294,7 +294,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
   await expect(page.getByRole('status')).toContainText('总分不产生考点证据')
 
-  // 录入后自动推进到第 2 步「上传原卷」，此时仅展示单卡，回第 1 步可见台账列表与「提交考试信息」按钮
+
   await expect(examRegion.getByRole('heading', { name: '上传原卷' })).toBeVisible()
   await expect(examRegion.locator('.exam-list')).toHaveCount(0)
   await examRegion.locator('ol.step-pill-bar').getByRole('button', { name: /选定或新建校考档案/ }).click()
@@ -304,13 +304,13 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await expect(examRegion.locator('.exam-list')).toContainText('未核对')
   await expect(examRegion.locator('.exam-list')).toContainText('提交考试信息')
 
-  // 无逐题失分明细时，「错误分析与复盘」Tab 如实提示数据不足，并可跳转补录小题
+
   await examRegion.getByRole('tab', { name: /错误分析与复盘/ }).click()
   const analysisPanel = examRegion.locator('#exam-panel-analysis')
   await expect(analysisPanel).toContainText('当前档案尚无已核对总分与逐题明细，暂不足以生成错误分析')
   await analysisPanel.getByRole('button', { name: '前往补录失分小题' }).click()
 
-  // 在「已核对明细与补录」第 2 步录入本场失分小题（错因与复盘由学生端完成）
+
   const itemsPanel = examRegion.locator('#exam-panel-items')
   await itemsPanel.getByLabel('题号（如 第1题）').fill('第5题')
   await itemsPanel.getByLabel('所属知识点').fill('math.arithmetic')
@@ -321,7 +321,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await expect(itemsPanel).toContainText('第5题')
   await expect(itemsPanel).toContainText('待学生复盘')
 
-  // 回「总分台账与建档」第 1 步切换建档模式，补充第二场更早数学月考，验证跨考次顽固失分点对比
+
   await examRegion.getByRole('tab', { name: /总分台账与建档/ }).click()
   await examRegion.getByRole('button', { name: '＋ 新建 / 暂存档案' }).click()
   await examRegion.getByLabel('考试名称').fill('虚构测试数据：九月诊断月考')
@@ -340,7 +340,7 @@ test('J4 校卷总分：气泡说明可开关、三列台账协同建档并明�
   await itemsPanel.getByRole('button', { name: '录入已核对小题' }).click()
   await expect(itemsPanel).toContainText('第3题')
 
-  // 切回 2026-10 场次并打开「错误分析与复盘」Tab，按 1→2→3 单卡步骤验证三段分析与诚实用语
+
   await examRegion.getByRole('button', { name: '2026-10 (100/100)' }).click()
   await examRegion.getByRole('tab', { name: /错误分析与复盘/ }).click()
   await expect(analysisPanel).toContainText('本场失分概览与错因分布')
@@ -391,11 +391,11 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   await enterAdminSpace(page)
   await adminNavTab(page, /学校考试/).click()
 
-  // 切换到道法科目（仅校考档案，不开放核心刷题库）
+
   await page.getByRole('button', { name: '道法' }).click()
 
   const examRegion = page.getByRole('region', { name: '学校考试总分' })
-  // 新建档案不分科目、面向全科；若已有全科档案，点击「＋ 新建 / 暂存档案」进入建档表单，总分待后续核对
+
   const createModeBtn = examRegion.getByRole('button', { name: '＋ 新建 / 暂存档案' })
   if (await createModeBtn.isVisible()) {
     await createModeBtn.click()
@@ -412,14 +412,14 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   await expect(ethicsRow).toContainText('全科')
   await expect(ethicsRow).toContainText('未核对')
 
-  // 切至第二阶段「原卷提取与明细核对」Tab：未上传原卷且无待核对明细时，第 2 步「逐题明细核对台」应呈锁定拦截态
+
   await examRegion.getByRole('tab', { name: /原卷提取与明细核对/ }).click()
   const draftStepPill = examRegion.getByRole('button', { name: /逐题明细核对台/ })
   await expect(draftStepPill).toHaveAttribute('aria-disabled', 'true')
   await draftStepPill.click({ force: true })
   await expect(examRegion.locator('.gate-alert-banner')).toContainText('不可跳步至')
 
-  // 回到第一阶段第 2 步「上传原卷」完成隔离上传（存放于 exam-paper 目录）
+
   await examRegion.getByRole('tab', { name: /总分台账与建档/ }).click()
   await examRegion.locator('ol.step-pill-bar').getByRole('button', { name: /2\. 上传原卷/ }).click()
 
@@ -453,14 +453,14 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   await expect(scoresPanel).toContainText('已存原卷')
   await expect(scoresPanel.locator('a[download]')).toHaveCount(0)
 
-  // 推进至第 3 步「全科校考同步」，确认可见同步中心后回第 1 步确认台账
+
   await scoresPanel.getByRole('button', { name: /下一步：3\. 全科校考同步/ }).click()
   await expect(scoresPanel.getByRole('region', { name: '全科校考同步中心' })).toBeVisible()
   await examRegion.locator('ol.step-pill-bar').getByRole('button', { name: /选定或新建校考档案/ }).click()
   await expect(ethicsRow).toContainText('100 / 100')
   await expect(ethicsRow).toContainText('未核对')
 
-  // 切至「已核对明细与补录」第 2 步录入道法失分小题（确认后进入学生端待复盘）
+
   await examRegion.getByRole('tab', { name: /已核对明细与补录/ }).click()
   const ethicsItemsPanel = examRegion.locator('#exam-panel-items')
   await ethicsItemsPanel.locator('ol.step-pill-bar').getByRole('button', { name: /人工补录已核对小题/ }).click()
@@ -472,7 +472,7 @@ test('J4b 道法校考归档：暂存待核对、原卷上传与总分补录锁�
   await expect(ethicsItemsPanel).toContainText('第16题')
   await expect(ethicsItemsPanel).toContainText('待学生复盘')
 
-  // 切至「错误分析与复盘」Tab：第 1 步看概览，第 2 步看道法档案复盘模式
+
   await examRegion.getByRole('tab', { name: /错误分析与复盘/ }).click()
   const ethicsAnalysisPanel = examRegion.locator('#exam-panel-analysis')
   await expect(ethicsAnalysisPanel).toContainText('本场失分概览与错因分布')
@@ -524,7 +524,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await examRegion.getByRole('button', { name: '提交考试信息并建档' }).click()
   await expect(page.getByRole('status')).toContainText('全科学校考试档案已创建')
 
-  // 第一阶段第 2 步上传原卷，再推进至第 3 步并进入第二阶段提取与核对
+
   const scoresPanel = examRegion.locator('#exam-panel-scores')
   await expect(scoresPanel.getByRole('button', { name: '查看错误分析' })).toHaveCount(0)
   await scoresPanel.getByLabel(/选择原卷文件/).setInputFiles({
@@ -551,12 +551,12 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(draftDesk).toContainText(/第\s*2\s*题/)
   await expect(draftDesk).toContainText('未确认 · 不进画像')
 
-  // 未人工确认待核对明细前，「错误分析与复盘」绝不计入正式错误分析
+
   await examRegion.getByRole('tab', { name: /错误分析与复盘/ }).click()
   const analysisPanel = examRegion.locator('#exam-panel-analysis')
   await expect(analysisPanel).toContainText('待补充逐题失分明细')
 
-  // 回到「原卷提取与明细核对」（仍停留在核对台）：移除第2题，第1题分数只读不可编辑，填写考点后确认入账
+
   await examRegion.getByRole('tab', { name: /原卷提取与明细核对/ }).click()
   const q2Card = draftDesk.locator('li.draft-card-item', { hasText: /第\s*2\s*题/ })
   await q2Card.getByRole('button', { name: '移除待核项' }).click()
@@ -585,7 +585,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(page.getByRole('status')).toContainText('已完成人工核对并正式入账')
   await expect(draftDesk.locator('li.draft-card-item')).toHaveCount(0)
 
-  // 补充乱序 + 满分题 + 失分题待核对明细（纯数字题号 10、2、3），验证自然排序、满分隐藏错因与分段批量确认
+
   const examsRes = await page.request.get('/api/school-exams?subject=math', {
     headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
   })
@@ -606,11 +606,11 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await examRegion.getByRole('button', { name: '刷新' }).click()
   await expect(draftDesk.locator('li.draft-card-item')).toHaveCount(3)
 
-  // 1) 严格按 2 -> 3 -> 10 自然序展示（不再是 10 排在 2 前面）
+
   const orderedHeadings = await draftDesk.locator('li.draft-card-item .draft-card-head b').allInnerTexts()
   expect(orderedHeadings).toEqual(['第 2 题', '第 3 题', '第 10 题'])
 
-  // 2) 所有分数只读 + 满分题（第 3 题）无需复盘 + 消除 unmapped 预填
+
   const card3 = draftDesk.locator('li.draft-card-item', { hasText: '第 3 题' })
   await expect(card3).toContainText('✓ 作答正确')
   await expect(card3.locator('input[type="number"]')).toHaveCount(0)
@@ -618,7 +618,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(card3.getByLabel('第 3 题 复盘备注')).toHaveCount(0)
   await expect(card3.getByLabel('第 3 题 所属知识点')).toHaveValue('')
 
-  // 3) 失分题（第 2 题）仅填知识点，确认后推送学生端完成复盘；用「同上题」一键填入第 3 题，并测试状态筛选与分段批量确认
+
   const card2 = draftDesk.locator('li.draft-card-item', { hasText: '第 2 题' })
   await card2.getByLabel('第 2 题 所属知识点').fill('math.num.real')
   await card3.getByRole('button', { name: '同上题' }).click()
@@ -654,7 +654,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(confirmedList).toContainText('已确认')
   await expect(confirmedList).toContainText('待学生复盘')
 
-  // 切换至学生端「校考复盘」：先看台账目录，确认不展示「日常练习错题回顾」，再钻取进入单场三步引导复盘
+
   await enterSpace(page)
   await navTab(page, /^复盘/).click()
   const reflectionRegion = page.getByRole('region', { name: '校考复盘工作台' })
@@ -671,9 +671,9 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(reflectionRegion.locator('li.reflection-card')).toHaveCount(1)
   const q1ReflectionCard = reflectionRegion.locator('li.reflection-card', { hasText: /第\s*1\s*题/ }).first()
   await expect(q1ReflectionCard).toBeVisible()
-  // 第 1 步：回到考场
+
   await q1ReflectionCard.getByRole('button', { name: /一看就有思路/ }).click()
-  // 第 2 步：找到那一步（先测套话与仅点句式起头不补全被追问）
+
   await q1ReflectionCard.getByRole('button', { name: /运算\/粗心失误/ }).click()
   await q1ReflectionCard.getByLabel(/1\s*题?\s*当时卡在哪一步/).fill('太粗心了没看清看错了')
   await q1ReflectionCard.getByRole('button', { name: /下一步：写给下次的自己/ }).click()
@@ -681,7 +681,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await q1ReflectionCard.getByRole('button', { name: '收好提醒卡 ✓' }).click()
   await expect(q1ReflectionCard.locator('.reflection-reject-alert')).toContainText('粗心')
 
-  // 仅点句式起头不补全也会被追问
+
   await q1ReflectionCard.getByRole('button', { name: /② 找到那一步/ }).click()
   await q1ReflectionCard.getByLabel(/1\s*题?\s*当时卡在哪一步/).fill('')
   await q1ReflectionCard.getByRole('button', { name: /在「」这一步/ }).click()
@@ -691,7 +691,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await q1ReflectionCard.getByRole('button', { name: '收好提醒卡 ✓' }).click()
   await expect(q1ReflectionCard.locator('.reflection-reject-alert')).toContainText('具体')
 
-  // 填写具体复盘后成功收好提醒卡
+
   await q1ReflectionCard.getByRole('button', { name: /② 找到那一步/ }).click()
   await q1ReflectionCard.getByLabel(/1\s*题?\s*当时卡在哪一步/).fill('去分母移项时常数项正负号抄反导致判别式计算错误')
   await q1ReflectionCard.getByRole('button', { name: /下一步：写给下次的自己/ }).click()
@@ -701,7 +701,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await reflectionRegion.getByRole('button', { name: /返回校考台账/ }).click()
   await expect(reflectionRegion.locator('article.reflection-exam-tile', { hasText: '十月数学待核明细演示' })).toBeVisible()
 
-  // 回到管理端：第四阶段「错误分析与复盘」集中查看学生复盘、确认失分题干与退回重写闭环
+
   await enterAdminSpace(page)
   await adminNavTab(page, /学校考试/).click()
   const adminExamRegion = page.getByRole('region', { name: '学校考试总分' })
@@ -711,7 +711,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(adminAnalysisPanel).toContainText('本场失分概览与错因分布')
   await expect(adminAnalysisPanel).toContainText('运算/粗心失误')
 
-  // 进入第 4 步「失分题干与学生复盘」：编辑并确认第 1 题题干（含公式）与作答，并验证退回重写
+
   await adminAnalysisPanel.getByRole('button', { name: /4\. 失分题干与学生复盘/ }).click()
   const q1AdminRow = adminAnalysisPanel.locator('li.attachment-row', { hasText: /第?\s*1\s*题?/ }).first()
   await expect(q1AdminRow).toContainText('学生已复盘')
@@ -728,7 +728,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(q1AdminRow).toContainText('已退回重写')
   await expectHonestLanguage(page)
 
-  // 切回学生端确认：已确认题干显示 KaTeX 公式与「我当时的作答」，家长留言可见
+
   await enterSpace(page)
   await navTab(page, /^复盘/).click()
   const stuExamTile = page.getByRole('region', { name: '校考复盘工作台' }).locator('article.reflection-exam-tile', {
@@ -741,7 +741,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(q1StuCard.locator('.reflection-stem-box .katex')).toBeVisible()
   await expect(q1StuCard.locator('.reflection-stem-box')).toContainText('x = 2')
 
-  // ST-023：校考复盘「书童陪你想」对话 → 2轮后整理草稿回填三步卡 → 收好提醒卡 → 管理端只读回溯
+
   await q1StuCard.getByRole('button', { name: /书童陪你想/ }).click()
   const coachPanel = q1StuCard.getByRole('region', { name: /1\s*题?\s*书童陪你想/ })
   await expect(coachPanel).toBeVisible()
@@ -762,7 +762,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await q1StuCard.getByRole('button', { name: '收好提醒卡 ✓' }).click()
   await expect(page.getByRole('status')).toContainText('提醒卡已收好')
 
-  // 切回管理端第四阶段第 4 步：折叠展开只读查看学生与书童对话过程
+
   await enterAdminSpace(page)
   await adminNavTab(page, /学校考试/).click()
   const adminExamRegion2 = page.getByRole('region', { name: '学校考试总分' })
@@ -775,7 +775,7 @@ test('J4c 校考待核对明细：纯文字卷提取、题号自然排序、分�
   await expect(q1AdminRow2.locator('.admin-coach-readonly')).toContainText('把负号弄反了')
 })
 
-/* ---------- J5 审核台：录入真题全闭环 ---------- */
+
 
 test('J5 审核台：题源登记→来源人工审核→附件解析→确认导入→草稿审核→发布（人工门禁全程如实）', async ({ page }) => {
   await enterAdminSpace(page)
@@ -784,7 +784,7 @@ test('J5 审核台：题源登记→来源人工审核→附件解析→确认�
   const sourcesPanel = page.locator('#ledger-panel-sources')
   await expect(sourcesPanel.locator('.step-stage-body section.card')).toHaveCount(1)
 
-  // 第 1 步切换到新建题源模式登记题源
+
   const ledger = page.getByRole('region', { name: '题源台账' })
   await ledger.getByRole('button', { name: '＋ 登记新题源' }).click()
   await ledger.getByLabel('题源标题').fill('虚构测试数据：J5 审核台旅程题源')
@@ -792,7 +792,7 @@ test('J5 审核台：题源登记→来源人工审核→附件解析→确认�
   await ledger.getByRole('button', { name: '新建题源' }).click()
   await expect(page.getByRole('status')).toContainText('题源已登记')
 
-  // 回第 1 步台账确认新题源处于未审核状态，再进入第 3 步「来源人工审核」
+
   await sourcesPanel.getByRole('button', { name: /选定或新建题源/ }).click()
   const newRow = ledger.locator('li.source-item', { hasText: 'J5 审核台旅程题源' })
   await expect(newRow).toContainText('未审核')
@@ -815,7 +815,7 @@ test('J5 审核台：题源登记→来源人工审核→附件解析→确认�
   await sourcesPanel.getByRole('button', { name: /选定或新建题源/ }).click()
   await expect(newRow.locator('.chip.good')).toContainText('已人工审核')
 
-  // 切入「附件解析与录入」：未上传附件前第 2 步「逐题人工录入工作台」必须严格锁定阻断跳步
+
   await page.getByRole('tab', { name: /附件解析与录入/ }).click()
   const attachments = page.getByRole('region', { name: '附件与解析' })
   await expect(attachments).toBeVisible()
@@ -853,7 +853,7 @@ test('J5 审核台：题源登记→来源人工审核→附件解析→确认�
   await expect(page.getByRole('status')).toContainText('已确认导入 1 题，草稿待人工审核')
   await expect(attachments.getByText('已导入 1 题，等待逐题人工审核。')).toBeVisible()
 
-  // 切入「题目审核与发布」子 Tab 完成人工审核；题源未重审时发布应受门禁阻断
+
   await page.getByRole('tab', { name: /题目审核与发布/ }).click()
   const versions = page.getByRole('region', { name: '题目草稿与发布' })
   const draftRow = versions.locator('li.version-row', { hasText: 'J5 审核台听力题' })
@@ -865,7 +865,7 @@ test('J5 审核台：题源登记→来源人工审核→附件解析→确认�
   await expect(draftRow.getByRole('button', { name: '发布' })).toBeDisabled()
   await expect(draftRow).toContainText('题源未通过人工审核（或版权未核实），发布暂不可用')
 
-  // 回到「题源与来源审核」确认题源回到待审核并重新核验提交，再切回「题目审核与发布」执行正式发布
+
   await page.getByRole('tab', { name: /题源与来源审核/ }).click()
   await sourcesPanel.getByRole('button', { name: /选定或新建题源/ }).click()
   await expect(newRow.locator('.chip.wait')).toContainText('未审核')
@@ -884,7 +884,7 @@ test('J5 审核台：题源登记→来源人工审核→附件解析→确认�
   await expectHonestLanguage(page)
 })
 
-/* ---------- J6 / J6b 双令牌隔离与本机记住令牌 ---------- */
+
 
 test('J6 本机记住令牌：冷启动免输入、退出即清除、失效令牌如实拦截', async ({ page }) => {
   await page.goto('/')
@@ -951,7 +951,7 @@ test('J6b 凭据门禁安全整改：废弃旧键清理、未主动勾选不持�
   expect(await page.evaluate(() => localStorage.getItem('shutong.admin_token'))).toBeNull()
 })
 
-/* ---------- J7 知识图谱交互展示与选学过滤 ---------- */
+
 
 test('J7 知识图谱交互展示：Vue Flow 关系图谱、脉络聚焦、领域筛选、选学排除与未掌握高亮', async ({ page }) => {
   await enterSpace(page)
@@ -966,16 +966,16 @@ test('J7 知识图谱交互展示：Vue Flow 关系图谱、脉络聚焦、领�
   const fullLeafCount = await graphGroup.locator('.vue-flow__node-knowledgeLeaf').count()
   expect(fullLeafCount).toBeGreaterThan(10)
 
-  // 不含选学（*）节点（三元一次方程组解法、切线长定理均标记 is_elective=true）
+
   const allText = await section.innerText()
   expect(allText).toContain('已自动排除选学*内容')
   expect(allText).not.toContain('三元一次方程组')
-  // 图谱展示全面中文化：不得泄露内部领域英文编码
+
   for (const rawDomain of ['num_alg', 'geom', 'stat_prob', 'comp_prac']) {
     expect(allText).not.toContain(rawDomain)
   }
 
-  // 领域过滤、仅高亮未掌握切换及图谱节点点选
+
   await section.locator('.domain-filter-strip').getByRole('button', { name: '数与代数', exact: true }).click()
   const filteredLeafCount = await graphGroup.locator('.vue-flow__node-knowledgeLeaf').count()
   expect(filteredLeafCount).toBeLessThan(fullLeafCount)
@@ -988,7 +988,7 @@ test('J7 知识图谱交互展示：Vue Flow 关系图谱、脉络聚焦、领�
   await expect(detail).toContainText('有理数及其运算')
   await expect(detail).toContainText('有效独立样本')
 
-  // 「仅看选中脉络」子图过滤与恢复、缩放与全览控制
+
   await graphGroup.getByRole('button', { name: '🕸️ 仅看选中脉络' }).click()
   const lineageLeafCount = await graphGroup.locator('.vue-flow__node-knowledgeLeaf').count()
   expect(lineageLeafCount).toBeGreaterThan(1)
@@ -1003,21 +1003,21 @@ test('J7 知识图谱交互展示：Vue Flow 关系图谱、脉络聚焦、领�
   await expectHonestLanguage(page)
 })
 
-/* ---------- J8 管理端知识点审核：同步→课标草稿→批量审核→发布 ---------- */
+
 
 test('J8 管理端知识点审核：同步候选→按课标生成审核依据草稿→批量审核→发布版本快照', async ({ page }) => {
   await enterAdminSpace(page)
   await adminNavTab(page, /^知识点库/).click()
 
   await expect(page.getByText('数学权威知识点库审核工作台')).toBeVisible()
-  // 默认隐藏英文技术编码与 MOE 标准代码
+
   await expect(page.locator('.knowledge-workbench')).not.toContainText('MOE-2022-')
 
-  // 等首屏候选与课标条款加载均完成后再触发同步，避免与 mount 期的 loadCandidates 竞态。
+
   await expect(page.locator('.status-banner')).toContainText('待审核: 48')
   await expect(page.locator('.status-banner')).toContainText('课标条款:')
 
-  // 未同步入库前（候选尚无 DB id），第 3 步「提交专家审核决定」应呈锁定拦截态
+
   const auditStepPill = page.getByRole('button', { name: /提交专家审核决定/ })
   await expect(auditStepPill).toHaveAttribute('aria-disabled', 'true')
   await auditStepPill.click({ force: true })
@@ -1028,11 +1028,11 @@ test('J8 管理端知识点审核：同步候选→按课标生成审核依据�
   )
   await page.getByRole('button', { name: '同步候选入库 (待审)' }).click()
   expect((await seedDone).status()).toBe(201)
-  // 按钮恢复为「同步候选入库 (待审)」且可用，表示 seed 后的 await loadCandidates() 已落库更新 id。
+
   await expect(page.getByRole('button', { name: '同步候选入库 (待审)' })).toBeEnabled({ timeout: 15_000 })
   await expect(page.locator('.status-banner')).toContainText('待审核: 48')
 
-  // 按 1 → 2 → 3 单卡步进：查看第 2 步课标溯源并用一键按钮带草稿进入第 3 步
+
   await expect(page.locator('#kr-panel-review .step-stage-body section.card')).toHaveCount(1)
   await page.getByRole('button', { name: /下一步：核对课标溯源与兼容/ }).click()
   await expect(page.getByRole('region', { name: '课标溯源条款与旧考点兼容' })).toBeVisible()
@@ -1049,16 +1049,16 @@ test('J8 管理端知识点审核：同步候选→按课标生成审核依据�
 
   await page.getByRole('tab', { name: /版本发布与快照/ }).click()
   await page.getByRole('button', { name: '发布正式版本快照', exact: true }).click()
-  // 发布成功后自动推进到第 2 步「历史发布版本快照」
+
   const releasesList = page.locator('.releases-list')
   await expect(releasesList).toContainText('数学 2022 课标正式版')
-  // 默认不显示原始英文版本号，开启「显示技术编码」后方可展示
+
   await expect(releasesList).not.toContainText('math-v2022.1.0')
   await page.getByRole('button', { name: '显示技术编码' }).click()
   await expect(releasesList).toContainText('math-v2022.1.0')
 })
 
-/* ---------- J9 会话续答（刷新不空烧未见题） ---------- */
+
 
 test('J9 会话续答：未完成练习刷新后自动恢复同一会话与题干，交卷后无残留', async ({ page }) => {
   await enterSpace(page)
@@ -1073,7 +1073,7 @@ test('J9 会话续答：未完成练习刷新后自动恢复同一会话与题�
   await expect(card).toBeVisible()
   const firstStem = await card.locator('p.stem').innerText()
 
-  // 刷新页面并重新登录后，自动恢复到同一场未完成会话与同一第 1 题题干
+
   await page.reload()
   await page.getByLabel('访问令牌').fill(STUDENT_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
@@ -1083,12 +1083,12 @@ test('J9 会话续答：未完成练习刷新后自动恢复同一会话与题�
   await expect(page.getByRole('region', { name: '本轮练习进度' })).toContainText('已完成 0 / 3 题')
   await expect(questionCard(page).locator('p.stem')).toHaveText(firstStem)
 
-  // 作答并提前交卷
+
   await answerCurrentCard(page, true)
   await page.getByRole('button', { name: '提前交卷看错题' }).click()
   await expect(page.getByRole('region', { name: '本轮练习结算与错题讲解' })).toBeVisible()
 
-  // 交卷后再次刷新，不残留待续会话，干净回到练习大厅
+
   await page.reload()
   await page.getByLabel('访问令牌').fill(STUDENT_TOKEN)
   await page.getByRole('button', { name: '进入' }).click()
@@ -1395,12 +1395,12 @@ test('J10 全科校考同步中心：四步发现、冲突人工匹配、私有�
   await expect(sync).toBeVisible()
   await expect(sync).toContainText('还没有发现试卷')
 
-  // 第一步：扫描原卷目录，列出真实文件索引与卷头摘要
+
   await sync.getByRole('button', { name: '扫描私有收件箱' }).click()
   await expect(sync).toContainText('虚构测试数据_九年级数学月考试卷.docx')
   await expect(sync).toContainText('身份字段冲突')
 
-  // 直接进入「核对入档」：档案与排名均来自真实管理端接口
+
   await sync.getByRole('button', { name: /核对入档/ }).click()
   await expect(sync).toContainText('核对入档')
   await expect(sync).toContainText('虚构测试数据 · 九上10月月考 UI 核对')
@@ -1409,7 +1409,7 @@ test('J10 全科校考同步中心：四步发现、冲突人工匹配、私有�
   await expect(sync).toContainText('待确认来源')
   await expect(sync).toContainText('本人归属已验证')
 
-  // 人工排名确认与总分锁定均要求显式勾选/提交
+
   await sync.getByRole('button', { name: '确认排名来源' }).click()
   await expect(sync).toContainText('已人工确认')
   await sync.getByLabel('实得总分').fill('88')
@@ -1426,7 +1426,7 @@ test('J10 全科校考同步中心：四步发现、冲突人工匹配、私有�
     .analyze()
   expect(axeSync.violations.filter(violation => violation.impact === 'critical' || violation.impact === 'serious')).toEqual([])
 
-  // 键盘可操作性：Tab 顺序中的步骤按钮可由 Enter 激活并回写 aria-current。
+
   const syncStep = sync.getByRole('button', { name: /k12100 报告同步/ })
   await syncStep.focus()
   await syncStep.press('Enter')
@@ -1579,7 +1579,7 @@ test('J10b 校考采集失败：429 风控立即停止且不以“完成”掩�
       }),
     }),
   )
-  // 排名与详情使用真实档案；只读排行接口返回缺失，避免伪造排名。
+
   await page.route(`**/api/school-exams/${examId}/ranks`, route =>
     route.fulfill({
       status: 200,
@@ -1835,7 +1835,7 @@ test('J10d k12100 总分报告一键同步：无前置匹配直达、跳过已�
   await page.locator('ol.step-pill-bar').getByRole('button', { name: /3\. 全科校考同步/ }).click()
   const sync = page.getByRole('region', { name: '全科校考同步中心' })
   await expect(sync).toBeVisible()
-  // 无需先在第 1/2 步选试卷，第 3 步应可直接点击
+
   await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
   await sync.getByRole('button', { name: '从 k12100 下载总分报告并同步' }).click()
   await expect(sync).toContainText('本次报告同步结果', { timeout: 8000 })
@@ -2182,7 +2182,7 @@ test('J10e k12100 中断后二次跳过重跑：前期同步内容持续显示�
   await expect(sync).toBeVisible()
   await sync.getByRole('button', { name: /^k12100 报告同步/ }).click()
 
-  // 前期同步数据在任务曾经失败时仍从数据库持久展示，并展示同步前完整性预检与全科/各科排名+最高分
+
   await expect(sync).toContainText('已全部完整同步')
   const persistedPanel = sync.getByLabel('已同步的 k12100 报告与档案')
   await expect(persistedPanel).toContainText('虚构测试数据 · 九年级上期中分析报告册')
@@ -2192,13 +2192,13 @@ test('J10e k12100 中断后二次跳过重跑：前期同步内容持续显示�
   await expect(persistedPanel).toContainText('数学')
   await expect(persistedPanel).toContainText('语文')
 
-  // 二次点击同步且全部跳过（downloaded=0）后，前期同步数据继续保留
+
   await sync.getByRole('button', { name: '从 k12100 下载总分报告并同步' }).click()
   await expect(sync).toContainText('均已有同步报告并自动跳过下载', { timeout: 8000 })
   await expect(persistedPanel).toContainText('虚构测试数据 · 九年级上期中分析报告册')
   await expect(persistedPanel).toContainText('待核对 14 / 已确认 0 题 · 附件 2 份')
 
-  // 确认数学总分后，仅数学更新（不连带确认语文）
+
   await persistedPanel.getByRole('button', { name: '核对总分 →' }).first().click()
   await sync.getByLabel('我已对照成绩单人工核对').check()
   await sync.getByRole('button', { name: '确认并锁定总分' }).click()
@@ -2219,7 +2219,7 @@ test('J10e k12100 中断后二次跳过重跑：前期同步内容持续显示�
     .analyze()
   expect(axe.violations).toEqual([])
 
-  // 从数学视角跨科点击语文“打开档案”，应自动切换顶部学科并打开该语文档案
+
   await persistedPanel.getByRole('button', { name: '打开档案' }).nth(1).click()
   await expect(page.getByText('虚构测试数据 · 九年级上期中（语文）').first()).toBeVisible({ timeout: 8000 })
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -2246,7 +2246,7 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
   })
   expect(created.status()).toBe(201)
   const examId = ((await created.json()) as { id: string }).id
-  let bundleBody: Record<string, unknown> | null = null
+  const capturedBundle = { body: null as Record<string, unknown> | null }
 
   await page.route('**/api/school-exams/sync-center*', route =>
     route.fulfill({
@@ -2351,7 +2351,7 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
     }),
   )
   await page.route('**/api/school-exams/k12100-sync/import-bundle', async route => {
-    bundleBody = route.request().postDataJSON() as Record<string, unknown>
+    capturedBundle.body = route.request().postDataJSON() as Record<string, unknown>
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -2428,15 +2428,15 @@ test('J10c 离线采集包回退：本机不可用、默认待核对与锁定总
   })
   await expect(sync).toContainText('库中已人工锁定总分 88/100 分')
   await expect(sync).toContainText('保留原值未覆写')
-  expect(bundleBody).not.toBeNull()
-  expect(bundleBody?.confirm_total_scores).toBe(false)
+  expect(capturedBundle.body).not.toBeNull()
+  expect(capturedBundle.body?.confirm_total_scores).toBe(false)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
-/* ---------- J10 方案 A 错题工作台 + 管理端 AI 错因三选一 + Level 2 闭环 ---------- */
+
 
 test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一闭环', async ({ page }) => {
-  // 1. 学生端复盘模块「近期错题回顾」工作台显示错答与正解具体内容、统一称呼「我的书童」并回放 J2 对话
+
   await enterSpace(page)
   await navTab(page, /^复盘/).click()
   await page.getByRole('tab', { name: /近期错题回顾/ }).click()
@@ -2444,11 +2444,11 @@ test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一
   await expect(reviewRegion).toBeVisible()
   await expect(reviewRegion).toContainText('错答：乙')
   await expect(reviewRegion).toContainText('正解：甲')
-  // J3 错题在最前已被默认选中，点击另一条「继续对话」即打开 J2 保留多轮思考的错题
+
   await reviewRegion.getByRole('button', { name: /继续对话/ }).first().click()
   await expect(reviewRegion).toContainText('我先看清题干里的实数条件')
 
-  // 2. 管理端「错题诊断」方案 A（汇总信息卡 + 三步锁步流）：选错题 -> 对话回放与 AI 剖析 -> 3 列方案选定
+
   await enterAdminSpace(page)
   await adminNavTab(page, /错题诊断/).click()
   const diag = page.getByRole('region', { name: '错题 AI 深度诊断工作台' })
@@ -2467,7 +2467,7 @@ test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一
   await diag.getByRole('button', { name: /确认采用此方案/ }).click()
   await expect(diag).toContainText('当前已采纳：选项逐项反代检验训练')
 
-  // 3. 学生端重新进入「近期错题回顾」工作台，看到 Level 2 改进对策并可一键跳转定向练一轮
+
   await enterSpace(page)
   await page.getByRole('button', { name: /近期错题/ }).click()
   const reviewRegionAfter = page.getByRole('region', { name: '近期错题与引导复习' })
@@ -2482,7 +2482,7 @@ test('J10 学生端方案 A 错题工作台与管理端 AI 错因诊断三选一
   await expect(page.getByRole('region', { name: '智能综合练习编排' })).toContainText('已锁定知识点定向突破')
 })
 
-/* ---------- J11 知识点双游戏（知识合成工坊 & 迷雾科技树探险）与管理端基础管控联动 ---------- */
+
 
 test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置联动', async ({ page }) => {
   await enterSpace(page)
@@ -2491,7 +2491,7 @@ test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置�
   const section = page.getByRole('region', { name: '知识点关系图谱展示' })
   await expect(section).toBeVisible()
 
-  // 1. 游戏一：知识合成工坊（点击干扰卡扣护盾，点击 3 张合法卡牌完成合成爆卡）
+
   await section.getByRole('button', { name: /知识合成工坊/ }).click()
   const alchemyStage = page.getByRole('region', { name: '知识合成工坊操作舞台' })
   await expect(alchemyStage).toBeVisible()
@@ -2511,7 +2511,7 @@ test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置�
   await expect(alchemyStage.locator('.ssr-reveal-stage')).toContainText('完美合成')
   await expect(alchemyStage.getByRole('button', { name: /趁热做专项练习巩固/ })).toBeVisible()
 
-  // 2. 游戏二：迷雾科技树探险（三连斩破甲清零 BOSS 1000 HP 护甲并掉落避坑秘籍宝箱）
+
   await section.getByRole('button', { name: /迷雾科技树探险/ }).click()
   const expStage = page.getByRole('region', { name: '迷雾科技树探险棋盘' })
   await expect(expStage).toBeVisible()
@@ -2531,7 +2531,7 @@ test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置�
   await expect(expStage.locator('.ssr-reveal-stage')).toContainText('护甲已清零')
   await expect(expStage).toContainText('0 / 1000')
 
-  // 3. 管理端：进入「知识点库 -> 闯关游戏管控」，停用合成工坊并将护盾改为 2 颗
+
   await enterAdminSpace(page)
   await adminNavTab(page, /^知识点库/).click()
   await page.getByRole('tab', { name: /闯关游戏管控/ }).click()
@@ -2553,14 +2553,14 @@ test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置�
   await ctrl.getByLabel(/每局初始护盾生命数/).selectOption('2')
   expect((await putPromise2).status()).toBe(200)
 
-  // 4. 切回学生端验证：知识合成工坊已隐藏，迷雾探险显示 2 颗护盾
+
   await enterSpace(page)
   await page.getByRole('button', { name: /知识点图谱/ }).click()
   await expect(page.getByRole('button', { name: /知识合成工坊/ })).toHaveCount(0)
   await page.getByRole('button', { name: /迷雾科技树探险/ }).click()
   await expect(page.getByLabel('当前剩余护盾 2 颗')).toBeVisible()
 
-  // 5. 管理端恢复默认设置并测试重置游戏进度
+
   await enterAdminSpace(page)
   await adminNavTab(page, /^知识点库/).click()
   await page.getByRole('tab', { name: /闯关游戏管控/ }).click()
@@ -2575,7 +2575,7 @@ test('J11 知识点双游戏闯关体验与管理端启停/护盾/进度重置�
   await expect(ctrlRestore).toContainText('第 1 版')
 })
 
-/* ---------- J12 学校考试第三、四阶段右上角科目联动且移除详情页内部科目 Tab ---------- */
+
 
 test('J12 学校考试第三/四阶段右上角科目切换直接联动内容且无详情页内科目Tab', async ({ page }) => {
   await enterAdminSpace(page)
@@ -2629,14 +2629,14 @@ test('J12 学校考试第三/四阶段右上角科目切换直接联动内容且
   const examRegion = page.getByRole('region', { name: '学校考试总分' })
   await examRegion.locator('.exam-pick', { hasText: '全科联动验收考' }).click()
 
-  // 进入第三阶段「已核对明细与补录」
+
   await examRegion.getByRole('tab', { name: /已核对明细与补录/ }).click()
   await expect(examRegion.locator('.exam-sync-subject-tabs')).toHaveCount(0)
   await expect(examRegion).toContainText('已核对逐题得分与考点明细（1）')
   await expect(examRegion).toContainText('第1题')
   await expect(examRegion).not.toContainText('语文·第2题')
 
-  // 点击界面右上方「语文」，保持在第三阶段并显示语文的 2 道明细
+
   const topSubjects = page.getByRole('group', { name: '科目' })
   await topSubjects.getByRole('button', { name: '语文' }).click()
   await expect(examRegion.getByRole('tab', { name: /已核对明细与补录/ })).toHaveAttribute('aria-selected', 'true')
@@ -2644,25 +2644,25 @@ test('J12 学校考试第三/四阶段右上角科目切换直接联动内容且
   await expect(examRegion).toContainText('已核对逐题得分与考点明细（2）')
   await expect(examRegion).toContainText('第2题')
 
-  // 进入第四阶段「错误分析与复盘」
+
   await examRegion.getByRole('tab', { name: /错误分析与复盘/ }).click()
   await expect(examRegion.locator('.exam-sync-subject-tabs')).toHaveCount(0)
   await expect(examRegion).toContainText('1 / 2 题')
 
-  // 点击界面右上方「数学」，保持在第四阶段并切换为数学分析（1 / 1 题）
+
   await topSubjects.getByRole('button', { name: '数学' }).click()
   await expect(examRegion.getByRole('tab', { name: /错误分析与复盘/ })).toHaveAttribute('aria-selected', 'true')
   await expect(examRegion.locator('.exam-sync-subject-tabs')).toHaveCount(0)
   await expect(examRegion).toContainText('1 / 1 题')
 
-  // 清理测试档案
+
   const delRes = await page.request.delete(`/api/school-exams/${examId}?confirm=true`, {
     headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
   })
   expect(delRes.status()).toBe(200)
 })
 
-/* R2: 虚构测试数据，页面门禁必须覆盖承诺句与正常目标。 */
+
 test('R2 文案门禁正反例', async ({ page }) => {
   await page.goto('/')
   for (const text of ['保证提高 5 分。', '预计下次提分 5 分。', '预计下次考 90 分。', '一定提高 5 分。', '保证追回 10 分。']) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ST-024-C1/C2: only synthetic isolated restore. C3 real snapshot support is not yet authorized.
+
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 if [[ $# -eq 5 && "${1:-}" == --web-only && "$2" == --backup-dir && "$4" == --web-dist-dir ]]; then

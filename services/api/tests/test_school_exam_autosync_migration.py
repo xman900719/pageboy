@@ -99,7 +99,7 @@ def test_school_exam_autosync_migration_roundtrip_and_identity_uniqueness(tmp_pa
 
     duplicate_external_identity_raises()
 
-    # 降级回 0012：只移除 0013 新增结构，历史成绩行保留。
+
     _alembic(api, url, "downgrade", "0012")
     downgraded = inspect(engine)
     assert "school_exam_papers" not in set(downgraded.get_table_names())

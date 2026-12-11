@@ -139,7 +139,7 @@ def split_pages(text: str) -> list[tuple[int, str]]:
 def _norm_number(value: str) -> float | None:
     cleaned = str(value or "").strip()
     if cleaned == "了":
-        # OCR 常将独立印刷数字 7 误识为“了”
+
         return 7.0
     try:
         return float(cleaned.replace("，", "").replace(",", "").rstrip("%"))
@@ -272,7 +272,7 @@ def _parse_totals(pages: list[tuple[int, str]]) -> tuple[dict[str, ReportSubject
             code, values = row
             if code in subjects:
                 continue
-            # 常见列：满分 得分 班排 年排 [实考人数] 班级最高 年级最高
+
             if len(values) < 2:
                 continue
             max_score, score = values[0], values[1]
@@ -471,7 +471,7 @@ def _question_rows(page_number: int, text: str) -> list[ReportQuestion]:
         difficulty_match = _DIFFICULTY.search(line)
         numbers = [_norm_number(token) for token in re.findall(r"\d+(?:\.\d+)?%?", line)]
         values = [value for value in numbers if value is not None]
-        # 题号数字也在 values 中；取题型后的满分/得分/得分率。
+
         number_match = re.match(r"\d+", number)
         tail = values[1:] if values and number_match and values[0] == float(number_match.group(0)) else values
         if len(tail) < 2:
@@ -546,7 +546,7 @@ def _section_score_override(
 ) -> None:
     """用学科页成绩单覆盖第 2 页列错位的排名/实考人数/最高分。"""
     for page_number, text in pages:
-        # 第 2 页汇总表也有“成绩单”与总分/学科行，不能让汇总表覆盖学科页排名。
+
         compact = re.sub(r"[ \t]+", "", text)
         if "小题分析表" not in compact:
             continue

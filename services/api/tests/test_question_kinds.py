@@ -138,7 +138,7 @@ def test_subjective_flow_math_solution(client, admin_auth, student_auth):
                            json={'self_earned_points': 99})
     assert overflow.status_code == 422
 
-    # 自评为非客观证据：主观作答与其自评都不进 profile 的 math.arithmetic 样本。
+
     profile_after = client.get('/api/guidance/profile?subject=math', headers=student_auth).json()
     assert profile_after['knowledge'] == []
 

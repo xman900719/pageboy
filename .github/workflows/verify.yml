@@ -3,6 +3,26 @@ on:
   push:
   pull_request:
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Install pinned lint tools
+        run: |
+          python -m pip install -r requirements-lint.txt -r requirements-comments.txt -r requirements-tools.txt
+          npm ci --prefix tools/lint --ignore-scripts --no-audit --no-fund
+          npm ci --prefix apps/web --ignore-scripts --no-audit --no-fund
+          python scripts/install_lint_tools.py
+      - name: Full defect and comment gates
+        run: make lint lint-test
   api-and-docs:
     runs-on: ubuntu-latest
     steps:
@@ -64,8 +84,8 @@ jobs:
           print('CI_WEB_BUILD_PROVENANCE_OK')
           PYVERIFY
   pg-migration:
-    # 全新 PostgreSQL 迁移护栏：0001 按当前模型建基础表，任何指向非基础表的内联外键
-    # 都会在此失败（SQLite 容忍悬空 REFERENCES，PG 建表即校验——ST-007 曾被本地 SQLite 全绿掩蔽）。
+
+
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -115,13 +135,13 @@ jobs:
           context=$(mktemp -d "$RUNNER_TEMP/pageboy-api.XXXXXX")
           revision=$(git rev-parse HEAD)
           python scripts/web_artifact_provenance.py export "$PWD" "$revision" "$context"
-          # Independent defense: deliberately recreate the incident mode before Docker COPY.
+
           chmod 0700 "$context/services/api/alembic/versions"
           docker build --build-arg "SHUTONG_GIT_SHA=$revision" -t pageboy-ci-api:permission-gate -f "$context/infra/Dockerfile.api" "$context"
           image=$(docker image inspect --format '{{.Id}}' pageboy-ci-api:permission-gate)
           python scripts/check_api_image_migrations.py "$PWD" "$image" 10001:10001
           python scripts/check_api_image_migrations.py "$PWD" "$image" 1001:1001
-          # Synthetic DB dedicated to this CI job; never production.
+
           python -c "import psycopg; c=psycopg.connect('postgresql://pageboy_ci:pageboy_ci@127.0.0.1:5432/pageboy_ci', autocommit=True); c.execute('CREATE DATABASE pageboy_ci_image'); c.close()"
           export DATABASE_URL='postgresql+psycopg://pageboy_ci:pageboy_ci@127.0.0.1:5432/pageboy_ci_image'
           migrate() { docker run --rm --pull=never --network host --user 1001:1001 --env SHUTONG_ENV=prod --env PYTHONDONTWRITEBYTECODE=1 --env DATABASE_URL --entrypoint alembic "$image" "$@"; }
@@ -134,7 +154,7 @@ jobs:
           migrate upgrade head
           echo CI_NONROOT_TCP_MIGRATION_OK
   web-e2e:
-    # 用户旅程（Playwright chromium）：双 webServer 自管端口 18765/5173，无需外部服务。
+
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -157,11 +177,11 @@ jobs:
       - name: Run user journeys
         run: cd apps/web && npx playwright test
         env:
-          # Runner 用系统 Python（API 经 pip -e 安装）；本地默认仓库 .venv。
+
           PY_CMD: python
   web-e2e-webkit:
-    # ST-010 iPad（WebKit 仿真）通道：devices['iPad (gen 7)'] 全套 J1–J4/a11y/R1–R3。
-    # 与 web-e2e 相同的双 webServer 自管端口（18765/5173）；--with-deps 由 Runner 免密 sudo 装系统库。
+
+
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

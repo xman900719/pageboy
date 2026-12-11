@@ -15,7 +15,7 @@ API_ROOT = REPO_ROOT / "services" / "api"
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
 
-from shutong.school_exam_matcher import build_canonical_exam_key, normalize_grade, reports_represent_same_exam  # noqa: E402
+from shutong.school_exam_matcher import build_canonical_exam_key, normalize_grade, reports_represent_same_exam
 
 DEFAULT_DEV_DB = Path("/media/xc/backup_ext4/pageboy-home/development/data/shutong-dev.sqlite3")
 

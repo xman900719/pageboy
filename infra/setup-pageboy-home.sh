@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 书童 (Pageboy) Home 目录搭建与开发/生产双环境彻底迁移脚本（幂等）
-# 目标：
-#   - 开发运行时数据与状态全部迁入 /media/xc/backup_ext4/pageboy-home/development (0700 xc:xc)
-#   - 生产环境从 /media/xc/backup_ext4/prod-env/pageboy 迁入 /media/xc/backup_ext4/pageboy-home/production (0710 shutong-prod:shutong-deploy)
-#   - 源码仓库 /media/xc/backup_ext4/code/pageboy 保持零运行时数据残留
-# 用法：
-#   bash infra/setup-pageboy-home.sh --dev-only       # 仅搭建并迁移开发环境（无需 sudo）
-#   sudo bash infra/setup-pageboy-home.sh --prod-only # 仅迁移生产环境（需要 root）
-#   sudo bash infra/setup-pageboy-home.sh             # 完整迁移开发与生产环境
+
+
+
+
+
+
+
+
+
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -53,7 +53,7 @@ EOF
     chmod 600 "$DEV_HOME/home.json"
   fi
 
-  # 1.1 迁移 SQLite 开发库
+
   if [[ -f "$REPO_ROOT/services/api/shutong-dev.sqlite3" ]]; then
     if [[ ! -f "$DEV_HOME/data/shutong-dev.sqlite3" ]]; then
       mv "$REPO_ROOT/services/api/shutong-dev.sqlite3" "$DEV_HOME/data/shutong-dev.sqlite3"
@@ -65,7 +65,7 @@ EOF
     mv "$REPO_ROOT/apps/web/shutong-dev.sqlite3" "$DEV_HOME/logs/legacy-web-shutong-dev.sqlite3.bak"
   fi
 
-  # 1.2 迁移开发私有附件
+
   for src_att in "$REPO_ROOT/services/api/private-data/attachments" "$REPO_ROOT/private-data/attachments"; do
     if [[ -d "$src_att" ]]; then
       rsync -a "$src_att/" "$DEV_HOME/data/attachments/"
@@ -73,7 +73,7 @@ EOF
   done
   rm -rf "$REPO_ROOT/services/api/private-data" "$REPO_ROOT/private-data/attachments"
 
-  # 1.3 迁移四科官方课标 PDF 原件
+
   if [[ -d "$REPO_ROOT/private-data/curriculum_standards" ]]; then
     rsync -a "$REPO_ROOT/private-data/curriculum_standards/" "$DEV_HOME/data/curriculum_standards/"
     rm -rf "$REPO_ROOT/private-data"
@@ -81,7 +81,7 @@ EOF
     rm -rf "$REPO_ROOT/private-data"
   fi
 
-  # 1.4 清理开发树下残留 Caddy 进程并迁出 infra/.local
+
   if [[ -f "$REPO_ROOT/infra/.local/caddy.pid" ]]; then
     local caddy_pid
     caddy_pid="$(cat "$REPO_ROOT/infra/.local/caddy.pid" 2>/dev/null || true)"
@@ -123,18 +123,24 @@ setup_prod() {
   echo "2. 搭建并迁入生产环境 Home: $PROD_HOME"
   echo "=========================================================="
 
-  # 2.1 确保穿透权限与目录结构
+
   if [[ "$PROD_HOME" == /media/xc/* ]]; then
     setfacl -m "u:$PROD_USER:--x" /media/xc
   fi
   install -d -m 755 "$HOME_ROOT"
   chmod 755 "$HOME_ROOT"
 
-  # 2.2 探测正在运行的旧栈项目名，先清理可能残留的半启动 shutong-prod，再执行迁移前基准联合备份
+
   local active_proj=""
   active_proj="$(sudo -u "$PROD_USER" docker ps --filter "publish=18000" --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | head -n1 || true)"
   if [[ -n "$active_proj" && "$active_proj" != "shutong-prod" ]]; then
-    sudo -u "$PROD_USER" docker rm -f $(sudo -u "$PROD_USER" docker ps -aq --filter "label=com.docker.compose.project=shutong-prod" 2>/dev/null) 2>/dev/null || true
+    local stale_cids_text
+    local -a stale_cids
+    stale_cids_text="$(sudo -u "$PROD_USER" docker ps -aq --filter "label=com.docker.compose.project=shutong-prod" 2>/dev/null || true)"
+    if [[ -n "$stale_cids_text" ]]; then
+      mapfile -t stale_cids <<<"$stale_cids_text"
+      sudo -u "$PROD_USER" docker rm -f "${stale_cids[@]}" 2>/dev/null || true
+    fi
   fi
   if [[ -z "$active_proj" ]]; then
     active_proj="$(sudo -u "$PROD_USER" docker ps --filter "name=postgres" --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | grep -E '^(infra|shutong-prod)$' | head -n1 || true)"
@@ -147,7 +153,7 @@ setup_prod() {
     " || echo "警告：迁移前备份未成功（请确认是否需排查），继续停旧服并同步数据。" >&2
   fi
 
-  # 2.3 停服切换窗口：停止旧 Caddy 与所有既有 Compose 栈（保留数据卷，不加 -v）
+
   echo "停止旧生产入口与既有容器栈..."
   systemctl stop shutong-caddy 2>/dev/null || true
   pkill -u "$dev_user" -f "caddy.*8180|caddy.*Caddyfile" 2>/dev/null || true
@@ -157,25 +163,29 @@ setup_prod() {
       sudo -u "$PROD_USER" docker compose -p "$proj" --env-file "$OLD_PROD_ROOT/env/prod.env" \
         -f "$OLD_PROD_ROOT/repo/infra/compose.yaml" -f "$OLD_PROD_ROOT/repo/infra/compose.local.yaml" down 2>/dev/null || true
     fi
-    # 兜底清理同名项目下仍在运行的容器（绝不删除数据卷）
-    local cids
-    cids="$(sudo -u "$PROD_USER" docker ps -aq --filter "label=com.docker.compose.project=$proj" 2>/dev/null || true)"
-    if [[ -n "$cids" ]]; then
-      sudo -u "$PROD_USER" docker rm -f $cids 2>/dev/null || true
+
+    local cids_text
+    local -a cids
+    cids_text="$(sudo -u "$PROD_USER" docker ps -aq --filter "label=com.docker.compose.project=$proj" 2>/dev/null || true)"
+    if [[ -n "$cids_text" ]]; then
+      mapfile -t cids <<<"$cids_text"
+      sudo -u "$PROD_USER" docker rm -f "${cids[@]}" 2>/dev/null || true
     fi
   done
-  # 兜底检查是否仍有旧容器占用 18000 端口
-  local port_cids
-  port_cids="$(sudo -u "$PROD_USER" docker ps -q --filter "publish=18000" 2>/dev/null || true)"
-  if [[ -n "$port_cids" ]]; then
-    sudo -u "$PROD_USER" docker rm -f $port_cids 2>/dev/null || true
+
+  local port_cids_text
+  local -a port_cids
+  port_cids_text="$(sudo -u "$PROD_USER" docker ps -q --filter "publish=18000" 2>/dev/null || true)"
+  if [[ -n "$port_cids_text" ]]; then
+    mapfile -t port_cids <<<"$port_cids_text"
+    sudo -u "$PROD_USER" docker rm -f "${port_cids[@]}" 2>/dev/null || true
   fi
 
-  # 2.4 同步旧生产目录至 $PROD_HOME
+
   install -d -o "$PROD_USER" -g "$DEPLOY_GROUP" -m 710 "$PROD_HOME"
   rsync -aHAX "$OLD_PROD_ROOT/" "$PROD_HOME/"
 
-  # 2.5 写入/校验 production/home.json
+
   cat > "$PROD_HOME/home.json" <<'EOF'
 {
   "format_version": 1,
@@ -186,7 +196,7 @@ EOF
   chown "$PROD_USER:$PROD_USER" "$PROD_HOME/home.json"
   chmod 600 "$PROD_HOME/home.json"
 
-  # 2.6 同步四科官方课标 PDF 原件至 production/data/curriculum_standards
+
   install -d -o "$PROD_USER" -g "$PROD_USER" -m 700 "$PROD_HOME/data/curriculum_standards"
   if [[ -d "$DEV_HOME/data/curriculum_standards" ]]; then
     rsync -a "$DEV_HOME/data/curriculum_standards/" "$PROD_HOME/data/curriculum_standards/"
@@ -194,7 +204,7 @@ EOF
     rsync -a "$REPO_ROOT/private-data/curriculum_standards/" "$PROD_HOME/data/curriculum_standards/"
   fi
 
-  # 2.7 严格收敛权限边界
+
   chown "$PROD_USER:$DEPLOY_GROUP" "$PROD_HOME"
   chmod 710 "$PROD_HOME"
   if [[ -d "$PROD_HOME/release.git" ]]; then
@@ -210,7 +220,7 @@ EOF
   chmod 750 "$PROD_HOME/repo" "$PROD_HOME/bin" "$PROD_HOME/logs"
   chmod 700 "$PROD_HOME/env" "$PROD_HOME/data" "$PROD_HOME/data/attachments" "$PROD_HOME/data/curriculum_standards"
 
-  # 2.8 修复 prod.env 路径与运行 UID/GID
+
   local prod_uid prod_gid tmp_env
   prod_uid="$(id -u "$PROD_USER")"
   prod_gid="$(id -g "$PROD_USER")"
@@ -236,7 +246,7 @@ EOF
     chmod 600 "$PROD_HOME/env/restic-password"
   fi
 
-  # 2.9 修复生产检出软链接与 Git safe.directory
+
   sudo -u "$PROD_USER" bash <<EOF
     set -e
     cd "$PROD_HOME/repo/infra"
@@ -248,16 +258,14 @@ EOF
       git -C "$PROD_HOME/repo" remote set-url origin "$PROD_HOME/release.git" 2>/dev/null || true
     fi
 EOF
-  for dir in "$PROD_HOME/release.git"; do
-    (cd / && sudo -u "$dev_user" git config --global --get-all safe.directory 2>/dev/null | grep -qxF "$dir") \
-      || (cd / && sudo -u "$dev_user" git config --global --add safe.directory "$dir")
-  done
+  (cd / && sudo -u "$dev_user" git config --global --get-all safe.directory 2>/dev/null | grep -xF "$PROD_HOME/release.git" >/dev/null) \
+    || (cd / && sudo -u "$dev_user" git config --global --add safe.directory "$PROD_HOME/release.git")
   for dir in "$PROD_HOME/release.git" "$PROD_HOME/repo"; do
-    (cd / && sudo -u "$PROD_USER" git config --global --get-all safe.directory 2>/dev/null | grep -qxF "$dir") \
+    (cd / && sudo -u "$PROD_USER" git config --global --get-all safe.directory 2>/dev/null | grep -xF "$dir" >/dev/null) \
       || (cd / && sudo -u "$PROD_USER" git config --global --add safe.directory "$dir")
   done
 
-  # 2.10 拉起新路径生产容器栈
+
   local api_tag="dev"
   if [[ -f "$PROD_HOME/repo/infra/.local/deployed-tag" ]]; then
     api_tag="$(tr -d '[:space:]' < "$PROD_HOME/repo/infra/.local/deployed-tag")"
@@ -272,7 +280,7 @@ EOF
     docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d api cloudflared
 EOF
 
-  # 2.11 更新并启动 Systemd Caddy 与 Crontab
+
   install -m 644 "$REPO_ROOT/infra/shutong-caddy.service" /etc/systemd/system/shutong-caddy.service
   systemctl daemon-reload
   systemctl enable shutong-caddy
@@ -283,7 +291,7 @@ EOF
 */10 * * * * $PROD_HOME/repo/infra/tunnel-watchdog.sh
 EOF
 
-  # 2.12 等待健康探针就绪
+
   local ready=0
   for _ in $(seq 1 30); do
     if curl -fsS http://127.0.0.1:18000/health/ready >/dev/null 2>&1; then

@@ -52,7 +52,7 @@ describe('PLAN-UI-02 localization, timezone, and hardcoding governance', () => {
   })
 
   it('formats dates and times in Beijing timezone across midnight and month-end UTC boundaries', () => {
-    // 2026-11-30 16:30 UTC === 2026-12-01 00:30 Asia/Shanghai
+
     const crossMonthUtc = '2026-11-30T16:30:00Z'
     expect(formatBeijingDateTime(crossMonthUtc)).toBe('2026-12-01 00:30')
     expect(formatBeijingDate(crossMonthUtc)).toBe('2026-12-01')

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 将宿主机 k12100 凭据、DeepSeek AI 密钥与浏览器登录会话安全迁移至生产隔离目录（需 root）。
-# 特性：幂等、零明文回显、严格收紧权限（目录 0700、文件 0600，属主 shutong-prod），绝不覆盖既有生产令牌或数据库配置。
-#
-# 用法：
-#   sudo bash infra/migrate-k12100-to-prod.sh                   # 仅迁移至生产环境
-#   sudo bash infra/migrate-k12100-to-prod.sh --cleanup-legacy  # 迁移校验通过后同时清除 /home/xc/.config/shutong
+
+
+
+
+
+
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "错误：写入生产隔离目录需要 root 权限（请使用 sudo bash $0）" >&2; exit 1; }
@@ -51,7 +51,7 @@ SRC_ENV_FILE="$source_dir/k12100.env"
 
 install -d -o "$PROD_USER" -g "$PROD_USER" -m 700 "$PROD_K12_DIR" "$PROD_K12_DIR/probe_snapshot"
 
-# 使用内联 Python 原子合并 prod.env 与 production/k12100/k12100.env（全程绝不打印明文）
+
 python3 - "$SRC_ENV_FILE" "$PROD_ENV_FILE" "$PROD_K12_DIR/k12100.env" "$PROD_API_URL" <<'PY'
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ _, src_map = parse_env(src_env_path)
 prod_lines, prod_map = parse_env(prod_env_path)
 _, existing_k12_map = parse_env(prod_k12_env_path) if prod_k12_env_path.exists() else ([], {})
 
-# 1. 安全补充 AI/Vision 密钥到 prod.env（绝不覆盖既有 POSTGRES_*/SHUTONG_*_TOKEN/TUNNEL 等字段）
+
 ai_keys = (
     "DEEPSEEK_API_KEY",
     "SHUTONG_AI_API_KEY",
@@ -146,7 +146,7 @@ for k in ai_keys:
 
 write_atomic_0600(prod_env_path, "\n".join(updated_prod_lines).rstrip() + "\n")
 
-# 2. 生成生产专属 k12100.env（SHUTONG_ADMIN_TOKEN 必须取 prod.env，绝不复用开发令牌）
+
 prod_admin_token = (prod_map.get("SHUTONG_ADMIN_TOKEN") or prod_map.get("SHUTONG_TOKEN") or "").strip()
 k12_map = dict(existing_k12_map)
 for k in ("K12100_USERNAME", "K12100_PASSWORD"):
@@ -182,7 +182,7 @@ PY
 chown "$PROD_USER:$PROD_USER" "$PROD_ENV_FILE" "$PROD_K12_DIR/k12100.env"
 chmod 600 "$PROD_ENV_FILE" "$PROD_K12_DIR/k12100.env"
 
-# 3. 迁移浏览器登录会话（仅复制浏览器 Profile，绝不把开发去重台账或采集快照带入生产）
+
 if [[ -d "$source_dir/k12100-browser-profile" ]]; then
   install -d -o "$PROD_USER" -g "$PROD_USER" -m 700 "$PROD_K12_DIR/k12100-browser-profile"
   rsync -a --delete --chown="$PROD_USER:$PROD_USER" \
@@ -191,7 +191,7 @@ if [[ -d "$source_dir/k12100-browser-profile" ]]; then
   echo "✓ 已迁移 k12100-browser-profile 至 $PROD_K12_DIR/k12100-browser-profile"
 fi
 
-# 4. 初始化生产专属空去重台账（不覆盖已有的生产台账，不存在则初始化为空）
+
 if [[ ! -f "$PROD_K12_DIR/k12100-synced.json" ]]; then
   printf '{\n  "synced": {}\n}\n' > "$PROD_K12_DIR/k12100-synced.json"
   chown "$PROD_USER:$PROD_USER" "$PROD_K12_DIR/k12100-synced.json"

@@ -22,11 +22,11 @@ def upgrade():
     bind = op.get_bind()
     insp = sa.inspect(bind)
     if "question_id" not in [c["name"] for c in insp.get_columns("exposures")]:
-        # alembic 原生 add_column 无法附带外键（SQLite 无 ALTER ADD CONSTRAINT，会抛 NotImplementedError）；
-        # 经 batch 重建增列并建 FK，与 0001 create_all 产出的表结构一致，alembic check 两路径均干净。
+
+
         with op.batch_alter_table("exposures") as batch:
             batch.add_column(sa.Column("question_id", sa.String(36), nullable=True))
-            # 命名仅满足 batch API 要求；alembic 外键比对按"未命名签名"（列+引用表）进行，与模型侧未命名外键等价。
+
             batch.create_foreign_key("fk_exposures_question_id", "questions", ["question_id"], ["id"])
     bind.execute(sa.text("UPDATE exposures SET question_id = (SELECT question_id FROM question_versions WHERE question_versions.id = exposures.question_version_id) WHERE question_id IS NULL"))
     orphans = bind.execute(sa.text("SELECT count(*) FROM exposures WHERE question_id IS NULL")).scalar()
@@ -41,7 +41,7 @@ def upgrade():
 
 
 def downgrade():
-    # 仅用于隔离开发库；不对真实库执行。
+
     bind = op.get_bind()
     insp = sa.inspect(bind)
     attempt_indexes = {i["name"] for i in insp.get_indexes("answer_attempts")}
@@ -51,7 +51,7 @@ def downgrade():
     if "uq_exposure_first_unseen" in exposure_indexes:
         op.drop_index("uq_exposure_first_unseen", table_name="exposures")
     if "question_id" in [c["name"] for c in insp.get_columns("exposures")]:
-        # 本机实测（SQLite 3.46.1 + SQLAlchemy 2.1.5）：0001 create_all 与本迁移 batch 增列均产出表级
-        # FOREIGN KEY(question_id) 子句，原生 DROP COLUMN 会因残留外键定义而失败，故列删除统一经 batch 重建。
+
+
         with op.batch_alter_table("exposures") as batch:
             batch.drop_column("question_id")
