@@ -17,6 +17,7 @@ import { fmtPoints } from '../../copy'
 import { getSchoolErrorCategoryLabel } from '../../config/knowledge'
 import { formatQuestionLabelHeading } from '../../examSync'
 import { RichText } from '../../rich'
+import HelpBubble from '../HelpBubble.vue'
 import StepFlowWorkspace from './StepFlowWorkspace.vue'
 import type { StepDefinition, StepFlowContext } from './stepFlow'
 import {

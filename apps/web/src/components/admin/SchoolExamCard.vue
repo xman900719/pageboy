@@ -368,15 +368,6 @@ async function refreshExams(preferId?: string, advanceToUpload = false) {
 
 
 function resetTransientSubjectState() {
-  selectedExamId.value = null
-  selectedDetail.value = null
-  selectedRanks.value = null
-  errorAnalysis.value = null
-  activeTab.value = 'scores'
-  scoreStep.value = 'pick'
-  paperStep.value = 'parse'
-  itemStep.value = 'list'
-  analysisStep.value = 'overview'
   autoAssociatedExamIds.value = new Set()
   scoreStageRef.value?.resetLocalState()
   papersStageRef.value?.resetLocalState()
@@ -384,12 +375,24 @@ function resetTransientSubjectState() {
 }
 
 watch(
+  () => props.client,
+  () => {
+    scoreStep.value = props.initialScoreStep ?? 'pick'
+    paperStep.value = 'parse'
+    itemStep.value = 'list'
+    analysisStep.value = 'overview'
+    resetTransientSubjectState()
+    void refreshExams(props.initialExamId)
+  },
+  { immediate: true },
+)
+
+watch(
   () => props.subject,
   () => {
     resetTransientSubjectState()
-    void refreshExams()
+    void refreshExams(selectedExamId.value ?? props.initialExamId)
   },
-  { immediate: true },
 )
 
 watch(
@@ -552,6 +555,8 @@ async function handleSyncPapersImported(examId: string) {
       :score-step="scoreStep"
       :initial-report-id="initialReportId"
       :initial-pair-key="initialPairKey"
+      :reload-detail-fn="loadDetail"
+      :refresh-exams-fn="refreshExams"
       @update:score-step="step => (scoreStep = step)"
       @refresh-exams="(preferId, adv) => refreshExams(preferId, adv)"
       @select-exam="eid => selectExam(eid)"
@@ -581,6 +586,7 @@ async function handleSyncPapersImported(examId: string) {
       :current-subject-paper-totals="currentSubjectPaperTotals"
       :paper-step="paperStep"
       :auto-associating-drafts="autoAssociatingDrafts"
+      :reload-detail-fn="loadDetail"
       @update:paper-step="step => (paperStep = step)"
       @reload-detail="eid => loadDetail(eid)"
       @select-exam="eid => selectExam(eid)"

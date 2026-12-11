@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   describeError,
   SCHOOL_SUBJECT_LABELS,
@@ -41,6 +41,8 @@ const props = defineProps<{
   scoreStep: ScoreStepId
   initialReportId?: string | null
   initialPairKey?: string | null
+  reloadDetailFn?: (examId: string) => Promise<void>
+  refreshExamsFn?: (preferId?: string, advanceToUpload?: boolean) => Promise<void>
 }>()
 
 const emit = defineEmits<{
@@ -121,12 +123,30 @@ const scoreSteps = computed<StepDefinition[]>(() => {
 })
 
 async function loadDetail(examId: string) {
-  emit('reload-detail', examId)
+  if (props.reloadDetailFn) {
+    await props.reloadDetailFn(examId)
+  } else {
+    emit('reload-detail', examId)
+  }
 }
 
 async function refreshExams(preferId?: string, advanceToUpload = false) {
-  emit('refresh-exams', preferId, advanceToUpload)
+  if (props.refreshExamsFn) {
+    await props.refreshExamsFn(preferId, advanceToUpload)
+  } else {
+    emit('refresh-exams', preferId, advanceToUpload)
+  }
 }
+
+watch(
+  () => props.exams,
+  list => {
+    if (list && list.length === 0) {
+      scorePickMode.value = 'create'
+    }
+  },
+  { immediate: true },
+)
 
 function selectExam(examId: string) {
   emit('select-exam', examId)

@@ -52,6 +52,7 @@ const props = defineProps<{
   currentSubjectPaperTotals?: { earned_points: number; max_points: number; confirmed_by_user: boolean }
   paperStep: PaperStepId
   autoAssociatingDrafts: boolean
+  reloadDetailFn?: (examId: string) => Promise<void>
 }>()
 
 const emit = defineEmits<{
@@ -152,7 +153,11 @@ const paperSteps = computed<StepDefinition[]>(() => {
 })
 
 async function loadDetail(examId: string) {
-  emit('reload-detail', examId)
+  if (props.reloadDetailFn) {
+    await props.reloadDetailFn(examId)
+  } else {
+    emit('reload-detail', examId)
+  }
 }
 
 function selectExam(examId: string) {
