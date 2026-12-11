@@ -56,6 +56,16 @@ jobs:
         run: |
           cd services/api
           pytest -q
+      - name: School source and Rubric regression gates (no skips)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd services/api
+          log="$RUNNER_TEMP/pageboy-school-source-rubric.log"
+          python -m pytest --color=no -v tests/test_special_training.py::test_school_source_admission tests/test_special_training.py::test_rubric_identifier_types | tee "$log"
+          grep -Eq '(^|[[:space:]=])19 passed([[:space:],]|$)' "$log"
+          if grep -Eq '[0-9]+ (skipped|failed|errors?|xfailed|xpassed|deselected)' "$log"; then exit 1; fi
+          echo CI_SCHOOL_SOURCE_RUBRIC_19_PASSED
       - name: Database migration smoke
         run: |
           cd services/api
