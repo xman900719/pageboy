@@ -1,0 +1,151 @@
+.stage-strip-wrap {
+  display: flex; align-items: stretch; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.stage-strip {
+  flex: 1 1 680px; min-width: 0; display: grid; gap: 8px;
+}
+.stage-strip.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.stage-strip.cols-3 { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr) minmax(0, 1fr) }
+.stage-group {
+  background: var(--card-warm); border: 1px solid var(--line); border-radius: 14px; padding: 8px;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.stage-group.active-group { border-color: var(--primary-line); background: #f4faf6 }
+.stage-head {
+  font-size: 0.72rem; font-weight: 700; color: var(--ink-2); padding: 0 4px;
+  letter-spacing: 0.02em;
+}
+.stage-group-tabs { display: flex; flex-direction: column; gap: 5px }
+button.stage-tab-btn {
+  width: 100%; text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink);
+  border-radius: 9px; padding: 7px 10px; font-size: 0.81rem; font-weight: 600;
+}
+button.stage-tab-btn:hover:not(:disabled):not(.active) {
+  border-color: var(--primary); background: var(--primary-soft); color: var(--primary-strong);
+}
+button.stage-tab-btn.active,
+button.stage-tab-btn.active:hover:not(:disabled) {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+  box-shadow: 0 2px 8px #2a6f4e28;
+}
+button.stage-tab-btn.done-tab:not(.active) {
+  border-color: var(--green-line); background: var(--green-soft); color: var(--green);
+}
+.stage-tab-title { min-width: 0; overflow-wrap: anywhere }
+.stage-tab-trailing { display: inline-flex; align-items: center; gap: 5px; flex: none }
+.stage-tab-check { font-weight: 800; font-size: 0.78rem }
+button.stage-tab-btn.active .admin-subtab-badge { background: #194731; color: #fff }
+button.stage-tab-btn.active .admin-subtab-badge.wait { background: #fdf4e2; color: #6f3b05 }
+.stage-strip-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+
+.step-flow-workspace { display: flex; flex-direction: column; gap: 12px; width: 100% }
+.stage-wrap { max-width: 980px; margin: 0 auto; width: 100% }
+.step-flow-wide { max-width: 100%; width: 100% }
+.step-stage-body > .card { margin-bottom: 0 }
+
+ol.step-pill-bar {
+  list-style: none; margin: 0; padding: 9px 10px;
+  display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px;
+}
+.step-pill-item { flex: 1 1 180px; min-width: 0; display: flex }
+button.step-pill {
+  width: 100%; display: flex; align-items: center; gap: 9px; text-align: left;
+  border: 1px solid var(--line); background: var(--card-warm); color: var(--ink);
+  border-radius: 11px; padding: 8px 11px;
+}
+button.step-pill:hover:not(:disabled):not(.locked):not(.active) {
+  border-color: var(--primary); background: #fff; color: var(--ink);
+}
+button.step-pill.active,
+button.step-pill.active:hover:not(:disabled) {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+  box-shadow: 0 2px 10px #2a6f4e2e;
+}
+button.step-pill.done:not(.active) {
+  background: var(--green-soft); border-color: var(--green-line); color: var(--green);
+}
+button.step-pill.locked {
+  background: #f3ede3; border-style: dashed; border-color: #d6ccbd; color: var(--ink-2);
+  cursor: not-allowed;
+}
+button.step-pill.locked:hover {
+  background: #efe7db; border-color: var(--amber-line); color: var(--ink);
+}
+.step-icon {
+  width: 24px; height: 24px; border-radius: 50%; flex: none;
+  display: inline-grid; place-items: center; font-size: 0.75rem; font-weight: 800;
+  background: #fff; border: 1px solid var(--line); color: var(--ink-2);
+}
+button.step-pill.active .step-icon { background: #fff; border-color: #fff; color: var(--primary-strong) }
+button.step-pill.done:not(.active) .step-icon { background: var(--green); border-color: var(--green); color: #fff }
+button.step-pill.locked .step-icon { background: #eae2d6; border-color: #d6ccbd; color: var(--ink-2) }
+.step-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px }
+.step-copy b { font-size: 0.82rem; line-height: 1.3; overflow-wrap: anywhere }
+.step-copy small { font-size: 0.7rem; line-height: 1.3; color: var(--ink-3); overflow-wrap: anywhere }
+button.step-pill.active .step-copy small { color: #eaf4ee }
+button.step-pill.done:not(.active) .step-copy small { color: var(--green) }
+button.step-pill.locked .step-copy small { color: var(--ink-2) }
+.step-badge { flex: none }
+button.step-pill.active .step-badge { background: #194731; border-color: #194731; color: #fff }
+
+.gate-alert-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--amber-line); background: var(--amber-soft); color: var(--ink);
+  font-size: 0.83rem; line-height: 1.5;
+}
+.handoff-box {
+  margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--primary-line); background: var(--primary-soft);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.handoff-box strong { display: block; font-size: 0.86rem; color: var(--primary-strong) }
+.handoff-box span { font-size: 0.8rem; color: var(--ink-2) }
+.card-footer-flow {
+  margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.mode-switch {
+  display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px;
+  background: var(--card-warm); border: 1px solid var(--line);
+}
+button.mode-switch-btn {
+  border: 1px solid transparent; background: transparent; color: var(--ink-2);
+  padding: 5px 12px; border-radius: 7px; font-size: 0.78rem; font-weight: 600;
+}
+button.mode-switch-btn:hover:not(:disabled):not(.active) { background: #fff; border-color: var(--line); color: var(--ink) }
+button.mode-switch-btn.active,
+button.mode-switch-btn.active:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); color: #fff }
+
+.slim-tool-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 13px; border: 1px solid var(--line); background: var(--card-warm);
+}
+.slim-tool-main { display: flex; flex-direction: column; gap: 3px; min-width: 0 }
+.slim-tool-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.slim-tool-title-row h2 { margin: 0; font-size: 1rem }
+.slim-tool-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.slim-tool-bar .sub-head {
+  color: var(--ink-2, #5C5346); font-size: 0.85rem; margin: 0;
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+}
+.status-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-size: 0.85rem;
+}
+.status-badges-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem;
+}
+.badge {
+  padding: 0.24rem 0.65rem; border-radius: 999px; font-weight: 600;
+}
+.badge.pending { background: var(--amber-soft, #FEF5EB); color: var(--amber, #8F4F0D); border: 1px solid var(--amber-line, #E8B878) }
+.badge.approved { background: var(--green-soft, #EBF5EE); color: var(--green, #2A6F4E); border: 1px solid var(--green-line, #8FC1A3) }
+.badge.total { background: #FFFFFF; color: var(--ink-2, #5C5346); border: 1px solid var(--line, #E6DEC8) }
+.badge.clauses { background: var(--teal-soft, #EDF4F8); color: var(--teal, #265D75); border: 1px solid var(--teal-line, #9BB5D6) }
+.audit-note { color: var(--red, #B23324); font-weight: 600; font-size: 0.82rem }
+.audit-note.audit-ok { color: var(--green, #2A6F4E) }
+
+
