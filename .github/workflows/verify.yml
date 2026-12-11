@@ -223,6 +223,14 @@ jobs:
       - name: Install Playwright webkit
         run: cd apps/web && npx playwright install webkit --with-deps
       - name: Run iPad (WebKit) lane
-        run: cd apps/web && npm run test:e2e:ipad
+        run: cd apps/web && npm run test:e2e:ipad -- --trace retain-on-failure
         env:
           PY_CMD: python
+      - name: Preserve WebKit failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/web/test-results/
+          if-no-files-found: warn
+          retention-days: 7
