@@ -19,7 +19,7 @@ from shutong import k12100_report_sync as rs
 from shutong import models as m
 from shutong import school_exam_matcher as matcher
 from shutong import school_report_parser as parser
-from shutong import school_report_pipeline as rp
+from shutong import school_report_parser as report_parser, school_report_pipeline as rp
 from shutong.database import get_db
 from shutong.main import app
 
@@ -109,7 +109,7 @@ def test_report_sync_creates_exams_fills_grade_from_homepage_and_skips_synced(cl
     _setup_k12_env(tmp_path, monkeypatch)
     pdf_bytes = _valid_pdf_bytes()
     doc = _synthetic_doc(grade=None, digest=sha256(pdf_bytes).hexdigest(), with_cards=True)
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": doc)
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": doc)
 
     img_buf = BytesIO()
     Image.new("RGB", (20, 20), (240, 240, 240)).save(img_buf, format="PNG")
@@ -349,7 +349,7 @@ def test_report_sync_updates_unconfirmed_fills_manual_and_protects_locked(client
     pdf_file = tmp_path / "r.pdf"
     pdf_file.write_bytes(pdf_bytes)
     doc = _synthetic_doc(grade="9", digest=sha256(pdf_bytes).hexdigest(), math_score=86.5, q1_score=2.0)
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": doc)
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": doc)
 
     session = next(app.dependency_overrides[get_db]())
     try:
@@ -403,7 +403,7 @@ def test_report_sync_month_format_missing_date_ambiguous_invalid_pdf_and_circuit
     _setup_k12_env(tmp_path, monkeypatch)
     pdf_bytes = _valid_pdf_bytes()
     doc = _synthetic_doc(grade="9", digest=sha256(pdf_bytes).hexdigest())
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": doc)
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": doc)
 
 
     month_pdf = tmp_path / "month.pdf"
@@ -448,7 +448,7 @@ def test_report_sync_month_format_missing_date_ambiguous_invalid_pdf_and_circuit
     outside = tmp_path.parent / "outside.pdf"
     outside.write_bytes(pdf_bytes)
     doc2 = _synthetic_doc(title="虚构测试数据 · 无日期期中", exam_type="期中考试", grade="9", digest=sha256(nodate_pdf.read_bytes()).hexdigest())
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": doc2)
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": doc2)
 
     session = next(app.dependency_overrides[get_db]())
     try:
@@ -511,7 +511,7 @@ def test_report_sync_month_format_missing_date_ambiguous_invalid_pdf_and_circuit
         ambig_pdf = tmp_path / "ambig.pdf"
         ambig_pdf.write_bytes(pdf_bytes + b"\n%ambig")
         doc3 = _synthetic_doc(title="虚构测试数据 · 歧义期中", exam_type="期中考试", grade="9", digest=sha256(ambig_pdf.read_bytes()).hexdigest())
-        monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": doc3)
+        monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": doc3)
         ambig_res = rs.process_downloaded_reports(
             session,
             owner="owner",
@@ -560,7 +560,7 @@ def test_report_sync_recovers_partial_downloads_and_resumes(client, auth, tmp_pa
     doc1 = _synthetic_doc(title="虚构测试数据 · 阶段一", digest=sha256(pdf1).hexdigest(), math_score=82.0)
     doc2 = _synthetic_doc(title="虚构测试数据 · 阶段二", exam_type="期中考试", digest=sha256(pdf2).hexdigest(), math_score=91.0)
     docs_by_digest = {sha256(pdf1).hexdigest(): doc1, sha256(pdf2).hexdigest(): doc2}
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": docs_by_digest[digest])
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": docs_by_digest[digest])
 
     seen_skips: list[list[str]] = []
     call_idx = {"n": 0}
@@ -743,7 +743,7 @@ def test_four_fixes_isolation_dedup_precheck_and_full_ranks_highest(client, auth
         sha256(pdf_inbox).hexdigest(): doc_inbox,
         sha256(pdf_k12).hexdigest(): doc_k12,
     }
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": docs_map[digest or sha256(data).hexdigest()])
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": docs_map[digest or sha256(data).hexdigest()])
 
     img_buf = BytesIO()
     Image.new("RGB", (24, 24), (245, 245, 245)).save(img_buf, format="PNG")
@@ -948,7 +948,7 @@ def test_k12100_report_sync_targets_archive_without_creating_ledger(client, auth
 
     pdf_path = tmp_path / "archive_report.pdf"
     pdf_path.write_bytes(_valid_pdf_bytes())
-    monkeypatch.setattr(rp, "parse_report_pdf", lambda data, filename="", digest="": _synthetic_doc(title="虚构测试数据 2026-2027学年秋学期期中考试"))
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": _synthetic_doc(title="虚构测试数据 2026-2027学年秋学期期中考试"))
     bundle = {
         "status": "collected",
         "home_exams": [

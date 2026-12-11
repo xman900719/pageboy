@@ -12,7 +12,7 @@ from shutong import guidance
 from shutong import k12100_incremental_backfill as ib
 from shutong import models as m
 from shutong import private_files as files
-from shutong import school_paper_parser as parser
+from shutong import school_paper_ocr as ocr, school_paper_parser as parser
 from shutong import special_training as p2
 from shutong.database import get_db
 from shutong.main import app
@@ -311,7 +311,7 @@ def test_pii_redaction_fail_closed_and_asset_auth_and_batch_rollback(client, adm
     assert meta_blank["safe"] is False
     assert meta_blank["reason"] == "ocr_insufficient_evidence"
 
-    monkeypatch.setattr(parser, "_detect_upright_rotation", lambda _im: (_ for _ in ()).throw(RuntimeError("ocr down")))
+    monkeypatch.setattr(ocr, "_detect_upright_rotation", lambda _im: (_ for _ in ()).throw(RuntimeError("ocr down")))
     _, meta = parser.redact_sheet_image_offline(buf.getvalue())
     assert meta["safe"] is False
 

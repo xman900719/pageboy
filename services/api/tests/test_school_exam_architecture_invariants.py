@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from shutong import models as m
 from shutong import private_files as files
 from shutong import school_exam_matcher as matcher
-from shutong import school_report_pipeline as rp
+from shutong import school_report_parser as report_parser, school_report_pipeline as rp
 from shutong.database import get_db
 from shutong.main import app
 
@@ -316,7 +316,7 @@ def test_dirty_inventory_reconcile_read_parity_and_idempotency(client, auth, mon
         assert len(reports_list) == 1
 
 
-        monkeypatch.setattr(rp, "parse_report_pdf", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("not needed")))
+        monkeypatch.setattr(report_parser, "parse_report_pdf", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("not needed")))
         summary = rp.hydrate_incomplete_local_reports(db, owner="owner")
         assert summary["deduped_reports"] == 1
         db.expire_all()
@@ -357,7 +357,7 @@ def test_dirty_inventory_reconcile_read_parity_and_idempotency(client, auth, mon
             subjects=[ReportSubject(subject="math", name="数学", score=70, max_score=100)],
             pages=25,
         )
-        monkeypatch.setattr(rp, "parse_report_pdf", lambda *a, **k: fake_doc)
+        monkeypatch.setattr(report_parser, "parse_report_pdf", lambda *a, **k: fake_doc)
         merged_rep, created = rp.register_report_bytes(
             db,
             owner="owner",

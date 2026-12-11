@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from shutong import models as m
 from shutong import k12100_reflection_materials as service
-from shutong import school_paper_parser as parser
+from shutong import school_paper_llm as llm, school_paper_parser as parser, school_paper_vision as vision
 
 
 def png(size=(775,1080)):
@@ -28,7 +28,7 @@ class StrictStemTest(unittest.TestCase):
         raw=png((800,1000)); frame={'attachment_id':'paper','filename':'数学试卷.pdf','page':1,'masked_header':False,'data_url':'data:image/png;base64,'+base64.b64encode(raw).decode()}
         att={'id':'paper','filename':'数学试卷.pdf','category':'exam_paper','media_type':'application/pdf','relative_path':None,'data':b'%PDF-synthetic'}
         cfg=SimpleNamespace(timeout_seconds=1,vision_model='synthetic')
-        with patch.object(parser,'render_masked_pages_for_vision',return_value=[frame]), patch.object(parser,'_post_deepseek_json',return_value={'stems':entries}):
+        with patch.object(vision,'render_masked_pages_for_vision',return_value=[frame]), patch.object(llm,'_post_deepseek_json',return_value={'stems':entries}):
             return parser.extract_lost_item_stems_with_deepseek(subject='math',attachments=[att],lost_labels=list(labels),cfg=cfg,strict_reflection=True)
 
     def row(self, **kw):
