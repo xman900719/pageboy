@@ -21,7 +21,7 @@ import web_artifact_provenance as web
 REPO = Path(__file__).resolve().parents[1]
 API = REPO / 'services/api'
 DB = 'pageboy_drill'
-PORT = '5432'  # Unix socket filename only; no TCP listener.
+PORT = '5432'
 TARGETS = ('source', 'restored')
 FILES = ('postgres.dump', 'attachments.tar.gz')
 APP = 'st024c-local-synthetic'
@@ -38,7 +38,7 @@ def sha(path):
 
 
 def clean_env(root):
-    # Deliberately not inherited: PG*, DATABASE_URL, SHUTONG*, AWS*, RESTIC*, proxies.
+
     return {'PATH': os.defpath, 'HOME': str(root), 'LANG': 'C.UTF-8',
             'LC_ALL': 'C.UTF-8', 'TMPDIR': str(root), 'PYTHONNOUSERSITE': '1',
             'PYTHONDONTWRITEBYTECODE': '1'}
@@ -48,7 +48,7 @@ def run(args, root, *, env=None, input=None, stdout=subprocess.PIPE, timeout=120
     p = subprocess.run([str(a) for a in args], env=clean_env(root) | (env or {}),
                        input=input, stdout=stdout, stderr=subprocess.PIPE, timeout=timeout, cwd=root)
     if p.returncode:
-        # No DSNs, environment values or private data printed.
+
         raise RuntimeError(f'{Path(str(args[0])).name} failed rc={p.returncode}: {p.stderr.decode(errors="replace")[-800:]}')
     return p.stdout
 
@@ -78,7 +78,7 @@ def child(root, name, *, exists=True, directory=True):
 
 
 def pg_bin(root):
-    # Native PG16 server + clients, not the system service. Never use an ambient PGHOST.
+
     candidates = [REPO / '.cache/st024c-tools/pg16/bin', REPO.parent / 'pageboy-st024-c/.cache/st024c-tools/pg16/bin', Path('/usr/lib/postgresql/16/bin'), Path('/usr/local/pgsql/bin')]
     config = shutil.which('pg_config', path=os.defpath)
     if config:
@@ -139,7 +139,7 @@ class Target:
 
     def stop(self):
         if self.started:
-            self.verify()  # never stop a process solely by name/pid/port
+            self.verify()
             run([self.bin/'pg_ctl','-D',self.data,'-m','fast','-w','-t','30','stop'], self.root, timeout=45)
             require(not (self.data/'postmaster.pid').exists(), 'target did not stop')
             self.started = False
@@ -163,7 +163,7 @@ class Target:
         for name in names:
             require(re.fullmatch(r'[a-z_][a-z0-9_]*',name), 'unexpected table name')
             n = self.sql(f'SELECT count(*) FROM public."{name}"')
-            # canonical JSONB row values sorted bytewise, not just row counts.
+
             rows = run([self.bin/'psql','-X','-w','-v','ON_ERROR_STOP=1','-At',*self.args(),'-c',f'SELECT to_jsonb(t)::text FROM public."{name}" t ORDER BY to_jsonb(t)::text COLLATE "C"'],self.root)
             out[name] = (int(n),hashlib.sha256(rows).hexdigest())
         return out
@@ -233,7 +233,7 @@ def restore(root,name):
     bundle=child(t.root,'backup')
     manifest=validate_bundle(bundle)
     require(t.sql("SELECT count(*) FROM pg_tables WHERE schemaname='public'")=='0','target database is not empty')
-    # Validate archive first, before any writes. No arbitrary URL or output path accepted.
+
     if manifest.get('artifact_format') == '2':
         web.restore_web(bundle, child(t.root,'restored-web',exists=False))
     attach.mkdir(mode=0o700)
@@ -262,7 +262,7 @@ def api_probe(t, phase):
 
 
 def probe(phase):
-    # Only launched by parent with isolated socket DSN and temporary Home; validate again before importing app.
+
     root=root_guard(Path(os.environ['PAGEBOY_HOME']).parent)
     target=Target(root,'source' if phase=='seed' else 'restored')
     require(os.environ['DATABASE_URL']==target.url() and os.environ['SHUTONG_PRIVATE_DIR']==str(root/f'{target.name}-attachments') and os.environ['SHUTONG_ENV']=='test','probe identity mismatch')
@@ -299,7 +299,7 @@ def probe(phase):
             call(f'/api/admin/attachments/{aid}/parse','POST')
             v=call(f'/api/admin/attachments/{aid}/confirm','POST',{'confirmed_by_human':True,'questions':[{'source_document_id':sid,'stem':'虚构测试数据：听力题','kind':'single_choice','options':['A. 甲','B. 乙'],'correct_answer':'A','knowledge_ids':['math.listen'],'max_points':2,'media_attachment_id':aid}]}).json()['question_version_ids'][0]
             call(f'/api/admin/sources/{sid}/review','POST',review);publish(v)
-            # Preserve the existing student-facing security boundary; test rejection first.
+
             denied=c.get('/api/practice/next?subject=math&knowledge_id=math.drill&purpose=training',headers={'Authorization':f'Bearer {student}'})
             require(denied.status_code==400 and 'KNOWLEDGE_FILTER_FORBIDDEN' in denied.json().get('detail',''),'student knowledge filter must be refused')
             nxt=call('/api/practice/next?subject=math&purpose=training',token=student).json()
@@ -355,7 +355,7 @@ def drill():
         require(original==api_probe(restored,'verify'),'API evidence differs')
         require(after==restored.fingerprint(),'verify probe unexpectedly modified database')
         print(f'ALL_PUBLIC_TABLES_EQUAL={len(before)}; ATTACHMENT_DB_FILE_API_SHA_OK; MIGRATION_REVISION=0023',flush=True)
-        # Negative case: same target cannot be restored again.
+
         try: restore(root,'restored')
         except RuntimeError as e: require('REFUSED:' in str(e),'unexpected negative failure')
         else: raise RuntimeError('repeat restore was not refused')

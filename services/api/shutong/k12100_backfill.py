@@ -49,7 +49,7 @@ from .home import (
 from .school_exam_matcher import ExamIdentity, match_exam_identity, normalize_academic_year
 from .school_exam_pipeline import persist_rank_entries
 
-# 单张答题卡 JPEG 与单次上传采集包 JSON 的体积安全上限
+
 MAX_CARD_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_BUNDLE_BODY_BYTES = 15 * 1024 * 1024
 ALLOWED_CARD_HOST_SUFFIXES = (".aliyuncs.com", ".k12100.com")
@@ -87,7 +87,7 @@ SUBJECT_TITLE_SUFFIX: dict[str, str] = {
     "ethics": "道法",
 }
 
-# 含隐私或认证凭据字段（统一按小写比对；凡命中者一律清洗为占位符）
+
 PII_AND_SECRET_KEYS: frozenset[str] = frozenset(
     {
         "student_name",
@@ -512,7 +512,7 @@ def decode_embedded_card_image(entry: Any, *, default_filename: str) -> tuple[st
 
     if raw_b64.startswith("data:"):
         _, _, raw_b64 = raw_b64.partition(",")
-    # 先拦截明显超体积 Base64 字符串，避免解码爆内存
+
     if len(raw_b64) > MAX_CARD_IMAGE_BYTES * 2:
         raise HTTPException(413, detail="INVALID_FILE_SIZE")
     try:
@@ -754,7 +754,7 @@ def _normalize_subject_entry(raw_subj: dict[str, Any], *, fallback_title: str, f
 
     normalized_sqs.sort(key=lambda item: natural_question_sort_key(item["raw_qname"]))
 
-    # 若顶层未给出科目满分/得分，从逐题分数稳健求和兜底
+
     inferred_full = round(sum(it["max_points"] for it in normalized_sqs), 2) or 100.0
     inferred_earned = round(sum(it["earned_points"] for it in normalized_sqs), 2)
     final_full = round(float(full), 2) if full is not None else inferred_full
@@ -941,7 +941,7 @@ def normalize_k12100_bundle(
     else:
         raise HTTPException(422, detail="K12100_INVALID_BUNDLE")
 
-    # 延迟导入避免模块初始化循环，同时复用同一份排名白名单实现。
+
     from .school_exam_pipeline import extract_own_rank_entries
 
     keyword = (exam_keyword or "").strip()
@@ -964,7 +964,7 @@ def normalize_k12100_bundle(
         for raw_subj in pkt.get("subjects") or []:
             if not isinstance(raw_subj, dict):
                 continue
-            # 排名在清洗前抽取；导出包可能已携带经过结构化的 own_ranks（CLI collect）。
+
             if isinstance(raw_subj.get("own_ranks"), list):
                 own_ranks, pre_issues = _normalize_structured_rank_entries(raw_subj["own_ranks"])
                 raw_issues = raw_subj.get("rank_issues") if isinstance(raw_subj.get("rank_issues"), list) else []
@@ -1208,7 +1208,7 @@ def apply_k12100_bundle(
 
     for pkt in packets:
         pkt_date = _parse_date_safe(pkt.get("exam_date"))
-        # R2 红线：平台未提供可验证日期时绝不补 today()；只允许显式 target 或真实平台日期。
+
         canonical_date = target_exam_date or pkt_date
         pkt_archive_dir = _resolve_shared_archive_dir(
             db,
@@ -1396,7 +1396,7 @@ def apply_k12100_bundle(
                 db.commit()
                 db.refresh(exam)
 
-            # 本人排名独立快照；不受总分锁定/科目划线影响，也绝不进入能力证据。
+
             rank_created = persist_rank_entries(
                 db,
                 exam=exam,
@@ -1411,7 +1411,7 @@ def apply_k12100_bundle(
             if rank_created:
                 db.commit()
 
-            # 若该科当前没有答题卡附件且开启补全开关，写入已校验的答题卡 JPEG（落于档案 answer-sheet/，带 SHA-256 去重）
+
             existing_atts = db.execute(
                 select(m.SchoolPaperAttachment).where(
                     m.SchoolPaperAttachment.school_exam_id == exam.id,
@@ -1447,7 +1447,7 @@ def apply_k12100_bundle(
                     uploaded_for_subj += 1
                     attachments_uploaded_total += 1
 
-            # 从库中原卷 PDF 抽取题干文本（无 PDF 时退回大题结构或平台原始描述）
+
             expected_labels = [sq["question_label"] for sq in subj_pkt["small_questions"]]
             if extract_existing_pdfs:
                 stems_by_label, stem_mode = extract_exam_pdf_stems(
@@ -1473,7 +1473,7 @@ def apply_k12100_bundle(
                     external_items=external_items,
                     use_ai=use_ai,
                 )
-                # 再次强制红线字段，确保即使调用方传入特殊映射也绝不绕过未确认草稿门禁
+
                 for item in enriched_items:
                     item["scoring_origin"] = "ocr_draft"
                     item["confirmed_by_user"] = False
@@ -1622,8 +1622,8 @@ def _collect_with_browser(
             raise RuntimeError("K12100_CIRCUIT_BREAKER: 检测到验证码或频控（401/403/429），已立即熔断并停止采集。")
         if res.returncode != 0 or not out_path.is_file():
             raise RuntimeError("K12100_BROWSER_FAILED: 浏览器采集未能产出有效数据包，请检查网络或改用手动 CLI 导出包。")
-        # 原始载荷仅在本进程内存中交给 apply 的排名白名单适配层，绝不持久化；
-        # apply/normalize 会在抽取本人排名后再执行递归 PII 清洗。
+
+
         return validate_collected_bundle(json.loads(out_path.read_text(encoding="utf-8")))
 
 
@@ -1674,7 +1674,7 @@ def launch_k12100_job(
         if exchange_root is None:
             raise HTTPException(409, detail="K12100_LOCAL_RUNNER_UNAVAILABLE")
         cfg_dir = exchange_root
-        creds = {}  # the isolated API never obtains the host's institutional credentials
+        creds = {}
     else:
         if not runtime["can_run_local"]:
             detail_code = runtime["unavailable_code"] or "K12100_LOCAL_RUNNER_UNAVAILABLE"

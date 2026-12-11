@@ -56,7 +56,7 @@ def test_init_and_verify_both_environments(tmp_path, monkeypatch):
 def test_cross_environment_identity_mismatch_blocked(tmp_path, monkeypatch):
     """反例：环境目录中的 home.json 与 SHUTONG_ENV 不一致时必须失败关闭。"""
     monkeypatch.setenv("PAGEBOY_HOME", str(tmp_path))
-    # 故意在 development 目录写入 production 身份
+
     dev_dir = tmp_path / "development"
     dev_dir.mkdir(parents=True)
     (dev_dir / "home.json").write_text(
@@ -68,7 +68,7 @@ def test_cross_environment_identity_mismatch_blocked(tmp_path, monkeypatch):
     with pytest.raises(HomeIdentityError, match="身份不匹配"):
         get_env_home(require_identity=True)
 
-    # 损坏的 format_version 也必须拒绝
+
     (dev_dir / "home.json").write_text(
         json.dumps({"format_version": 99, "workspace_id": "pageboy-development", "environment": "development"}),
         encoding="utf-8",
@@ -126,12 +126,12 @@ def test_resolve_repo_root_supports_shallow_container_layout(tmp_path, monkeypat
     mod_file.parent.mkdir(parents=True)
     mod_file.write_text("# stub", encoding="utf-8")
 
-    # 即使工作目录不在项目下且路径层级极浅，也应定位到 app/contracts
+
     monkeypatch.chdir(tmp_path)
     assert resolve_repo_root(mod_file) == app_root.resolve()
     assert resolve_repo_path("contracts/curriculum_clauses_math.json", anchor=mod_file) == contract_file.resolve()
 
-    # 验证各调用方在当前仓库或浅层模拟模块路径下均不会抛出 IndexError
+
     monkeypatch.setattr(taxonomy_audit, "__file__", str(mod_file))
     monkeypatch.setattr(taxonomy_bridge, "__file__", str(mod_file))
     monkeypatch.setattr(fourcorpus, "__file__", str(mod_file))

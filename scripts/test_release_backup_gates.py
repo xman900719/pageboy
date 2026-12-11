@@ -1,5 +1,4 @@
 """ST-024-B isolated regression: all external commands are fake; no real Docker/R2 calls."""
-import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -30,6 +29,15 @@ class ReleaseGate(unittest.TestCase):
             ([run_record()], [dict(j, conclusion="skipped") for j in jobs()])]:
             with self.subTest(records=records, entries=entries), self.assertRaises(ValueError):
                 self.check(records, entries)
+
+    def test_lint_missing_failed_or_skipped_refused(self):
+        self.assertIn("lint", REQUIRED)
+        for conclusion in ("missing", "failure", "skipped", "cancelled"):
+            entries = [j for j in jobs() if j["name"] != "lint"]
+            if conclusion != "missing":
+                entries.append(dict(name="lint", status="completed", conclusion=conclusion))
+            with self.subTest(conclusion=conclusion), self.assertRaises(ValueError):
+                self.check([run_record()], entries)
 
 class BackupGate(unittest.TestCase):
     def setUp(self):
@@ -78,7 +86,7 @@ case "$1" in
   snapshots) printf '%s\n' '[{"id":"abcdef1234567890","tags":["shutong-foundation"]}]' ;;
   *) exit 99 ;;
 esac""")
-        # Default JSON is explicit, avoiding shell expansion ambiguity.
+
         self.env["TEST_RESTIC_JSON"] = '{"message_type":"summary","snapshot_id":"abcdef12"}'
         self.fake("curl", 'echo curl >> "$TEST_LOG"')
         self.fake("git", '[[ "$*" == *"cat-file -t"* ]] && echo commit')

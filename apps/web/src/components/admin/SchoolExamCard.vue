@@ -84,7 +84,7 @@ function fmtPct(rate: number | null | undefined): string {
   return `${Math.round(rate * 100)}%`
 }
 
-// 校卷附件允许与后端一致的 35 MiB 上限
+
 const MAX_PAPER_BYTES = 35 * 1024 * 1024
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const ALLOWED_TYPES = new Set(['application/pdf', DOCX_MIME, 'image/png', 'image/jpeg'])
@@ -133,7 +133,7 @@ const paperStep = ref<PaperStepId>('parse')
 const itemStep = ref<ItemStepId>('list')
 const analysisStep = ref<AnalysisStepId>('overview')
 
-// 学科可选中文知识点列表（包含 2022 课标 135 个 *_cand 节点，去重同名标签供下拉补全）
+
 const subjectKnowledgeOptions = computed(() => {
   const seenLabels = new Set<string>()
   return getSubjectKnowledgeOptions(props.subject, true).filter(opt => {
@@ -143,18 +143,18 @@ const subjectKnowledgeOptions = computed(() => {
   })
 })
 
-// 新建校考表单状态（不分科目、面向全科）
+
 const examTitle = ref('')
 const examDate = ref(todayBeijingMonth())
 const savingExam = ref(false)
 
-// 私有原卷上传状态
+
 const paperFile = ref<File | null>(null)
 const paperInputRef = ref<HTMLInputElement | null>(null)
 const uploadingPaper = ref(false)
 const uploadError = ref('')
 
-// 逐题得分与错因补录状态
+
 const itemLabel = ref('')
 const itemKnowledgeId = ref('')
 const itemEarned = ref<number | ''>('')
@@ -164,12 +164,12 @@ const itemErrorNote = ref('')
 const savingItem = ref(false)
 const confirmingItemId = ref<string | null>(null)
 
-// 已有小题的退回学生重写复盘状态（管理端只读查看学生复盘，不代填）
+
 const returningItemId = ref<string | null>(null)
 const returnReasonInput = ref('')
 const returningSaving = ref(false)
 
-// M2 自动解析与待核对明细核对台状态
+
 const selectedParseAttachmentIds = ref<string[]>([])
 const knownParseAttachmentIds = ref<Set<string>>(new Set())
 const lastParseInitExamId = ref<string | null>(null)
@@ -332,7 +332,7 @@ const selectedExamSummary = computed(
   () => exams.value?.find(e => e.id === selectedExamId.value) ?? null
 )
 
-// 四阶段真实执行次序分组导航：前置立锚 → 材料入库（报告/同步/原卷） → 明细查漏 → 诊断终点
+
 const examStageGroups = computed<StageGroup[]>(() => {
   const listCount = exams.value?.length ?? 0
   const ex = selectedDetail.value ?? selectedExamSummary.value
@@ -849,7 +849,7 @@ function onPaperInputClick() {
     try {
       paperInputRef.value.showPicker()
     } catch {
-      // 浏览器已原生处理或不支持时静默忽略
+
     }
   }
 }
@@ -1585,7 +1585,7 @@ async function handleSyncPapersImported(examId: string) {
 
 <template>
   <section class="exam-workspace admin-workspace" aria-label="学校考试总分">
-    <!-- 顶部信息汇总卡（与知识点审核工作台同款紧凑摘要条） -->
+
     <div class="slim-tool-bar" role="region" aria-label="学校考试工作台总览">
       <div class="slim-tool-main">
         <div class="slim-tool-title-row">
@@ -1636,7 +1636,7 @@ async function handleSyncPapersImported(examId: string) {
       </div>
     </div>
 
-    <!-- 四阶段分组导航条：第一阶段总分建档 → 第二阶段三路入库 → 第三阶段明细查漏 → 第四阶段诊断终点 -->
+
     <StageTabStrip
       :model-value="activeTab"
       :groups="examStageGroups"
@@ -1645,12 +1645,12 @@ async function handleSyncPapersImported(examId: string) {
       @update:model-value="id => (activeTab = id as ExamTabId)"
     />
 
-    <!-- 全局复用：当前学科知识点中文补全列表（供草稿校对与手工补录共用） -->
+
     <datalist :id="`school-exam-knowledge-list-${subject}`">
       <option v-for="opt in subjectKnowledgeOptions" :key="opt.code" :value="opt.label" />
     </datalist>
 
-    <!-- 第一阶段 · 前置立锚：校考建档、原卷上传与全科同步（1. 选定或新建校考档案 → 2. 上传原卷 → 3. 全科校考同步） -->
+
     <div
       v-if="activeTab === 'scores'"
       id="exam-panel-scores"
@@ -1940,7 +1940,7 @@ async function handleSyncPapersImported(examId: string) {
       </StepFlowWorkspace>
     </div>
 
-    <!-- 第二阶段（入口 3）：原卷与明细核对（单卡三步：1. 上传私有原卷与答题卡 → 2. 自动提取待核对明细 → 3. 逐题明细核对台） -->
+
     <div
       v-else-if="activeTab === 'papers'"
       id="exam-panel-papers"
@@ -2148,7 +2148,7 @@ async function handleSyncPapersImported(examId: string) {
             </div>
 
             <template v-if="unconfirmedDrafts.length > 0">
-              <!-- 顶部只读分值对账与统计条 -->
+
               <div class="draft-summary-bar" role="region" aria-label="小题分值只读汇总">
                 <div class="draft-summary-main">
                   <span>
@@ -2174,7 +2174,7 @@ async function handleSyncPapersImported(examId: string) {
                 </div>
               </div>
 
-              <!-- 状态筛选与快捷填充工具条 -->
+
               <div class="draft-toolbar">
                 <div class="draft-filter-pills" role="group" aria-label="按核对状态筛选题目">
                   <button
@@ -2237,7 +2237,7 @@ async function handleSyncPapersImported(examId: string) {
                 当前筛选条件下暂无待核对明细，可切换「全部」查看。
               </p>
 
-              <!-- 方案三：三栏纵向堆叠卡（每卡全宽单列堆叠、分数只读、满分题不展示错因与复盘备注） -->
+
               <ul v-else ref="draftListRef" class="draft-card-list" tabindex="0" aria-label="待核对明细逐题列表">
                 <li
                   v-for="it in filteredDrafts"
@@ -2259,7 +2259,7 @@ async function handleSyncPapersImported(examId: string) {
                     <span class="chip wait">未确认 · 不进画像</span>
                   </div>
 
-                  <!-- 所有分数只读不可编辑 -->
+
                   <div
                     :class="[
                       'draft-score-banner',
@@ -2277,7 +2277,7 @@ async function handleSyncPapersImported(examId: string) {
                     </span>
                   </div>
 
-                  <!-- 方式一：结构化识别依据微标签 -->
+
                   <div
                     v-if="parseDraftBasisTags(it.draft_reason, it.draft_confidence).length"
                     class="draft-basis-tags"
@@ -2293,7 +2293,7 @@ async function handleSyncPapersImported(examId: string) {
                     </span>
                   </div>
 
-                  <!-- 方式一：每题必显 Top-3 候选考点芯片行 -->
+
                   <div class="candidate-block" aria-label="候选考点">
                     <span class="candidate-block-label">候选考点（点击直选）：</span>
                     <div v-if="it.draft_knowledge_candidates?.length" class="candidate-chip-row">
@@ -2355,7 +2355,7 @@ async function handleSyncPapersImported(examId: string) {
                       </small>
                     </div>
 
-                    <!-- 仅核对分数与考点；失分题确认后推送学生端完成错因分类与防敷衍复盘 -->
+
                     <p v-if="!isSchoolItemFullScore(it.earned_points, it.max_points)" class="draft-lost-student-hint">
                       失分题确认入账后，将推送至学生端「校考复盘」由学生本人归因与复盘
                     </p>
@@ -2433,7 +2433,7 @@ async function handleSyncPapersImported(examId: string) {
       </StepFlowWorkspace>
     </div>
 
-    <!-- 第三阶段 · 明细查漏：已核对明细与补录（单卡两步：1. 已核对逐题明细与复盘 → 2. 人工补录已核对小题） -->
+
     <div
       v-else-if="activeTab === 'items'"
       id="exam-panel-items"
@@ -2614,7 +2614,7 @@ async function handleSyncPapersImported(examId: string) {
       </StepFlowWorkspace>
     </div>
 
-    <!-- 第四阶段 · 诊断终点：错误分析与复盘（单卡三步：1. 失分概览与错因分布 → 2. 失分考点排行与交叉诊断 → 3. 同科历次顽固失分点对比） -->
+
     <div
       v-else-if="activeTab === 'analysis'"
       id="exam-panel-analysis"
@@ -3086,7 +3086,7 @@ async function handleSyncPapersImported(examId: string) {
                   </span>
                 </div>
 
-                <!-- 学生复盘内容只读区（每类内容独立新行显示） -->
+
                 <div
                   v-if="it.stuck_point || it.fix_strategy || it.error_note || it.return_reason"
                   class="admin-reflection-readonly"
@@ -3109,7 +3109,7 @@ async function handleSyncPapersImported(examId: string) {
                   </div>
                 </div>
 
-                <!-- 题干与学生作答折叠编辑/确认区 -->
+
                 <div v-if="stemEdits[it.id]" class="stem-editor-box">
                   <div class="attachment-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                     <button
@@ -3215,7 +3215,7 @@ async function handleSyncPapersImported(examId: string) {
                   </div>
                 </div>
 
-                <!-- 退回重写（家长留言）编辑框 -->
+
                 <div v-if="returningItemId === it.id" class="inline-analysis-editor" style="margin-top: 8px;">
                   <div class="admin-grid">
                     <label style="grid-column: 1 / -1;">

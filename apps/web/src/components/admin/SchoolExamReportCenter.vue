@@ -375,7 +375,7 @@ onMounted(() => void load(props.initialReportId ?? undefined))
       :context="reportContext"
       steps-aria-label="校考报告导入四步向导"
     >
-      <!-- 第一步 · 发现文件 -->
+
       <template #step-discover>
         <section class="card" aria-label="第一步 · 发现文件">
           <div class="card-head">
@@ -434,7 +434,7 @@ onMounted(() => void load(props.initialReportId ?? undefined))
         </section>
       </template>
 
-      <!-- 第二步 · 关联考试 -->
+
       <template #step-match>
         <article v-if="selected" class="card" aria-label="第二步 · 关联考试">
           <div class="card-head">
@@ -525,7 +525,7 @@ onMounted(() => void load(props.initialReportId ?? undefined))
         </article>
       </template>
 
-      <!-- 第三步 · 成绩与报告解析 -->
+
       <template #step-parse>
         <article v-if="selected" class="card" aria-label="第三步 · 成绩与报告解析">
           <div class="card-head">
@@ -630,7 +630,7 @@ onMounted(() => void load(props.initialReportId ?? undefined))
         </article>
       </template>
 
-      <!-- 第四步 · 核对入档 -->
+
       <template #step-confirm>
         <article v-if="selected" class="card" aria-label="第四步 · 核对入档">
           <div class="card-head">

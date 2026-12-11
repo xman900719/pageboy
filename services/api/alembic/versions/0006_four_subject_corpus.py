@@ -18,7 +18,7 @@ NEW_COLUMNS = ("source_class", "sha256", "ingest_status", "review_status", "pape
 
 def upgrade():
     from shutong.database import Base
-    from shutong import models  # noqa: F401
+    from shutong import models
     bind = op.get_bind()
     cols = [c["name"] for c in sa.inspect(bind).get_columns("source_documents")]
     if "source_class" not in cols:
@@ -35,9 +35,9 @@ def upgrade():
 
 
 def downgrade():
-    # 仅用于隔离开发库；不对真实库执行。
+
     from shutong.database import Base
-    from shutong import models  # noqa: F401
+    from shutong import models
     bind = op.get_bind()
     Base.metadata.drop_all(bind=bind, tables=[Base.metadata.tables[n] for n in reversed(NEW_TABLES)])
     with op.batch_alter_table("source_documents") as b:

@@ -36,7 +36,7 @@ PDF_RENDER_TIMEOUT = 120
 PDF_OCR_PAGE_TIMEOUT = 60
 OCR_PAGE_MARKER = "\n\n—— 第 {page} 页（OCR 草稿）——\n"
 
-# 扫描件常见的软件水印、公众号页眉及阅卷扫描仪条码串模式
+
 _OCR_NOISE_RE = re.compile(
     r"\{#\{[A-Za-z0-9+/=]+\}#\}|"
     r"扫描全能王\s*创建|"
@@ -125,7 +125,7 @@ def validate_file(data, media_type):
         except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError):
             raise HTTPException(422, detail="INVALID_DOCX")
     elif media_type in ("audio/mpeg", "audio/mp4"):
-        # 仅魔数校验（mp3：ID3 或 0xFF Ex/Fx 帧头；mp4/m4a：偏移 4 处 ftyp），不引入时长/码率解析。
+
         if media_type == "audio/mpeg":
             valid = data.startswith(b"ID3") or (len(data) > 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0)
         else:
@@ -285,7 +285,7 @@ def _exam_bank_read_path(attachment):
         if environment == "development":
             root = get_env_home(require_identity=True) / "data" / "exam_bank_2018_2025"
         else:
-            # Explicit container mount, never infer a host development path.
+
             configured = os.getenv("SHUTONG_EXAM_BANK_DIR", "")
             root = Path(configured)
             if not configured or not root.is_absolute() or root != private_root().parent / "exam_bank_2018_2025":
@@ -304,7 +304,7 @@ def _exam_bank_read_path(attachment):
             raise ValueError("invalid entries")
         matches = [e for e in entries if e["attachment_id"] == attachment.id or e["storage_key"] == attachment.storage_key]
         if not matches:
-            return None  # attachments outside this pinned historical corpus
+            return None
         if len(matches) != 1:
             raise ValueError("ambiguous attachment")
         e = matches[0]

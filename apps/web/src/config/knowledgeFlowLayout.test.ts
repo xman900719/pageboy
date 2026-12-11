@@ -112,7 +112,7 @@ describe('knowledgeFlowLayout 纯函数布局与脉络分析', () => {
     expect(groupNodes).toHaveLength(2)
     expect(leafNodes).toHaveLength(6)
 
-    // 检查同一父容器内任意两叶子节点包围盒不相交、坐标无 NaN
+
     const byParent = new Map<string, typeof leafNodes>()
     for (const n of leafNodes) {
       expect(Number.isFinite(n.position.x)).toBe(true)
@@ -134,7 +134,7 @@ describe('knowledgeFlowLayout 纯函数布局与脉络分析', () => {
       }
     }
 
-    // 跨领域桥梁识别正确
+
     expect(built.crossDomainBridges).toHaveLength(1)
     expect(built.crossDomainBridges[0].source).toBe('math_cand.geo.coord')
     expect(built.crossDomainBridges[0].target).toBe('math_cand.alg.poly')

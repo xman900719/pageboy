@@ -90,7 +90,7 @@ describe('knowledge 与 locale-labels 配置文件读取与本地化解析', () 
     expect(mathOpts.some(o => o.code === 'math.arithmetic' && o.label === '基础算术运算')).toBe(true)
     expect(mathOpts.some(o => o.isCandidate)).toBe(false)
 
-    // 中文名称应优先反查为当前学科正式知识点编码，编码输入则原样保留
+
     expect(resolveKnowledgeCodeInput('基础算术运算', 'math')).toBe('math.arithmetic')
     expect(resolveKnowledgeCodeInput('代词分类与用法', 'english')).toBe('english.grammar.pronoun')
     expect(resolveKnowledgeCodeInput('math.num.real', 'math')).toBe('math.num.real')

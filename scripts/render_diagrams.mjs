@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/**
- * 书童 Docs-as-Code 静态 Mermaid 图表预渲染流水线
- *
- * 作用：在构建期扫描 docs/assets/diagrams/*.mmd 文件，
- * 使用本地已有的 Playwright 无头 Chromium 和 docs/assets/javascripts/mermaid.min.js，
- * 纯离线渲染为高保真 SVG 静态矢量图，彻底免除客户端对外部 unpkg.com 的网络依赖。
- */
+
+
+
+
+
+
+
 
 import fs from "fs";
 import path from "path";
@@ -45,7 +45,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
 
-  // 注入基础 HTML 骨架与本地 Mermaid 运行时
+
   await page.setContent("<div id=\"render-container\"></div>");
   await page.addScriptTag({ content: mermaidJs });
 

@@ -30,7 +30,7 @@ from . import private_files as files
 logger = logging.getLogger(__name__)
 from .guidance import SCHOOL_ERROR_CATEGORIES
 
-# 单次视觉解析最多渲染的页数，兼顾完整试卷覆盖与 DeepSeek 请求体体积安全边界
+
 MAX_VISION_PAGES_PER_ATTACHMENT = 10
 HEADER_MASK_RATIO = 0.24
 _CORE_SUBJECTS = {"math", "chinese", "english", "physics"}
@@ -69,7 +69,7 @@ _ETHICS_CANDIDATES: tuple[dict[str, str], ...] = (
     {"knowledge_id": "ethics.national_values", "title": "家国情怀与核心价值观", "reason": "涉及国情国策、文化自信与个人社会责任"},
 )
 
-# 5 学科叶子考点高频同义关键词映射（Tier 1 本地极速匹配）
+
 _SUBJECT_KEYWORD_HINTS: dict[str, dict[str, tuple[str, ...]]] = {
     "math": {
         "math_cand.num.rational": ("有理数", "相反数", "绝对值", "数轴", "科学记数法", "倒数", "近似数", "乘方"),
@@ -190,7 +190,7 @@ _SUBJECT_KEYWORD_HINTS: dict[str, dict[str, tuple[str, ...]]] = {
     },
 }
 
-# 旧锚点词补充映射（兼容未带 *_cand 前缀的发布态节点）
+
 _LEGACY_KEYWORD_ANCHORS: dict[str, tuple[str, ...]] = {
     "二次方程": ("一元二次", "求根", "配方法", "判别式", "韦达", "x²"),
     "二次函数": ("抛物线", "顶点", "对称轴", "y=ax", "开口"),
@@ -231,7 +231,7 @@ def load_vision_config(*, require_key: bool = True) -> VisionParserConfig | None
         or os.getenv("DEEPSEEK_BASE_URL")
         or "https://api.deepseek.com"
     ).strip().rstrip("/")
-    # 兼容宿主环境为 Anthropic SDK 配置 DEEPSEEK_BASE_URL=https://.../anthropic 的常见情形
+
     if base_url.endswith("/anthropic"):
         base_url = base_url[: -len("/anthropic")].rstrip("/") or "https://api.deepseek.com"
     api_key = (
@@ -294,11 +294,11 @@ def canonicalize_question_label(raw: str) -> str:
         prefix = f"{subj}·"
         body = rest
     body = body.replace("（", "(").replace("）", ")")
-    # 处理如 '第五大题·文段表达(第38题)'
+
     m_sec = re.search(r"\(第(\d{1,3})题\)$", body)
     if m_sec and ("大题" in body or "表达" in body or "·" in body):
         return f"{prefix}{int(m_sec.group(1))}"[:160]
-    # 处理 '第22(1)题' / '第24题(2)' / '第24(3)①' / '第1题' / '1'
+
     m_full = re.fullmatch(r"第?(\d{1,3})题?((?:\([^\)]+\)|[①②③④⑤⑥⑦⑧⑨⑩])*)题?", body)
     if m_full:
         num = int(m_full.group(1))
@@ -554,7 +554,7 @@ def _score_knowledge_candidates(
             score += 6.0
             reasons.append(f"直接命中“{name}”")
 
-        # 精准叶子编码同义词映射（5 学科通用）
+
         for hint_code, keywords in subject_hints.items():
             if code == hint_code or code.startswith(f"{hint_code}."):
                 hits = [kw for kw in keywords if kw.lower() in lowered_snippet]
@@ -562,7 +562,7 @@ def _score_knowledge_candidates(
                     score += min(6.0, len(hits) * 2.0)
                     reasons.append(f"关键词命中({hits[0]})")
 
-        # 兼容未迁移旧锚点
+
         for anchor, hints in _LEGACY_KEYWORD_ANCHORS.items():
             if anchor in f"{name} {desc}":
                 hit_count = sum(1 for h in hints if h.lower() in lowered_snippet)
@@ -714,7 +714,7 @@ def auto_associate_school_items(
                 "basis_note": prior_cands[0]["reason"] if prior_cands else "题型考纲先验",
             }
 
-    # Tier 2: 对有题干文本但未强命中本地关键词的题目调用 DeepSeek 文本模型批量语义推荐 Top-3
+
     if tier2_indices and subject in _CORE_SUBJECTS and leaf_nodes:
         cfg = load_vision_config(require_key=False)
         if cfg is not None:
@@ -838,7 +838,7 @@ def _merge_section_headers(text: str) -> str:
             open_cnt = stripped.count("（") + stripped.count("(")
             close_cnt = stripped.count("）") + stripped.count(")")
             buf = [stripped]
-            # 最多向下续拼 3 行闭合大题配分括号说明
+
             while open_cnt > close_cnt and i + 1 < len(lines) and len(buf) < 4:
                 nxt = lines[i + 1].strip()
                 if re.match(r"^(?:第\s*)?\d{1,2}\s*[.．、．]", nxt):
@@ -870,7 +870,7 @@ def _extract_section_point_map(text: str) -> tuple[dict[int, float], list[tuple[
         if not stripped:
             continue
         is_section = bool(re.match(r"^[一二三四五六七八九十]+[、.．]", stripped))
-        # 先解析括号/题头内的具体题号或区间分值
+
         for m in re.finditer(
             r"(?:第\s*)?(\d{1,2})(?:\s*[-–—~至到]\s*(\d{1,2}))?\s*题\s*(?:每题(?:各)?|共)?\s*(\d+(?:\.\d+)?)\s*分",
             stripped,
@@ -879,7 +879,7 @@ def _extract_section_point_map(text: str) -> tuple[dict[int, float], list[tuple[
             end_n = int(m.group(2)) if m.group(2) else start_n
             pts = float(m.group(3))
             if 1 <= start_n <= end_n <= 80 and 0 < pts <= 100:
-                # 防止将“共 16 分”误解析为单题 16 分（“每题 2 分”由下文处理）
+
                 if "共" in m.group(0) and start_n != end_n:
                     continue
                 for qn in range(start_n, end_n + 1):
@@ -932,22 +932,21 @@ def parse_paper_skeleton_from_text(
     merged_text = _merge_section_headers(text)
     lines = merged_text.splitlines()
 
-    # 按行追踪当前所属大题默认每题分值
+
     section_idx = 0
-    current_default_pts: float | None = None
     question_blocks: list[tuple[int, list[str]]] = []
     seen_qnums: set[int] = set()
     last_qnum = 0
 
     for idx, raw_line in enumerate(lines):
         while section_idx < len(section_starts) and idx >= section_starts[section_idx][0]:
-            current_default_pts = section_starts[section_idx][1]
+            section_starts[section_idx][1]
             section_idx += 1
 
         stripped = raw_line.strip()
         if not stripped:
             continue
-        # 跳过“数 学，第 1 页，共 6 页”之类页脚和大题标题行
+
         if re.search(r"第\s*\d+\s*页\s*[，,]?\s*共\s*\d+\s*页", stripped):
             continue
         if re.match(r"^[一二三四五六七八九十]+[、.．]", stripped):
@@ -957,9 +956,9 @@ def parse_paper_skeleton_from_text(
         if m_q:
             qnum = int(m_q.group(1))
             rest = m_q.group(2).strip()
-            # 防止列表中的年份（如“2026.”）或小序号①/重复编号干扰：要求编号合理且递增
+
             if 1 <= qnum <= 60 and qnum not in seen_qnums and (last_qnum == 0 or last_qnum < qnum <= last_qnum + 8):
-                # 排除类似“18.1”或图片标注“7 题图”之类非题干起始行
+
                 if rest and not rest.startswith("题图"):
                     seen_qnums.add(qnum)
                     last_qnum = qnum
@@ -970,7 +969,7 @@ def parse_paper_skeleton_from_text(
             question_blocks[-1][1].append(stripped)
 
     items: list[dict[str, Any]] = []
-    # 需要反查每题所在原始位置对应的大题默认分值
+
     line_to_default: dict[int, float | None] = {}
     sec_ptr = 0
     cur_def: float | None = None
@@ -988,7 +987,7 @@ def parse_paper_skeleton_from_text(
             if m_stem_pts:
                 max_pts = float(m_stem_pts.group(1) or m_stem_pts.group(2))
         if max_pts is None:
-            # 查找题号起始行所属大题默认分
+
             pat = re.compile(rf"^(?:第\s*)?{qnum}\s*(?:题)?\s*[.．、．]")
             for idx, ln in enumerate(lines):
                 if pat.match(ln.strip()):
@@ -1032,7 +1031,7 @@ def _looks_like_answer_sheet(filename: str, data: bytes, first_page_path: Path |
     lowered = (filename or "").lower()
     if any(kw in lowered for kw in ("答", "卡", "answer", "card", "sheet")):
         return True
-    # 若文件名不明确且存在渲染页图，可快速用 tesseract 检查顶部 26% 是否出现“姓名/考场/座位”
+
     if first_page_path is not None and first_page_path.exists():
         try:
             with Image.open(first_page_path) as im:
@@ -1123,7 +1122,7 @@ def _detect_upright_rotation(im: Image.Image) -> tuple[int, str, list[dict[str, 
         im_r = im.rotate(-rot, expand=True) if rot else im
         rw, rh = im_r.size
         core = im_r.crop((min(mx, rw // 4), min(my, rh // 4), max(rw - mx, rw * 3 // 4), max(rh - my, rh * 3 // 4)))
-        # 缩放至长边 <= 1000px 加速朝向评分，同时保留完整印刷字清晰度
+
         if max(core.size) > 1000:
             scale = 1000.0 / max(core.size)
             core = core.resize((max(1, int(core.size[0] * scale)), max(1, int(core.size[1] * scale))), Image.Resampling.BILINEAR)
@@ -1132,7 +1131,7 @@ def _detect_upright_rotation(im: Image.Image) -> tuple[int, str, list[dict[str, 
         scores[rot] = sc
 
     if h > w * 1.2:
-        # 报告册竖版 (h > w * 1.2) 中内嵌横版答题卡：仅当 0/180 出现强印刷锚点 (>= 90，即至少命中2个结构锚点词) 才允许竖向
+
         if scores[90] >= 55 or (scores[90] + 40) >= scores[270]:
             if max(scores[0], scores[180]) >= 90 and max(scores[0], scores[180]) > scores[90] + 35:
                 best_rot = 0 if scores[0] >= scores[180] else 180
@@ -1151,19 +1150,19 @@ def _detect_barcode_boxes(im: Image.Image) -> list[tuple[int, int, int, int]]:
     """纯 Pillow 刚性条形码检测（高水平跳变 + 纵向条纹一致性，零误杀手写/方格）。"""
     gray = im.convert("L")
     w, h = gray.size
-    px = gray.load()
+    gray.load()
     boxes: list[tuple[int, int, int, int]] = []
 
     def _scan_oriented(g_img: Image.Image, rotated_90: bool) -> None:
         gw, gh = g_img.size
         gpx = g_img.load()
         for y0 in range(0, max(1, gh - 24), 12):
-            # 取连续 5 条扫描线（跨度 16px），要求每条均有密集跳变且与首条高度一致（真正条码竖条特征）
+
             ys = [y0 + dy for dy in (0, 4, 8, 12, 16) if y0 + dy < gh]
             if len(ys) < 4:
                 continue
             ref_row = [gpx[x, ys[0]] < 128 for x in range(gw)]
-            # 统计局部滑动窗口内的跳变密度与跨行一致性
+
             for x0 in range(0, max(1, gw - 80), 40):
                 win_end = min(gw, x0 + 220)
                 trans_counts = []
@@ -1196,7 +1195,7 @@ def _detect_barcode_boxes(im: Image.Image) -> list[tuple[int, int, int, int]]:
                     if not rotated_90:
                         boxes.append((bx0, by0, bx1, by1))
                     else:
-                        # gray.rotate(-90, expand=True) 为顺时针 90°，坐标映射回原图 (by0, h-bx1, by1, h-bx0)
+
                         boxes.append((max(0, by0), max(0, h - bx1), min(w, by1), min(h, h - bx0)))
 
     _scan_oriented(gray, rotated_90=False)
@@ -1219,7 +1218,7 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
     im_up = im.rotate(-rot, expand=True) if rot else im.copy()
     w, h = im_up.size
 
-    # 追加稀疏文本扫描，捕获表头、考号或独立行中可能漏检的姓名/班级字段
+
     try:
         if _ocr_tsv_for_image.__module__ == __name__ and _ocr_tsv_for_image.__name__ == "_ocr_tsv_for_image":
             sparse_txt, sparse_tsv = _ocr_tsv_with_psm(im_up, psm="11")
@@ -1243,7 +1242,7 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
     bx0_in, by0_in, bx1_in, by1_in = detect_answer_sheet_inner_box(im_up)
     bw_in = max(1, bx1_in - bx0_in)
     bh_in = max(1, by1_in - by0_in)
-    # 必须依据内嵌卡面真实宽高比区分 A3 双栏 vs A4 单栏居中，避免 A4 居中卡面被误判双栏而漏遮右侧姓名/条码
+
     is_double_column = bw_in > bh_in * 1.1
     left_col_limit = int(bx0_in + bw_in * 0.48) if is_double_column else w
 
@@ -1263,8 +1262,8 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
 
     pre_hits = _mask_pii_tokens(all_tsv)
 
-    # 局部联动密封：只要在所属栏位顶部 38% 检出任何 PII、条形码或答题卡表头锚点，
-    # 即将该栏位表头身份区（姓名/班级/考号/条码+打印姓名）物理涂白至合理下沿，A3 严禁越界右栏
+
+
     header_zone_boxes: list[tuple[int, int, int, int]] = []
     barcode_boxes = _detect_barcode_boxes(im_up)
     top_pii_items = [
@@ -1278,7 +1277,7 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
         in_left_bc = [bx for bx in top_barcodes if bx[0] < left_col_limit]
         use_left_col = is_double_column and (bool(in_left_pii) or bool(in_left_bc))
         if is_double_column and not use_left_col:
-            # 双栏试卷若仅在右栏意外触发锚点，绝不盲目遮罩右栏顶部作答区（仅靠精确词框与条码框遮罩）
+
             pass
         else:
             box_x0 = bx0_in if is_double_column else max(0, bx0_in)
@@ -1295,7 +1294,7 @@ def redact_sheet_image_offline(png_bytes: bytes) -> tuple[bytes, dict[str, Any]]
     for bx in barcode_boxes:
         draw.rectangle([(bx[0], bx[1]), (bx[2], bx[3])], fill=(255, 255, 255))
 
-    # 脱敏后双模式二次核验；若首次复验检出边角漏网词框，追加一轮局部补遮再终验，仍残留则 fail-closed 拦截
+
     use_sparse = _ocr_tsv_for_image.__module__ == __name__ and _ocr_tsv_for_image.__name__ == "_ocr_tsv_for_image"
     for attempt in range(2):
         try:
@@ -1342,7 +1341,7 @@ def detect_answer_sheet_inner_box(im_upright: Image.Image) -> tuple[int, int, in
     gray = im_upright.convert("L")
     w, h = gray.size
     px = gray.load()
-    # 剥离左侧约 5.5%（原外层报告页脚旋转后位于最左侧）及底部约 4% 报告边白
+
     x_min_scan = int(w * 0.055) if w > h else 0
     y_max_scan = int(h * 0.94)
     xs: list[int] = []
@@ -1400,7 +1399,7 @@ def crop_answer_sheet_regions_locally(
     bw = max(1, bx1 - bx0)
     bh = max(1, by1 - by0)
 
-    # K12100 答题卡坐标基准：A3 双栏 (~1585x1075) 或 A4 单栏 (~775x1080)
+
     if k12_canvas_size is not None:
         ref_w, ref_h = float(k12_canvas_size[0]), float(k12_canvas_size[1])
     elif bw > bh * 1.1:
@@ -1408,7 +1407,7 @@ def crop_answer_sheet_regions_locally(
     else:
         ref_w, ref_h = 775.0, 1080.0
 
-    # 取同一页上该题所有矩形框并集
+
     x0 = min(float(p.get("x", 0)) for p in page_paintings)
     y0 = min(float(p.get("y", 0)) for p in page_paintings)
     x1 = max(float(p.get("x", 0)) + float(p.get("w", 0)) for p in page_paintings)
@@ -1422,7 +1421,7 @@ def crop_answer_sheet_regions_locally(
     crop_y1 = max(crop_y0 + 1, min(im_up.size[1], int(round(by0 + (y1 / ref_h) * bh)) + padding_px))
 
     cropped = im_up.crop((crop_x0, crop_y0, crop_x1, crop_y1))
-    # 对单题裁剪图执行离线 PII 检查；仅当题框靠近首页表头区 (page==1 且位于左上表头附近) 时额外扫描条码，避免误杀作文方格竖线
+
     page_num = int(page_paintings[0].get("page") or 1)
     near_header = page_num == 1 and y0 < ref_h * 0.34 and x0 < ref_w * 0.48
     _, post_tsv = _ocr_tsv_for_image(cropped)
@@ -1593,7 +1592,7 @@ def parse_model_json_content(raw_content: str) -> dict[str, Any]:
     if not text:
         raise ValueError("empty json content")
 
-    # 剥离 ```json ... ``` 或 ``` ... ``` 代码块围栏
+
     m_fence = re.search(r"```(?:json)?\s*(.*?)\s*```", text, flags=re.DOTALL | re.IGNORECASE)
     if m_fence:
         text = m_fence.group(1).strip()
@@ -1607,7 +1606,7 @@ def parse_model_json_content(raw_content: str) -> dict[str, Any]:
     try:
         parsed = json.loads(text)
     except ValueError:
-        # 数学/物理公式常出现未双写的 \sqrt / \angle / \cdot 等导致 JSONDecodeError，修复非法转义后重试
+
         repaired = _INVALID_JSON_ESCAPE_RE.sub(r"\\\\", text)
         parsed = json.loads(repaired)
 
@@ -2132,7 +2131,7 @@ def enrich_external_items_with_deepseek(
                 }
                 for row in external_items
             ]
-            # 大题量试卷（如英语 58 题）按每批 18 题分批请求，避免单次 JSON 输出触及 4096 token 上限被截断。
+
             batch_size = 18
             ai_by_label: dict[str, dict[str, Any]] = {}
             for start in range(0, len(sanitized_rows), batch_size):
@@ -2189,7 +2188,7 @@ def enrich_external_items_with_deepseek(
         except VisionParserUnavailableError:
             pass
 
-    # 无 API Key 或上游短暂异常时的本地关键词降级路径（完整保留平台真实分数）
+
     fallback_rows = []
     for row in external_items:
         lbl = normalize_question_label(str(row.get("question_label") or ""))
@@ -2407,7 +2406,7 @@ def validate_reflection_not_perfunctory(
         if max_freq / len(eff) > 0.45:
             return f"「{label}」有不少重复字符，再补充一点真实的思考过程吧。"
 
-    # 剥离敷衍套话后剩余实质分析字符校验
+
     meaningful_stuck = _strip_perfunctory_cliches(stuck)
     meaningful_fix = _strip_perfunctory_cliches(fix)
     if len(meaningful_stuck) < 5:

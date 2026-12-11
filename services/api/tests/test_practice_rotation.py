@@ -151,11 +151,11 @@ def test_knowledge_id_filter_rejected(client, auth, student_auth, published, db)
     }).json()['id']
     publish(client, auth, extra)
 
-    # 记录当前已存在的曝光数
+
     exposures_before = db.scalars(select(m.Exposure)).all()
     count_before = len(exposures_before)
 
-    # 1. 提交合法存在的内部知识点参数 -> 400 明确拒绝
+
     evaluation = client.get('/api/practice/next?subject=math&knowledge_id=math.geometry&purpose=evaluation', headers=student_auth)
     assert evaluation.status_code == 400
     assert "KNOWLEDGE_FILTER_FORBIDDEN" in evaluation.json()["detail"]
@@ -164,13 +164,13 @@ def test_knowledge_id_filter_rejected(client, auth, student_auth, published, db)
     assert training.status_code == 400
     assert "KNOWLEDGE_FILTER_FORBIDDEN" in training.json()["detail"]
 
-    # 2. 提交不存在的知识点代号 -> 同样 400 拒绝，杜绝借 404 反向探测内部考点有效性
+
     for purpose in ('training', 'evaluation'):
         missing = client.get(f'/api/practice/next?subject=math&knowledge_id=math.nonexistent&purpose={purpose}', headers=student_auth)
         assert missing.status_code == 400
         assert "KNOWLEDGE_FILTER_FORBIDDEN" in missing.json()["detail"]
 
-    # 3. 核心安全不变项：拒绝发生在落库之前，数据库严禁生成任何 Exposure 记录
+
     db.expire_all()
     exposures_after = db.scalars(select(m.Exposure)).all()
     assert len(exposures_after) == count_before, "被拒绝的内部筛选请求绝不应创建曝光记录"

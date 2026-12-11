@@ -87,7 +87,7 @@ const areaLabels: Record<'exams' | 'diagnostics' | 'ledger' | 'knowledge', strin
   knowledge: '知识点库',
 }
 
-/** 现有 main 接口暂无法跨对象自动计数的项目，必须如实标明「无法统计」，严禁误报为 0。 */
+
 const uncountableNotices = ref<{ id: string; area: 'exams' | 'ledger' | 'knowledge'; title: string; detail: string; target?: AdminRouteTarget }[]>([
   {
     id: 'unc-exam-drafts',
@@ -366,7 +366,7 @@ onMounted(() => { void loadAll() })
       </aside>
 
       <div class="view-stack" style="min-width: 0;">
-        <!-- 失败告警区：严禁误报为 0 项待办 -->
+
         <section v-if="failedModules.length > 0" class="card todo-error-card" role="alert" aria-label="待办加载失败提示">
           <h3>部分模块待办加载失败（未统计在内，请勿视为零待办）</h3>
           <p v-for="m in failedModules" :key="m" class="form-error small">
@@ -375,7 +375,7 @@ onMounted(() => { void loadAll() })
           <button type="button" class="primary small" @click="loadAll">重试加载</button>
         </section>
 
-        <!-- 主待办队列 -->
+
         <section class="card" aria-label="需要处理的事项">
           <div class="card-head">
             <h2>需要人工处理</h2>
@@ -428,7 +428,7 @@ onMounted(() => { void loadAll() })
           </div>
         </section>
 
-        <!-- 无法统计诚实说明区 -->
+
         <section v-if="visibleUncountable.length > 0" class="card" aria-label="暂无法自动统计的核查入口">
           <div class="card-head">
             <h3>暂无法自动统计（需进入模块人工核查）</h3>

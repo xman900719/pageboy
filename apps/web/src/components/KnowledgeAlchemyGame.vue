@@ -209,7 +209,7 @@ function launchTargetedPractice() {
     </div>
 
     <template v-else>
-      <!-- 轻盈无框状态条 -->
+
       <div class="airy-hud">
         <div class="hud-rank-pill">
           <span>{{ rank.icon }} {{ rank.title }}</span>
@@ -237,7 +237,7 @@ function launchTargetedPractice() {
         </div>
       </div>
 
-      <!-- 关卡切换条 -->
+
       <div v-if="chains.length > 1" class="game-chain-strip" role="group" aria-label="选择合成进化链">
         <button
           v-for="(ch, idx) in chains.slice(0, 6)"
@@ -250,7 +250,7 @@ function launchTargetedPractice() {
         </button>
       </div>
 
-      <!-- 大留白金字塔合成舞台 -->
+
       <section class="spacious-alchemy-canvas" aria-label="知识合成工坊操作舞台">
         <div class="target-focal-header">
           <div class="evo-stepper-minimal">
@@ -273,12 +273,12 @@ function launchTargetedPractice() {
           </h3>
         </div>
 
-        <!-- 反馈提示条 -->
+
         <p v-if="feedbackText && !allFilled" :class="['game-inline-feedback', feedbackTone]">
           {{ feedbackText }}
         </p>
 
-        <!-- 状态二：三槽集齐原地切换独占爆卡舞台 -->
+
         <div v-if="allFilled" class="ssr-reveal-stage" role="status" aria-live="polite">
           <span class="ssr-reveal-crown">
             ✨ 完美合成 · 已解锁 {{ currentStep.rarityLabel }} 新卡
@@ -314,7 +314,7 @@ function launchTargetedPractice() {
           </div>
         </div>
 
-        <!-- 状态一：中间 3 宽敞底座 + 底部 4 极简手牌 -->
+
         <template v-else>
           <div class="three-pedestals-row">
             <div :class="['spacious-pedestal', slot1Filled ? 'filled rare-origin' : 'active-focus']">

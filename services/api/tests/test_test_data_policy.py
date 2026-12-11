@@ -9,7 +9,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
-from test_data_policy import require_owner_test_data_approval  # noqa: E402
+from test_data_policy import require_owner_test_data_approval
 
 
 def test_requires_explicit_owner_approval(monkeypatch):

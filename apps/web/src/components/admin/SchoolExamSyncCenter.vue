@@ -576,7 +576,7 @@ async function confirmTotal() {
     await props.client.confirmSchoolExam(detail.id, Number(confirmTotalInput.value), subjParam)
     props.notify('该科总分已人工核对并锁定；其余学科保持各自独立核对状态。', 'success')
     focusedExamId.value = detail.id
-    // 先刷新报告摘要，再刷新明细/排名；否则 loadReview 可能读到旧科目集合并把当前选择回退到首科。
+
     await loadCenter()
     await loadReview(detail.id, selectedSubject)
     emit('papers-imported', detail.id)
@@ -677,7 +677,7 @@ async function copyCliCommand() {
       return
     }
   } catch {
-    // 剪贴板权限受限时降级为文本提示
+
   }
   props.notify(`请手动复制命令：${cliCommand.value}`, 'info')
 }
@@ -742,7 +742,7 @@ onBeforeUnmount(() => {
       :steps="syncSteps"
       steps-aria-label="校考同步四步工作流"
     >
-      <!-- 第一步：发现试卷（合并为单一卡片） -->
+
       <template #step-1>
         <article class="card" aria-label="发现试卷">
           <div class="card-head">
@@ -825,7 +825,7 @@ onBeforeUnmount(() => {
         </article>
       </template>
 
-      <!-- 第三步：k12100 报告同步（自动下载总分报告、新建/更新/补全考试档案） -->
+
       <template #step-3>
         <article class="card" aria-label="第三步：k12100 报告同步">
           <div class="card-head">
@@ -1159,7 +1159,7 @@ onBeforeUnmount(() => {
 
           <p v-if="collectionError" class="exam-sync-banner bad" role="alert">{{ collectionError }}</p>
 
-          <!-- 内联折叠：高级设置与离线回退 -->
+
           <div v-if="advancedOpen" class="exam-sync-advanced" style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);">
             <h4 class="sub-head" style="margin-top: 0;">高级设置与离线回退</h4>
             <div class="exam-sync-cli">
@@ -1213,7 +1213,7 @@ active_job={{ isJobActive }}</pre>
         </article>
       </template>
 
-      <!-- 第四步：核对入档（所有科目分 Tab 核对总分与本人排名） -->
+
       <template #step-4>
         <div v-if="reviewLoading" class="card exam-sync-empty">正在读取成绩、待核对明细与本人排名…</div>
         <article v-else class="card" aria-label="第四步：核对入档">

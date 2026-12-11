@@ -75,6 +75,6 @@ def school_facts(db, learner, subject, names):
                                   knowledge_name=names.get(practice_code, names.get(code, code)),
                                   exam_count=count, sample_count=len(records), records=records,
                                   reason='多次校考出现已确认失分，建议先复盘原题' if count > 1 else '本次校考存在已确认失分，可先核查问题'))
-    # Existing analysis prioritises recurrence; no unvalidated score recovery weights.
+
     opportunities.sort(key=lambda r: (-r['exam_count'], r['knowledge_id']))
     return facts, opportunities

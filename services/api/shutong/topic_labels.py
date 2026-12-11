@@ -5,7 +5,7 @@ from __future__ import annotations
 from shutong.corpus.taxonomy import TAXONOMY
 from shutong.taxonomy_bridge import load_candidate_contracts
 
-# 提取权威四科课标分类树（经典 81 节点）中的自然语言考点名称
+
 TAXONOMY_MAP: dict[str, str] = {
     node["code"]: node["name"]
     for nodes in TAXONOMY.values()
@@ -13,7 +13,7 @@ TAXONOMY_MAP: dict[str, str] = {
     if node.get("code") and node.get("name")
 }
 
-# 同步注入四科 2022 版课标 135 个候选知识点中文名称，保证前后端显示一致
+
 for _subject in ("math", "chinese", "english", "physics"):
     for _cand in load_candidate_contracts(_subject):
         _code = _cand.get("code")
@@ -21,7 +21,7 @@ for _subject in ("math", "chinese", "english", "physics"):
         if _code and _name:
             TAXONOMY_MAP[_code] = _name
 
-# 虚构与测试考点自然语言别名表（确保测试与样例数据亦不暴露内部代号）
+
 SYNTHETIC_MAP: dict[str, str] = {
     "math.arithmetic": "基础算术运算",
     "math.gap": "基础运算与薄弱短板",
@@ -45,7 +45,7 @@ SYNTHETIC_MAP: dict[str, str] = {
 }
 
 
-# 未登记考点的安全中性分配缓存（同一进程生命周期稳定，不泄露内部代号字符串，不同未知考点区分编号）
+
 _UNKNOWN_KID_CACHE: dict[str, str] = {}
 
 
@@ -57,7 +57,7 @@ def get_topic_label(kid: str | None) -> str:
         return TAXONOMY_MAP[kid]
     if kid in SYNTHETIC_MAP:
         return SYNTHETIC_MAP[kid]
-    # 对未登记考点生成安全中性中文考点名，绝不反射内部 ID 字符串（杜绝英文标识或系统内部路径泄露）
+
     if kid not in _UNKNOWN_KID_CACHE:
         idx = len(_UNKNOWN_KID_CACHE) + 1
         _UNKNOWN_KID_CACHE[kid] = f"拓展实践考点 {idx}"

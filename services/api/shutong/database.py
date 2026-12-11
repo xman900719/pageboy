@@ -1,13 +1,12 @@
 """Storage adapter; SQLAlchemy must not be imported by the guidance engine."""
 from __future__ import annotations
 import os
-from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .home import default_sqlite_path, validate_database_url
 
-# 开发默认库固定为 pageboy-home/development/data/shutong-dev.sqlite3，与启动目录无关
+
 DEFAULT_DATABASE_URL = f"sqlite+pysqlite:///{default_sqlite_path()}"
 
 

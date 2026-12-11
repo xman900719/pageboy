@@ -14,10 +14,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-import import_school_exam_dir as importer  # noqa: E402
-from shutong import models as m  # noqa: E402
-from shutong.database import get_db  # noqa: E402
-from shutong.main import app  # noqa: E402
+import import_school_exam_dir as importer
+from shutong import models as m
+from shutong.database import get_db
+from shutong.main import app
 
 
 def _make_synthetic_pdf_bytes(label: str) -> bytes:
@@ -76,7 +76,7 @@ def test_direct_import_is_idempotent_and_isolates_attachments(
     db_path = tmp_path / "importer_test.sqlite3"
     db_url = f"sqlite+pysqlite:///{db_path}"
 
-    # 使用应用迁移后的空库结构建表
+
     engine = importer.make_engine(db_url)
     m.Base.metadata.create_all(engine)
 
@@ -94,7 +94,7 @@ def test_direct_import_is_idempotent_and_isolates_attachments(
     }
     assert not priv.exists() or len(list(priv.iterdir())) == 0
 
-    # 第二次执行必须完全幂等：复用 4 场考试、跳过全部 8 份附件
+
     second = importer.import_via_direct(plans, db_url=db_url)
     assert second == {
         "exams_created": 0,
@@ -103,7 +103,7 @@ def test_direct_import_is_idempotent_and_isolates_attachments(
         "attachments_skipped": 8,
     }
 
-    # 校验不进题库源表且私有文件保存在 school-exams/<archive_dir>/exam-paper 且权限为 0600
+
     from shutong import private_files as files
 
     Session = importer.sessionmaker(bind=engine)
@@ -206,12 +206,12 @@ def test_api_mode_validates_and_uploads_idempotently(
         "attachments_skipped": 8,
     }
 
-    # 验证通过 API 可查询到道法考试详情及其 2 份附件（且无 storage_key）
+
     ethics_list = client.get("/api/school-exams?subject=ethics", headers=auth).json()
     assert len(ethics_list) == 1
     detail = client.get(f"/api/school-exams/{ethics_list[0]['id']}", headers=auth).json()
     assert [a["filename"] for a in detail["attachments"]] == ["道法题.pdf", "道法答.pdf"]
     assert all("storage_key" not in a for a in detail["attachments"])
-    # 确认总分尚未锁定
+
     assert detail["confirmed_by_user"] is False
     assert get_db is not None and app is not None

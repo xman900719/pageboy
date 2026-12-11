@@ -1,9 +1,9 @@
-/* ST-EXAM-AUTOSYNC-01：Review 包界面证据截图（仅在 EXAM_SYNC_VISUALS=1 时运行）。
- *
- * 全部使用虚构数据与 API mock；不读取真实县/校/学生、私有附件或凭据。
- * 桌面通道：npx playwright test e2e/exam-sync-visual.spec.ts
- * iPad WebKit：E2E_DEVICE=ipad npx playwright test e2e/exam-sync-visual.spec.ts
- */
+
+
+
+
+
+
 import { test, expect, devices, type APIRequestContext, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import fs from 'node:fs'
@@ -490,7 +490,7 @@ async function setupVisualPage(browser: Browser, contextOptions: BrowserContextO
           message: '已就绪',
         },
         deepseek_configured: true,
-        active_job_id: job && (job.state === 'queued' || job.state === 'collecting' || job.state === 'backfilling') ? job.job_id : null,
+        active_job_id: null,
         latest_job: job,
         recommended_cli_command: 'uv run python scripts/k12100_sync.py collect --env development',
       }),

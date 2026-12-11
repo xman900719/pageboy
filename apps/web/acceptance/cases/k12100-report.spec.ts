@@ -1,7 +1,7 @@
 import { test, expect, evidence } from '../support/test'
 import { syntheticPaper } from '../fixtures/synthetic-pdf'
 
-// Real isolated test API and UI. No production URL, credentials, browser collection or API mocks.
+
 if (process.env.ACCEPTANCE_NEGATIVE !== '1') {
   test('A02 K12100：隔离状态、离线回退及 iPad 布局', async ({ page }) => {
     const exam = page.getByRole('region', { name: '学校考试总分' })

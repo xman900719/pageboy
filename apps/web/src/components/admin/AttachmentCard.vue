@@ -134,7 +134,7 @@ function onInputClick() {
     try {
       fileInputRef.value.showPicker()
     } catch {
-      // 浏览器已原生处理或不支持时静默忽略
+
     }
   }
 }
@@ -206,7 +206,7 @@ async function parse(attachment: AttachmentOut) {
       :steps="steps"
       steps-aria-label="附件解析与录入步骤"
     >
-      <!-- 第 1 步：上传原始附件与解析队列 -->
+
       <template #step-queue>
         <section class="card" aria-label="附件上传与解析清单">
           <div class="card-head">
@@ -333,7 +333,7 @@ async function parse(attachment: AttachmentOut) {
         </section>
       </template>
 
-      <!-- 第 2 步：逐题人工录入工作台 -->
+
       <template #step-import>
         <section v-if="confirmingAttachment" class="card" aria-label="逐题人工录入台">
           <div class="card-head" style="margin-bottom: 10px;">

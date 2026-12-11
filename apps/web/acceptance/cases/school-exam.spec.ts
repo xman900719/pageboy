@@ -23,7 +23,7 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
       await evidence(page, '01-admin')
     })
     await test.step('02 空档案不得跳过建档；录入虚构校考', async () => {
-      // 新建的隔离空库默认已进入建档模式；按钮和输入框可以同时可见。
+
       const title = exam.getByLabel('考试名称')
       await expect(title).toBeVisible()
       await expect(exam.getByRole('button', { name: /2\. 上传原卷/ })).toHaveAttribute('aria-disabled', 'true')
@@ -52,8 +52,8 @@ if (process.env.ACCEPTANCE_NEGATIVE === '1') {
       await papers.getByRole('button', { name: '生成待核对明细' }).click()
       const desk = papers.getByRole('region', { name: '逐题明细核对台' })
       await expect(desk).toBeVisible()
-      await expect(desk).toContainText('第1题')
-      await expect(desk).toContainText('第2题')
+      await expect(desk).toContainText('第 1 题')
+      await expect(desk).toContainText('第 2 题')
       await expect(desk).toContainText('未确认 · 不进画像')
       await evidence(page, '04-pending')
     })

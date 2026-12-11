@@ -10,6 +10,25 @@ description: >-
 
 ## 1. 核心验证顺序
 
+先复用已有且身份一致的审核基线，不重复已完成的扫描或工具探针。代码修改后先执行定点正反例，再执行以下缺陷与普通注释门禁；仅记录实际退出码、通过数及跳过数。
+
+### 1.0 锁定工具与统一 Lint 入口
+
+```bash
+python -m pip install -r requirements-lint.txt -r requirements-comments.txt
+npm ci --prefix tools/lint --ignore-scripts --no-audit --no-fund
+npm ci --prefix apps/web --ignore-scripts --no-audit --no-fund
+python scripts/install_lint_tools.py
+make lint-changed
+make lint lint-test
+```
+
+二进制安装核对锁定发布归档 SHA256，支持 Linux x86_64；工具缺失或版本不符必须失败。Ruff E9/F、ESLint 缺陷检查／Vue essential、ShellCheck error/warning、actionlint、前端及测试工具 TypeScript 检查和普通注释检查共同阻断。ShellCheck info 必须报告，明确安全风险仍需处理。
+
+`lint-changed` 默认使用与 `origin/main` 的 merge-base，可传 `BASE=<ref>`；检查已提交、暂存、未暂存和未跟踪任务源码，部分暂存检查两份内容。配置、依赖和检查范围变更触发全量。普通注释存量必须为零，无历史豁免；必要指令须有具体作用和最小范围，不得用 Docstring/JSDoc 包装普通说明。禁止简单正则批删注释及全仓格式化。第三方、生成物、历史档案、正式工程文档不属于源码清理范围。
+
+`make verify` 首先执行 `lint` 和 `lint-test`，再执行下述既有检查。GitHub 独立 `lint` 作业使用相同入口；发布核验要求原有五项检查及 `lint` 全部成功，缺失、失败、跳过均拒绝。前端仿人工结果不能替代 Owner 全项人工确认，未确认不得提交。
+
 按 `AGENTS.md` 第 5.1 节要求，始终遵循**「定点正反例测试 → 仓库 `make verify` 基线 → Docs 严格构建 → 环境隔离自检」**的递进验证顺序。
 
 ### 1.1 后端、契约、文档与 OpenAPI 一键门禁

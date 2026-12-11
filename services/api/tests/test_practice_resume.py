@@ -11,7 +11,7 @@ def test_resume_returns_latest_unanswered_exposure(client, student_auth, publish
     assert r.status_code == 200
     item = r.json()["item"]
     assert item is not None
-    assert item["exposure_id"] == exposure_id  # 同一曝光续答，不新建、不双烧未见题
+    assert item["exposure_id"] == exposure_id
     assert item["stem"] == stem
     assert item["purpose"] == "evaluation"
     assert item["unseen_at_exposure"] is True
@@ -25,7 +25,7 @@ def test_resume_is_null_after_answered(client, student_auth, published):
     }, headers=student_auth).status_code == 201
 
     r = client.get("/api/practice/resume?subject=math", headers=student_auth).json()
-    assert r["item"] is None  # 已作答即无待续会话
+    assert r["item"] is None
 
 
 def test_resume_is_null_when_never_claimed(client, student_auth, published):
@@ -37,7 +37,7 @@ def test_resume_requires_owner(client, published):
 
 
 def test_resume_filters_by_subject_and_purpose(client, auth, student_auth):
-    # math 有未作答**诊断**曝光；english 无任何题 → 不得把 math 的会话泄漏到 english。
+
     src = client.post("/api/admin/sources", json={"title": "虚构测试题源", "subject": "math", "rights_status": "personal_use_reviewed", "verified": True}, headers=auth).json()["id"]
     q = client.post("/api/admin/questions", json={"source_document_id": src, "stem": "示例题：1+1=?", "options": ["A. 1", "B. 2"], "correct_answer": "B", "knowledge_ids": ["math.arithmetic"], "max_points": 2}, headers=auth).json()["id"]
     assert client.post(f"/api/admin/questions/{q}/review", headers=auth).status_code == 200
@@ -48,7 +48,7 @@ def test_resume_filters_by_subject_and_purpose(client, auth, student_auth):
 
 
 def test_training_exposure_is_not_resumed(client, student_auth, published):
-    # 训练取题无状态成本：未作答训练曝光不进入续答（诊断未见题才是稀缺资源）。
+
     client.get("/api/practice/next?subject=math&purpose=training", headers=student_auth)
     assert client.get("/api/practice/resume?subject=math", headers=student_auth).json()["item"] is None
 
@@ -63,4 +63,4 @@ def test_resume_returns_most_recent_when_multiple(client, auth, student_auth):
     second = client.get("/api/practice/next?subject=math&purpose=evaluation", headers=student_auth).json()
     assert first["stem"] != second["stem"]
     resumed = client.get("/api/practice/resume?subject=math", headers=student_auth).json()["item"]
-    assert resumed["exposure_id"] == second["exposure_id"]  # 最近一次未作答诊断曝光
+    assert resumed["exposure_id"] == second["exposure_id"]

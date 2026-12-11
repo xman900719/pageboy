@@ -17,7 +17,7 @@ def test_self_assessment_migration(tmp_path):
     def alembic(*args):
         subprocess.run([sys.executable, '-m', 'alembic', *args], cwd=api, env=env, check=True, capture_output=True)
 
-    # 新库路径：0001 按当前 models 建表（question_versions 两新列已存在且可空），插入不引用新列即可。
+
     alembic('upgrade', '0001')
     engine = create_engine(url)
     with engine.begin() as connection:
@@ -45,7 +45,7 @@ def test_self_assessment_migration(tmp_path):
 
     duplicate_self_assessment_raises()
 
-    # 0005 downgrade 仅隔离开发库：删 self_assessments、条件删两新列；既有作答行保留。
+
     alembic('downgrade', '0004')
     inspector = inspect(engine)
     assert 'self_assessments' not in inspector.get_table_names()
@@ -55,9 +55,9 @@ def test_self_assessment_migration(tmp_path):
     with engine.connect() as connection:
         assert connection.scalar(text('SELECT count(*) FROM answer_attempts')) == 1
 
-    # 遗留库路径：upgrade head 条件增列（两列均无数据库级 FK——设计修订 2026-10-22：
-    # source_attachments 属 0002 表，内联 FK 会让全新 PostgreSQL 库在 0001 即失败；
-    # 引用合法性由 add_question/confirm_import/revise_question 三路径应用层校验）并重建 self_assessments。
+
+
+
     alembic('upgrade', 'head')
     alembic('check')
     inspector = inspect(engine)

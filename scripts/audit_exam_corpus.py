@@ -8,8 +8,8 @@ import hashlib, json, re, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services/api"))
-from shutong.private_files import DOCX_MEDIA_TYPE, extract_docx_text, pdf_needs_ocr, validate_file  # noqa: E402
-from shutong.research import official_reject_reason  # noqa: E402
+from shutong.private_files import DOCX_MEDIA_TYPE, extract_docx_text, pdf_needs_ocr, validate_file
+from shutong.research import official_reject_reason
 
 SUBJECTS = {"语文": "chinese", "数学": "math", "英语": "english", "物理": "physics"}
 
@@ -30,7 +30,7 @@ def classify(path: Path) -> dict:
     if reason:
         reasons.append(reason)
     if "候选" in name:
-        reasons.append("CANDIDATE_NAME_ONLY_UNVERIFIED_ORIGIN")  # 文件名不能作为真实性依据
+        reasons.append("CANDIDATE_NAME_ONLY_UNVERIFIED_ORIGIN")
     carrier_note = None
     if yr in (2019, 2020) and subject is not None and reason == "THIRD_PARTY_ANALYSIS_NOT_OFFICIAL":
         carrier_note = "OFFICIAL_QUESTIONS_EMBEDDED_IN_ANALYSIS_PDF"

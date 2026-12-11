@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fail closed unless the latest matching main push workflow and all five jobs succeeded."""
+"""Fail closed unless the latest matching main push workflow and required jobs succeeded."""
 import json
 import re
 import subprocess
 import sys
 
 REPO = "xman900719/pageboy"
-REQUIRED = {"api-and-docs", "pg-migration", "web-build", "web-e2e", "web-e2e-webkit"}
+REQUIRED = {"api-and-docs", "pg-migration", "web-build", "web-e2e", "web-e2e-webkit", "lint"}
 
 def api(path):
     return json.loads(subprocess.check_output(["gh", "api", path], text=True))

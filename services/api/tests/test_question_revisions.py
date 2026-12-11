@@ -57,7 +57,7 @@ def test_revision_preserves_history_and_uses_each_versions_answer_key(client, au
     assert revised['id'] != old_id
     assert revised['question_id'] == original['question_id']
     assert revised['version'] == 2 and revised['status'] == 'draft'
-    # 新草稿不能直接发布；审核期间旧发布版继续可用。
+
     assert client.post(f"/api/admin/questions/{revised['id']}/publish", headers=auth).status_code == 409
     assert client.get('/api/practice/next?subject=math', headers=student_auth).json()['question_version_id'] == old_id
     db.expire_all()
@@ -71,14 +71,14 @@ def test_revision_preserves_history_and_uses_each_versions_answer_key(client, au
     assert newest['stem'] == corrected['stem'] and newest['max_points'] == 3
     assert 'knowledge_ids' not in newest
     assert client.get('/api/practice/next?subject=math&knowledge_id=math.arithmetic', headers=student_auth).status_code == 400
-    # 同一道逻辑题的更正不能恢复独立未见资格。
+
     assert newest['unseen_at_exposure'] is False
     assert client.get('/api/practice/next?subject=math&purpose=evaluation', headers=student_auth).status_code == 404
     after = client.post('/api/practice/attempts', headers=student_auth, json={
         'exposure_id': newest['exposure_id'], 'client_attempt_id': 'after-revision', 'answer': 'A',
     })
     assert after.status_code == 201 and after.json()['earned_points'] == 3
-    # 发布新版本之后才提交的旧曝光，仍按原版答案和原版满分判分。
+
     late = client.post('/api/practice/attempts', headers=student_auth, json={
         'exposure_id': pending_item['exposure_id'], 'client_attempt_id': 'late-old-version', 'answer': 'B',
     })
@@ -103,7 +103,7 @@ def test_revision_numbers_increase_even_when_revising_an_older_publication(clien
         assert response.json()['version'] == expected_version
         ids.append(response.json()['id'])
     assert len(set(ids)) == 3
-    # 按版本号选最新发布版，而非草稿、发布时间或来源版本号。
+
     publish(client, auth, ids[2])
     publish(client, auth, ids[1])
     fresh = client.get('/api/practice/next?subject=math&purpose=evaluation', headers=student_auth).json()
@@ -144,7 +144,7 @@ def test_revision_number_collision_rolls_back_without_overwriting(client, auth, 
     path = f"/api/admin/questions/{original['id']}/revisions"
     first = client.post(path, headers=auth, json=body)
     assert first.status_code == 201
-    # 模拟并行请求读到过期的最大版本号；真实数据库唯一约束必须拒绝重号。
+
     monkeypatch.setattr(db, 'scalar', lambda *args, **kwargs: 1)
     def stale_read_db():
         yield db

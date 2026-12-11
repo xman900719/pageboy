@@ -18,7 +18,7 @@ NEW_COLUMNS = ("source_clause_ids", "reviewer_id", "review_opinion", "reviewed_a
 
 def upgrade():
     from shutong.database import Base
-    from shutong import models  # noqa: F401
+    from shutong import models
     bind = op.get_bind()
     cols = [c["name"] for c in sa.inspect(bind).get_columns("knowledge_node_versions")]
     if "source_clause_ids" not in cols:
@@ -34,7 +34,7 @@ def upgrade():
 
 def downgrade():
     from shutong.database import Base
-    from shutong import models  # noqa: F401
+    from shutong import models
     bind = op.get_bind()
     Base.metadata.drop_all(bind=bind, tables=[Base.metadata.tables[n] for n in reversed(NEW_TABLES)])
     with op.batch_alter_table("knowledge_node_versions") as b:

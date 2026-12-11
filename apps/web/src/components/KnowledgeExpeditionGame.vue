@@ -30,7 +30,7 @@ const progress = ref<SubjectGameProgress>(
   loadSubjectGameProgress(props.subject, props.config.reset_epoch),
 )
 const zoneIndex = ref(0)
-const slashStep = ref<0 | 1 | 2 | 3>(0) // 0, 1, 2 为三连斩进行中，3 为破甲清零
+const slashStep = ref<0 | 1 | 2 | 3>(0)
 const shields = ref<number>(props.config.initial_shields)
 const combo = ref(0)
 const feedbackText = ref('')
@@ -198,7 +198,7 @@ function attackBossPractice() {
     </div>
 
     <template v-else>
-      <!-- 轻盈无框状态条 -->
+
       <div class="airy-hud">
         <div class="hud-rank-pill">
           <span>{{ rank.icon }} {{ rank.title }}</span>
@@ -226,7 +226,7 @@ function attackBossPractice() {
         </div>
       </div>
 
-      <!-- 战区切换条 -->
+
       <div v-if="zones.length > 1" class="game-chain-strip" role="group" aria-label="选择科技树探险战区">
         <button
           v-for="(z, idx) in zones.slice(0, 6)"
@@ -239,10 +239,10 @@ function attackBossPractice() {
         </button>
       </div>
 
-      <!-- 大留白三岛星盘与破甲擂台 -->
+
       <section class="spacious-expedition-canvas" aria-label="迷雾科技树探险棋盘">
         <div class="spacious-islands-map">
-          <!-- 1 号起点炮台岛 -->
+
           <div class="airy-island conquered">
             <span class="airy-crown">🚩 1 号先修岛 · 已开火</span>
             <div class="airy-icon" aria-hidden="true">{{ currentZone.island1.icon }}</div>
@@ -255,7 +255,7 @@ function attackBossPractice() {
             <div class="slim-beam-line lit" />
           </div>
 
-          <!-- 2 号迷雾枢纽岛 -->
+
           <div :class="['airy-island', isConquered ? 'conquered' : 'exploring']">
             <span class="airy-crown">
               {{ isConquered ? '🚩 2 号枢纽岛 · 已占领' : '👆 当前攻占：三连斩破雾' }}
@@ -272,7 +272,7 @@ function attackBossPractice() {
             <div :class="['slim-beam-line', isConquered ? 'lit' : '']" />
           </div>
 
-          <!-- 3 号 BOSS 要塞岛 -->
+
           <div class="airy-island boss">
             <span class="airy-crown">
               {{ isConquered ? '💥 护甲已碎 (0 HP)' : currentZone.hasWeakBoss ? '👹 3 号薄弱 BOSS 要塞' : '🏰 3 号进阶 BOSS 要塞' }}
@@ -295,7 +295,7 @@ function attackBossPractice() {
           {{ feedbackText }}
         </p>
 
-        <!-- 状态二：破甲清零后原地切换宝箱开箱与总攻舞台 -->
+
         <div v-if="isConquered" class="ssr-reveal-stage" role="status" aria-live="polite">
           <span class="ssr-reveal-crown">💥 致命破甲 (-1000 HP) · 掉落考场避坑秘籍宝箱 🎁</span>
           <h4>【{{ currentZone.boss.name }}】护甲已清零！</h4>
@@ -323,7 +323,7 @@ function attackBossPractice() {
           </div>
         </div>
 
-        <!-- 状态一：底部大字号三连斩擂台卡 -->
+
         <div v-else-if="currentSlash" class="airy-quiz-card">
           <div class="airy-quiz-top">
             <span class="slash-progress-tag">⚔️ {{ currentSlash.label }}</span>

@@ -440,7 +440,7 @@ def register_report_bytes(
             for card in old_cards:
                 db.delete(card)
             canonical.sha256 = digest
-            canonical.filename = papers._safe_paper_filename(filename)  # noqa: SLF001
+            canonical.filename = papers._safe_paper_filename(filename)
             canonical.media_type = media_type
             canonical.byte_size = len(data)
             new_key, new_rel = _write_report_scoped_blob(canonical.filename, data)
@@ -457,7 +457,7 @@ def register_report_bytes(
         match_report(db, report=canonical)
         return canonical, False
 
-    safe_name = papers._safe_paper_filename(filename)  # noqa: SLF001
+    safe_name = papers._safe_paper_filename(filename)
     storage_key, rel_path = _write_report_scoped_blob(safe_name, data)
     report = m.SchoolExamReport(
         learner_id=owner,
@@ -520,7 +520,7 @@ def scan_reports(db: Session, *, owner: str, environment: str | None = None) -> 
         if path.suffix.lower() != ".pdf":
             continue
         try:
-            data, media_type = papers._read_validated_file(path)  # noqa: SLF001
+            data, media_type = papers._read_validated_file(path)
         except Exception:
             skipped += 1
             continue
@@ -644,7 +644,7 @@ def match_report(db: Session, *, report: m.SchoolExamReport) -> dict[str, Any]:
             ambiguous.append(subject)
         else:
             unresolved.append(subject)
-    # 同场次其他学科：报告没有成绩行但同场已有校考档案时，仍建立场次关联。
+
     report_subjects = {str(item.get("subject") or "") for item in subjects}
     extra_by_subject: dict[str, list[m.SchoolExam]] = {}
     for exam in db.execute(
@@ -674,7 +674,7 @@ def match_report(db: Session, *, report: m.SchoolExamReport) -> dict[str, Any]:
     elif not linked:
         report.match_state = "NOT_FOUND"
     elif subjects:
-        # 缺卷是正常业务：已关联的学科全部唯一即可人工确认，缺卷学科保留待补。
+
         report.match_state = "PARTIAL_MATCH"
     else:
         report.match_state = "NEEDS_REVIEW"
@@ -1046,7 +1046,7 @@ def upsert_exams_from_report(
             matches = [exam for exam in candidates if _exam_matches_subject(report, exam, subject)]
 
         if not matches and canonical_date is not None and norm_date_str is not None:
-            # 单学生同一天同一学年同类型同科若已有冲突档案（如年级误录），阻断并发建重并提示冲突。
+
             near_conflicts = [
                 exam
                 for exam in candidates
@@ -1487,7 +1487,7 @@ def sync_answer_cards_to_ledger(
             .where(m.SchoolPaperAttachment.school_exam_id == exam_id)
             .order_by(m.SchoolPaperAttachment.created_at.asc(), m.SchoolPaperAttachment.id.asc())
         ).scalars().all()
-        # 清理旧版同一科目的孤立/重复报告答题卡（如早年 21 页或跨科错配页号残余）
+
         kept_hashes: set[str] = set()
         for att in list(existing_rows):
             is_auto = att.filename.startswith(f"报告答题卡-{subject}-第")
@@ -1770,7 +1770,7 @@ def hydrate_incomplete_local_reports(
 
 def collect_complete_skip_targets(db: Session, *, owner: str) -> dict[str, Any]:
     """核对库中所有已同步场次完整性，生成下载前跳过列表与完整身份列表。"""
-    synced = papers._serialize_synced_reports(db, owner=owner)  # noqa: SLF001
+    synced = papers._serialize_synced_reports(db, owner=owner)
     complete_ext_ids: set[str] = set()
     complete_identities: list[dict[str, Any]] = []
     incomplete_reports: list[dict[str, Any]] = []

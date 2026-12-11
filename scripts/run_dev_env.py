@@ -45,7 +45,7 @@ PID_FILE = RUN_DIR / "dev_env.json"
 
 API_PORT = int(os.getenv("SHUTONG_DEV_API_PORT", "8000"))
 WEB_PORT = int(os.getenv("SHUTONG_DEV_WEB_PORT", "5173"))
-# 已删除的人工测试脚本遗留端口：仅提示，不自动杀进程，避免误伤其他服务。
+
 LEGACY_TEST_PORTS = (18765, 4173)
 
 
@@ -185,7 +185,7 @@ def ensure_dev_env(
 
     env_map["PAGEBOY_HOME"] = str(PAGEBOY_HOME)
     env_map["SHUTONG_ENV"] = "development"
-    # 独立候选人工验收仅显式选择 /tmp SQLite；不继承未知 DATABASE_URL。
+
     temporary_url = os.getenv("SHUTONG_DEV_DATABASE_URL", "").strip()
     if temporary_url:
         prefix = "sqlite+pysqlite:///"
@@ -277,7 +277,7 @@ def _propagate_ai_env(proc_env: dict[str, str], dev_vars: dict[str, str]) -> str
         or proc_env.get("SHUTONG_VISION_BASE_URL", "").strip()
         or proc_env.get("DEEPSEEK_BASE_URL", "").strip()
     ).rstrip("/")
-    # 书童后端走 OpenAI /v1/chat/completions 协议；剥离宿主环境常见的 Anthropic 兼容后缀 /anthropic
+
     if ai_base.endswith("/anthropic"):
         ai_base = ai_base[: -len("/anthropic")].rstrip("/") or "https://api.deepseek.com"
     if ai_base:

@@ -1,11 +1,10 @@
 """Bounded P2 training routes, reusing the existing persistence and source gates."""
 from __future__ import annotations
-from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .auth import require_admin, require_student
@@ -230,7 +229,7 @@ def review(version_id: str, payload: ReviewInput, owner=Depends(require_admin), 
     record = payload.model_dump()
     record.update(scope='content', content_hash=p2.content_hash(version), reviewed_at=m.now().isoformat())
     version.p2_reviews = [*(version.p2_reviews or []), record]
-    # AI and human identities are distinct even when both routes use admin authentication.
+
     version.reviewed_by_human = payload.method == 'human' and payload.conclusion == 'approved'
     version.status = 'reviewed' if payload.conclusion == 'approved' else 'draft'
     db.commit()
@@ -295,7 +294,7 @@ def pool(specialty: Specialty, student=Depends(require_student), db: Session = D
         c = version.p2_content
         if not c or c.get('specialty') != specialty or not p2.reviewed_content(version):
             continue
-        # Showing selection metadata does not expose protected stems or answers.
+
         output.append(dict(id=version.id, question_id=version.question_id,
             label=c.get('source_locator', {}).get('label') or c.get('source_locator', {}).get('chapter') or '专项训练题', pool=c.get('pool'),
             budget_seconds=c.get('budget_seconds'), index_entry_id=c.get('index_entry_id')))
@@ -427,7 +426,7 @@ def action(session_id: str, payload: ActionInput, student=Depends(require_studen
         session.status = 'paused'; state.update(lease_start_ms=None, lease_until_ms=None)
     else:
         if payload.action == 'renew' and session.status != 'active':
-            # An expired lease requires an explicit resume; a background heartbeat cannot restart it.
+
             p2.save_state(db, session, state, old)
             raise HTTPException(409, detail='P2_EXPLICIT_RESUME_REQUIRED')
         session.status = 'active'

@@ -1,10 +1,10 @@
-/* API surface (contracts/openapi.yaml) + in-memory bearer client. Token never persists. */
+
 
 export type Subject = 'math' | 'chinese' | 'english' | 'physics'
-// 学校考试额外支持「道法（道德与法治）」归档，核心练习/画像仍严格保持四科不变
+
 export type LearningSubject = Subject | 'ethics'
 export type SchoolSubject = LearningSubject
-// 校考新建档案与台账查询支持全科（all）
+
 export type SchoolArchiveSubject = SchoolSubject | 'all'
 export type Kind = 'single_choice' | 'short_answer' | 'subjective'
 export type Purpose = 'training' | 'evaluation'
@@ -1264,7 +1264,7 @@ export interface SchoolExamResult {
   knowledge_evidence_created: boolean
 }
 
-/* ---------- 题库审核台（ST-011）：题源 → 附件 → 逐题确认 → 审核 → 发布 ---------- */
+
 
 export type RightsStatus = 'unknown' | 'personal_use_reviewed' | 'licensed'
 export type AttachmentStatus = 'uploaded' | 'parsed' | 'needs_manual_input' | 'confirmed'
@@ -1563,7 +1563,7 @@ export interface Client {
     options?: Omit<K12100BackfillOptions, 'headless'>,
   ): Promise<K12100BackfillResult>
   fetchAttachment(attachmentId: string): Promise<Blob>
-  /* 题库审核台（ST-011）。 */
+
   adminSources(): Promise<SourceDetail[]>
   addSource(input: { title: string; subject: Subject; rightsStatus: RightsStatus }): Promise<{ id: string; status: string }>
   reviewSource(sourceId: string, review: SourceReviewMeta): Promise<unknown>
@@ -1573,7 +1573,7 @@ export interface Client {
   sourceQuestions(sourceId: string): Promise<QuestionVersion[]>
   reviewQuestion(versionId: string): Promise<unknown>
   publishQuestion(versionId: string): Promise<unknown>
-  /* 知识点审核台（ST-019-B）。 */
+
   adminKnowledgeClauses(subject?: string, domain?: string): Promise<CurriculumClause[]>
   adminKnowledgeCandidates(subject?: Subject): Promise<CandidateNode[]>
   adminSeedCandidates(subject?: Subject): Promise<{ subject: Subject; seeded_count: number; total_nodes: number }>
@@ -1586,7 +1586,7 @@ export interface Client {
   adminP2Review(versionId: string): Promise<{ status: string }>
   adminP2Publish(versionId: string): Promise<{ status: string }>
   adminTextbookIndex(): Promise<TextbookIndex>
-  /* 智能练习会话、AI 错题引导、成长状态与知识图谱。 */
+
   p2Pool(specialty: P2Specialty): Promise<P2PoolItem[]>
   p2Sessions(subject: 'math' | 'ethics'): Promise<P2Session[]>
   p2Session(id: string): Promise<P2Session>
@@ -1718,14 +1718,14 @@ export interface TaxonomyRelease {
 }
 
 export function createClient(token: string, role: 'student' | 'admin' = 'student'): Client {
-  // 统一请求与错误解析：detail 字符串原样保留（409 等业务码由 describeError 如实呈现）。
+
   const request = async (path: string, init: RequestInit = {}): Promise<unknown> => {
     const res = await fetch(path, {
       ...init,
       headers: { Authorization: `Bearer ${token}`, ...(init.headers as Record<string, string>) },
     })
     const text = await res.text()
-    let payload: unknown = null
+    let payload: unknown
     try {
       payload = text ? JSON.parse(text) : null
     } catch {
@@ -1790,7 +1790,7 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
         earned_points: earnedPoints,
         ...(subject ? { subject } : {}),
       }),
-    // 私人校卷附件上传（与内容附件共享底层校验，≤35 MiB，绝不提供公开下载接口）
+
     uploadSchoolPaper: (examId, file) =>
       request(`/api/school-exams/${encodeURIComponent(examId)}/paper?filename=${encodeURIComponent(file.name)}`, {
         method: 'POST',
@@ -2105,7 +2105,7 @@ export function createClient(token: string, role: 'student' | 'admin' = 'student
     addSource: ({ title, subject, rightsStatus }) =>
       call<{ id: string; status: string }>('/api/admin/sources', 'POST', { title, subject, rights_status: rightsStatus }),
     reviewSource: (sourceId, review) => call<unknown>(`/api/admin/sources/${encodeURIComponent(sourceId)}/review`, 'POST', review),
-    // 附件上传走原始二进制请求体（Content-Type 限五种媒体类型，≤10MiB 由 UI 预检）。
+
     uploadAttachment: (sourceId, file) =>
       request(`/api/admin/sources/${encodeURIComponent(sourceId)}/attachments?filename=${encodeURIComponent(file.name)}`, {
         method: 'POST',
@@ -2240,7 +2240,7 @@ const API_CODE_TEXT: Record<string, string> = {
   EXPOSURE_ALREADY_SUBMITTED: '这道题已经提交过作答。',
   IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD: '提交冲突，请重试。',
   REFERENCE_NOT_APPLICABLE: '该题型没有参考答案。',
-  /* 题库审核台（原文码缺映射时直接显示 code）。 */
+
   UPLOAD_HASH_MISMATCH: '附件校验失败：上传内容的哈希与预期不一致，请重新上传。',
   UNSUPPORTED_FILE_TYPE: '不支持的附件类型：仅接受 PDF / DOCX / PNG / JPG / MP3 / M4A。',
   INVALID_DOCX: 'Word 文档（.docx）损坏或缺少有效正文结构，请检查文件后重新上传。',
@@ -2311,7 +2311,7 @@ export interface ErrorDisplay {
   diagnostic: string | null
 }
 
-/** 将异常分离为中文业务提示与可选技术诊断信息（学生端默认仅展示 message，管理端可按需展开 diagnostic） */
+
 export function describeErrorDetail(error: unknown): ErrorDisplay {
   if (error instanceof ApiError) {
     if (error.status === 401) {
@@ -2339,7 +2339,7 @@ export function describeErrorDetail(error: unknown): ErrorDisplay {
     if (mapped) {
       return { message: mapped, diagnostic: `HTTP ${error.status} · ${error.code}` }
     }
-    // 含中文的业务退回提示保留（如 AI 复盘引导退回），纯英文技术码统一中文回退
+
     if (/[\u4e00-\u9fa5]/.test(error.code) && !/^[A-Z0-9_]+$/.test(error.code)) {
       return { message: error.code, diagnostic: `HTTP ${error.status}` }
     }

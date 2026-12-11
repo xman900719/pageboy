@@ -63,7 +63,7 @@ export function getMatchMeta(state: string | null | undefined): MatchMeta {
   }
 }
 
-/** 下一处理步骤只由真实状态决定；没有“默认跳到成功”的分支。 */
+
 export function getPaperNextStep(paper: Pick<SchoolExamPaper, 'status'> | null | undefined): SyncStep {
   if (!paper) return 1
   if (paper.status === 'imported') return 4
@@ -111,7 +111,7 @@ const ITEM_SUBJECT_PREFIXES: Array<[string, SchoolSubject]> = [
 
 const ITEM_SUBJECT_CODES: SchoolSubject[] = ['chinese', 'math', 'english', 'physics', 'ethics']
 
-/** 根据题号前缀或知识点编码（含 *_cand. 新版课标编码）推断校考小题所属学科。 */
+
 export function inferSchoolExamItemSubject(
   item: Pick<SchoolExamItem, 'question_label' | 'knowledge_id'>,
 ): SchoolSubject | null {
@@ -127,7 +127,7 @@ export function inferSchoolExamItemSubject(
   return null
 }
 
-/** 根据附件文件名推断所属学科（与后端 infer_attachment_subject 口径一致）。 */
+
 export function inferSchoolAttachmentSubject(
   attachment: Pick<SchoolPaperAttachment, 'filename'>,
 ): SchoolSubject | null {
@@ -147,7 +147,7 @@ export function inferSchoolAttachmentSubject(
   return null
 }
 
-/** 派生第四步核对覆盖；缺失值不会被补成 0 分或已确认。 */
+
 export function deriveReviewCoverage(
   detail: SchoolExamDetail | null,
   ranks: SchoolExamRanksPayload | null,
@@ -268,7 +268,7 @@ function extractLabelNumbers(label: string): number[] {
   return matches ? matches.map(n => Number.parseInt(n, 10)) : []
 }
 
-/** 按题号中的数字序列自然升序比较（1, 2, ..., 10），无数字项排在末尾。 */
+
 export function compareQuestionLabel(a: string, b: string): number {
   const numsA = extractLabelNumbers(a)
   const numsB = extractLabelNumbers(b)
@@ -285,14 +285,14 @@ export function compareQuestionLabel(a: string, b: string): number {
   return a.localeCompare(b, 'zh-CN', { numeric: true })
 }
 
-/** 纯数字题号格式化为「第 N 题」（自动剥离全科档案的「学科·」内部前缀），其余保留原样。 */
+
 export function formatQuestionLabelHeading(label: string): string {
   const trimmed = label.trim().replace(/^(?:语文|数学|英语|物理|道德与法治|道法|历史|地理|生物|化学)·/, '').trim()
   if (/^\d+$/.test(trimmed)) return `第 ${trimmed} 题`
   return trimmed
 }
 
-/** 实得分与满分一致（含浮点容差）视为作答正确。 */
+
 export function isSchoolItemFullScore(earnedPoints: number, maxPoints: number): boolean {
   return earnedPoints >= maxPoints - 1e-6
 }
@@ -308,7 +308,7 @@ export interface SchoolExamItemScoreSummary {
   maxDiff: number | null
 }
 
-/** 汇总本场校考已确认与待核对小题分值，并与卷面总分只读对账。 */
+
 export function summarizeSchoolExamItemScores(
   detail: Pick<SchoolExamDetail, 'subject' | 'items' | 'earned_points' | 'max_points' | 'confirmed_by_user'> | null,
   subjectScope?: SchoolSubject,
@@ -393,7 +393,7 @@ const CONFIDENCE_MATCH_TAG: Record<string, string> = {
   skeleton_only: '骨架匹配',
 }
 
-/** 将后端冗长的 draft_reason 与 draft_confidence 拆解为方式一结构化识别依据微标签（最多 3 枚）。 */
+
 export function parseDraftBasisTags(draftReason?: string | null, draftConfidence?: string | null): DraftBasisTag[] {
   const raw = String(draftReason || '').trim()
   const conf = String(draftConfidence || '').trim().toLowerCase()
@@ -495,7 +495,7 @@ function stripPerfunctoryCliches(text: string): string {
   return extractEffectiveChars(cleaned)
 }
 
-/** 前端本地预检（与后端 Stage 1 规则同源），不通过时返回书童追问提示。 */
+
 export function validateReflectionDraftLocally(stuckPoint: string, fixStrategy: string): string | null {
   const stuck = stuckPoint.trim()
   const fix = fixStrategy.trim()
@@ -556,7 +556,7 @@ export interface SchoolReflectionExamGroup {
   items: StudentSchoolReflectionItem[]
 }
 
-/** 按校考台账（exam_id）将失分复盘条目分组，保留场次先后顺序并汇总各场待复盘/已完成数。 */
+
 export function groupSchoolReflectionsByExam(
   items: StudentSchoolReflectionItem[],
 ): SchoolReflectionExamGroup[] {
@@ -589,7 +589,7 @@ export function groupSchoolReflectionsByExam(
 }
 
 
-/** 刷新全科校考核对数据后优先保留用户正在核对的科目；仅在该科目确实不存在时回退到首项。 */
+
 export function resolveReviewSubjectAfterRefresh<T extends { subject: string }>(
   tabs: readonly T[],
   preferredSubject: string,
@@ -599,7 +599,7 @@ export function resolveReviewSubjectAfterRefresh<T extends { subject: string }>(
 
 
 
-/** 同一场考试刷新后保留排名维度；切换考试或全科排名摘要消失时安全回退到学科排名。 */
+
 export type ReviewRankTab = 'subject' | 'total'
 
 export function resolveReviewRankTabAfterRefresh(

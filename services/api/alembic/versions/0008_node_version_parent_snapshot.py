@@ -24,7 +24,7 @@ def upgrade():
         if "parent_code" not in cols:
             b.add_column(sa.Column("parent_code", sa.String(80), nullable=True))
 
-    # 对历史存量旧版本数据，诚实记录为 UNKNOWN，绝不伪造过去层级事实
+
     bind.execute(
         sa.text("UPDATE knowledge_node_versions SET parent_code = 'UNKNOWN' WHERE parent_code IS NULL")
     )

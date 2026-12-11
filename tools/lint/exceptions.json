@@ -1,0 +1,14 @@
+{
+  "python_model_registration": [
+    "services/api/alembic/env.py",
+    "services/api/alembic/versions/0001_foundation.py",
+    "services/api/alembic/versions/0006_four_subject_corpus.py",
+    "services/api/alembic/versions/0007_math_knowledge_taxonomy.py"
+  ],
+  "shell_dynamic_environment": [
+    "infra/backup.sh",
+    "infra/deploy.sh",
+    "infra/rollback.sh",
+    "scripts/restore_drill.sh"
+  ]
+}

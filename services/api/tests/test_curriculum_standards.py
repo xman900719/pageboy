@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 import pytest
 from pydantic import ValidationError
@@ -32,7 +31,7 @@ def test_sources_count_and_subjects():
     """测试四科官方课程标准完整登记且学科唯一，发布日期与生效说明准确。"""
     sources = load_curriculum_sources(CONTRACTS_DIR / "curriculum_sources.json")
     assert len(sources) == 4
-    # 验证四科学科完整性与唯一性断言
+
     validate_curriculum_sources(sources)
 
     subjects = {s.subject for s in sources}
@@ -43,7 +42,7 @@ def test_sources_count_and_subjects():
         SubjectEnum.PHYSICS,
     }
 
-    # 验证官方发布日期与官方生效说明区分
+
     for s in sources:
         assert s.official_effective_text == "2022年秋季学期开始执行"
         assert s.technical_effective_date == "2022-09-01"
@@ -94,24 +93,24 @@ def test_clauses_sample_and_dual_pages():
     clauses = load_curriculum_clauses(CONTRACTS_DIR / "curriculum_clauses_math_sample.json")
 
     assert len(clauses) >= 8
-    # 候选集严格核验（唯一性、学科一致性、状态强约束）
+
     validate_candidate_dataset(sources, clauses)
 
     for c in clauses:
-        # 学科与学段统一为初中数学
+
         assert c.subject == SubjectEnum.MATH
         assert c.stage == StageEnum.STAGE4
-        # 双页码逻辑：正文物理页码必须 >= 印刷页码
+
         assert c.pdf_page >= c.print_page
-        assert c.print_page >= 53  # 初中部分起始于印刷页 53
-        # 未审核状态门禁：默认恒为 pending
+        assert c.print_page >= 53
+
         assert c.review_status == ReviewStatusEnum.PENDING
-        # 原文不为空且具有足够长度
+
         assert len(c.raw_text) >= 10
-        # 派生要求不为空
+
         assert len(c.derived_requirement) >= 5
 
-    # 验证公式条款 5：印刷上标原貌与标准化平铺转写清晰区分
+
     c06 = next(c for c in clauses if "alg_expr:c06" in c.clause_id)
     assert "a²-b²" in c06.raw_text
     assert c06.standardized_text is not None and "a^2-b^2" in c06.standardized_text
@@ -123,19 +122,19 @@ def test_candidate_dataset_negative_rules():
     sources = load_curriculum_sources(CONTRACTS_DIR / "curriculum_sources.json")
     clauses = load_curriculum_clauses(CONTRACTS_DIR / "curriculum_clauses_math_sample.json")
 
-    # 1. 拦截虚假 approved 状态
+
     bad_status = copy.deepcopy(clauses)
     bad_status[0].review_status = ReviewStatusEnum.APPROVED
     with pytest.raises(ValueError, match="自动生成候选只能以 pending 状态进入候选数据集"):
         validate_candidate_dataset(sources, bad_status)
 
-    # 2. 拦截重复条款 ID
+
     bad_dup = copy.deepcopy(clauses)
     bad_dup.append(copy.deepcopy(clauses[0]))
     with pytest.raises(ValueError, match="发现重复条款 ID"):
         validate_candidate_dataset(sources, bad_dup)
 
-    # 3. 拦截条款与来源学科不匹配
+
     bad_subj = copy.deepcopy(clauses)
     bad_subj[0].subject = SubjectEnum.CHINESE
     with pytest.raises(ValueError, match="与其关联来源学科"):
@@ -160,7 +159,7 @@ def test_legacy_taxonomy_protection():
     assert len(TAXONOMY["english"]) == 18
     assert len(TAXONOMY["chinese"]) == 18
 
-    # 验证样板映射的目标节点全部在存量数学考点中存在
+
     clauses = load_curriculum_clauses(CONTRACTS_DIR / "curriculum_clauses_math_sample.json")
     legacy_math_codes = {n["code"] for n in TAXONOMY["math"]}
     for c in clauses:
@@ -172,19 +171,19 @@ def test_negative_source_validation_errors():
     """负例测试：非法 SHA256、非法文号与非正数页数拦截。"""
     valid_source = load_curriculum_sources(CONTRACTS_DIR / "curriculum_sources.json")[0]
 
-    # 1. 非法 SHA256
+
     with pytest.raises(ValidationError):
         bad_data = valid_source.model_dump()
         bad_data["file_sha256"] = "not_hex_sha256"
         SourceStandardMetadata.model_validate(bad_data)
 
-    # 2. 非法学段
+
     with pytest.raises(ValidationError):
         bad_data = valid_source.model_dump()
         bad_data["stage_scope"] = ["stage99"]
         SourceStandardMetadata.model_validate(bad_data)
 
-    # 3. 页数为 0
+
     with pytest.raises(ValidationError):
         bad_data = valid_source.model_dump()
         bad_data["page_count"] = 0
@@ -235,7 +234,7 @@ def test_negative_duplicate_subject_missing_discipline():
     bad_sources = copy.deepcopy(sources)
     dup_math = copy.deepcopy(bad_sources[1])
     dup_math.source_id = "MOE-2022-MATH-DUPLICATE"
-    bad_sources[3] = dup_math  # 替换 physics，导致缺失物理
+    bad_sources[3] = dup_math
     with pytest.raises(ValueError, match="缺失学科.*physics"):
         validate_curriculum_sources(bad_sources)
 

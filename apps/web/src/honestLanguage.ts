@@ -1,4 +1,4 @@
-/** Goal wording is allowed; numeric forecasts and unconditional outcomes are not. */
+
 export function dishonestLearningClaims(text: string): string[] {
   const violations: string[] = []
   const promises = /保证提分|必涨|保底得分|极易追回|(?:预计|预测|保证|一定)[^。！？\n]{0,20}(?:提高|提升|提分|追回|增加|考)[^。！？\n]{0,8}(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+|X)\s*分|(?:可|能|将|一定|轻松|保证)追回\s*(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+|X)\s*分/g

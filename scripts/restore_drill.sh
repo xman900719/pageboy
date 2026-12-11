@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 一键隔离恢复演练脚本（只读 R2 异地仓库快照，在独立临时容器与 /tmp 目录验证，不触碰生产）
-#
-# 用法：
-#   bash scripts/restore_drill.sh
-#   SNAPSHOT_ID=<id> bash scripts/restore_drill.sh  # 指定快照 ID（默认 latest）
-#
-# 依赖：docker、restic、python3、.venv（带 shutong 依赖）
+
+
+
+
+
+
+
 set -euo pipefail
-# Temporary C1/C2 quarantine; C3 must implement explicit read-only R2 approval.
+
 echo "REFUSED: R2 restore disabled pending ST-024-C3 isolated target and authorization" >&2
 exit 1
 
@@ -20,8 +20,8 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-# 加载配置（用于 restic 仓库连接凭据与密码文件）
-# shellcheck source=/dev/null
+
+
 set -a; source "$ENV_FILE"; set +a
 
 : "${RESTIC_REPOSITORY:?需要设置 RESTIC_REPOSITORY}"

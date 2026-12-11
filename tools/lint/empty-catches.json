@@ -1,0 +1,132 @@
+[
+  {
+    "file": "apps/web/acceptance/owner-checklist.mjs",
+    "try_tokens_sha256": "73307e8e5575922c7b59cea68a6e0b93def13c76562d059696adc6c6a9b2d2fa",
+    "reason": "Absent optional Playwright JSON report produces a pending checklist"
+  },
+  {
+    "file": "apps/web/src/AdminApp.vue",
+    "try_tokens_sha256": "15962719cb0da2947136df4e4c076fb637b64e28fa423c187d02dd358157c178",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/AdminApp.vue",
+    "try_tokens_sha256": "3338f1490063e649e940c198cfa3b13d7ec6692fbd5659ce7a796df75954a3c5",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/App.vue",
+    "try_tokens_sha256": "ab916354dd12efe68e44f61e34009a4ca71e6a97553f3b56a65dbc9d827646ee",
+    "reason": "Optional reflection count does not block navigation"
+  },
+  {
+    "file": "apps/web/src/App.vue",
+    "try_tokens_sha256": "46a3502583f5320ff1615b6cfd2c920f0f8c0a0da6d8b758c3147a1165fe4518",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/App.vue",
+    "try_tokens_sha256": "ccd7bfe571e5bba7103b4522ed31dabed039041f9525e9df6a4fe32b550fce2c",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/components/Gate.vue",
+    "try_tokens_sha256": "46a3502583f5320ff1615b6cfd2c920f0f8c0a0da6d8b758c3147a1165fe4518",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/components/SpecialTrainingPanel.vue",
+    "try_tokens_sha256": "e343aeabf4cec2372c3508be85d2a766d7249eba49e62c1fc98bb96f7ead1e42",
+    "reason": "Recovery attempt retains the original conflict error notice"
+  },
+  {
+    "file": "apps/web/src/components/SpecialTrainingPanel.vue",
+    "try_tokens_sha256": "56b05d34ba2418304bee1b5af03d2ed96d52e1fe355e4f14ec1a942284fb45d9",
+    "reason": "Disposal pause remains best effort during teardown"
+  },
+  {
+    "file": "apps/web/src/components/admin/AttachmentCard.vue",
+    "try_tokens_sha256": "88b8de186461f3715c82fbc15157018c4004611d6810da39b9ae94c8734531ab",
+    "reason": "Unsupported file picker keeps native input fallback"
+  },
+  {
+    "file": "apps/web/src/components/admin/SchoolExamSyncCenter.vue",
+    "try_tokens_sha256": "862b7dfe897962c86bf928cef0c636a4f4784aa9baa4c1a2bdf9e31fbbec692d",
+    "reason": "Clipboard denial falls through to manual copy notice"
+  },
+  {
+    "file": "apps/web/src/components/admin/SchoolExamCard.vue",
+    "try_tokens_sha256": "bdb9d675a63a8dd191265400cc95c3f0c8b2218509e64f4eb1ace0c2a212d7bc",
+    "reason": "Unsupported file picker keeps native input fallback"
+  },
+  {
+    "file": "apps/web/src/config/gameFxEngine.ts",
+    "try_tokens_sha256": "ecd25bd7ef8957fa38d59865211bf1f2b0025bda999d109e98b06265f26a79d6",
+    "reason": "Optional audio effects must not block practice"
+  },
+  {
+    "file": "apps/web/src/devAuth.ts",
+    "try_tokens_sha256": "32caa99739f9369b4fb7ee0fc1d145508545d9c649852ede3f64ba79cae02821",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/devAuth.ts",
+    "try_tokens_sha256": "0779c06acfd5c43cab5bc0588d55efa82e437215729ebdacc968a2e4a34a9c48",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/views/GrowthView.vue",
+    "try_tokens_sha256": "1047260d81bde16d751dd53e663854a1ce863c51324a3804aac8870ad521549e",
+    "reason": "Optional validation does not block growth evidence"
+  },
+  {
+    "file": "apps/web/src/views/PracticeView.vue",
+    "try_tokens_sha256": "c65956a88987eaabad4750d3ac1ff7152d37261a0d581dc1645ad088cddf30c2",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "apps/web/src/config/knowledgeGames.ts",
+    "try_tokens_sha256": "ea3f669187bafd0efbc16e6013be29fefaf6e6786888df3a4aa87b2bce4fae3f",
+    "reason": "Browser storage denial preserves existing fallback and sign-out behavior"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "03233aec06919cdb855a4d246535b86e5a18cc5715db49981c5ef994bc7f7452",
+    "reason": "Optional student-tab selection retains existing login fallback"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "d91314e283831c9a91c26ffc418e9984501c831c723d401b8090386c416901f9",
+    "reason": "An unavailable answer-card image does not abort collection of remaining images"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "32c11d7a4e6469d27a7332bb18e8e3a04eab6dfb315a88ebeb2873d54d3f91c5",
+    "reason": "Retain existing best-effort mode correction after private-mode directory or file creation"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "45b18bbbd5293e218c54833f74994aba46863fcc30f9db4478165e1f6ca04136",
+    "reason": "Retain existing best-effort mode correction after private-mode directory or file creation"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "7e24946a6c69b99788997151d03516ec02c1c485b77b0b9810dc31775fb7c94b",
+    "reason": "Retain existing best-effort progress-output fallback after atomic write failure"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "2508a81abe1c8ca84391a9a4c6a5e489dcb9bb1a5670b0fade8026fee11c75c5",
+    "reason": "Retain existing best-effort mode correction after private-mode directory or file creation"
+  },
+  {
+    "file": "scripts/k12100_browser.mjs",
+    "try_tokens_sha256": "bb21d6c8c3015ebdda139b8ef59237851f6c220abaad8eeee16d06d737324964",
+    "reason": "Unparseable response events do not abort collection of remaining report events"
+  },
+  {
+    "file": "apps/web/src/views/WrongReviewView.vue",
+    "try_tokens_sha256": "54c5e75e9a03a8d5f13463390bfdaaf2ea87a25da2b743b4748ff1faeb771375",
+    "reason": "Individual optional asset fetch failure preserves latest main fallback and permits loading other assets"
+  }
+]

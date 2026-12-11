@@ -31,7 +31,7 @@ def main() -> None:
     if os.geteuid() == 0 or backfill._is_isolated_container():
         raise SystemExit("host-only non-root runner required")
     os.umask(0o077)
-    # Production identity is verified; the exchange directory is a sibling, never a child of credentials.
+
     home = get_env_home("production", require_identity=True)
     root = home / "k12100-report-exchange"
     exchange.check_root(root)

@@ -14,8 +14,7 @@ from datetime import datetime
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, "services", "api"))
 
-from shutong.corpus.taxonomy import TAXONOMY
-from shutong.corpus.exam_2025 import ALL_EXAM_PAPERS, EXAM_2025_PAPERS
+from shutong.corpus.exam_2025 import EXAM_2025_PAPERS
 
 LABELS_PATH = os.path.join(REPO_ROOT, "apps", "web", "src", "config", "knowledge-labels.json")
 with open(LABELS_PATH, "r", encoding="utf-8") as f:
@@ -23,9 +22,9 @@ with open(LABELS_PATH, "r", encoding="utf-8") as f:
 
 OUTPUT_HTML = os.path.join(REPO_ROOT, "docs", "quality", "corpus_overview_report.html")
 
-# 46 道题目核心能力与考查点精析映射
+
 QUESTION_CAPABILITIES = {
-    # 数学
+
     ("math", 1): "轴对称图形与中心对称图形辨析（正六边形对称轴与旋转中心特征）",
     ("math", 2): "实数数轴几何表示与绝对值几何意义大小比较",
     ("math", 3): "正多边形内角和定理与每个内角度数计算（120°）",
@@ -38,7 +37,7 @@ QUESTION_CAPABILITIES = {
     ("math", 10): "提公因式与平方差公式综合因式分解（$7m^2 - 28 = 7(m+2)(m-2)$）",
     ("math", 11): "同分母分式方程化简、求解与验根（$x = 2$）",
     ("math", 12): "分式实际工程问题代数式建模表达（工作总量与工效关系：$1500/x$ 天）",
-    # 物理
+
     ("physics", 1): "常见用电器电流热效应原理应用（电热水壶将电能转化为内能）",
     ("physics", 2): "生活中增大有益摩擦的实例分析（擦黑板用力压住橡皮增大正压力）",
     ("physics", 3): "机械运动中参照物的选取与相对运动状态判断（天宫号与空间站核心舱）",
@@ -51,7 +50,7 @@ QUESTION_CAPABILITIES = {
     ("physics", 10): "改变内能的两种方式（做功与热传递）、热机做功冲程能量转化",
     ("physics", 11): "串联电路动态欧姆定律实验与滑动变阻器电压电流示数分析",
     ("physics", 12): "阿基米德原理、浮力变化量与水箱自动控水系统综合力学探究",
-    # 英语
+
     ("english", 1): "人称代词主格选用（前句 sister 提示后句主语代词 She）",
     ("english", 2): "时间介词应用（for six months 表示持续时间段）",
     ("english", 3): "情态动词表请求许可（Can I borrow...? Yes, you can.）",
@@ -64,7 +63,7 @@ QUESTION_CAPABILITIES = {
     ("english", 10): "现在完成时与 since 持续性时间状语连用（since last year $\\to$ have come）",
     ("english", 11): "一般现在时的被动语态应用（These smart devices are used by doctors）",
     ("english", 12): "宾语从句引导词、陈述语序与将来时态（Could you tell me where we are going?）",
-    # 语文
+
     ("chinese", 2): "多音字与常用易错字规范注音辨析（“召开”应读 zhào 开）",
     ("chinese", 3): "文段语境动词递进逻辑搭配（文化遗产的保护 $\\to$ 研究 $\\to$ 传播）",
     ("chinese", 4): "词典释义迁移与语境词义辨析（文段中文物“活化”的具体涵义）",
@@ -91,7 +90,7 @@ SUBJECT_COLORS = {
     "chinese": "#be123c",
 }
 
-# 8 个 Mermaid 图表定义
+
 DIAGRAMS = [
     {
         "id": "diag-1",
@@ -364,7 +363,7 @@ def build_questions_table_html(subject):
         kind_badge = '<span class="badge badge-blue">单选</span>' if q["kind"] == "single_choice" else '<span class="badge badge-green">填空</span>'
         score = f"{q['max_points']:.1f}"
         
-        # 答案展示
+
         ans_raw = q["correct_answer"]
         ans_display = html.escape(str(ans_raw))
         if len(ans_display) > 20:
@@ -426,13 +425,13 @@ def build_questions_table_html(subject):
 def generate_html():
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # 生成四科真题表格
+
     math_table = build_questions_table_html("math")
     physics_table = build_questions_table_html("physics")
     english_table = build_questions_table_html("english")
     chinese_table = build_questions_table_html("chinese")
 
-    # 生成 8 个 Diagram 容器
+
     diagrams_html = []
     for d in DIAGRAMS:
         d_html = f"""

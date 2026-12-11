@@ -3,15 +3,15 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field, ConfigDict, HttpUrl, StringConstraints, field_validator, model_validator
 
-# 核心四科（课标、题库、练习与诊断）
+
 Subject = Literal["math", "chinese", "english", "physics"]
-# 学校考试归档支持额外科目（ethics：道德与法治/道法，暂不建课标知识图谱）
+
 SchoolExamSubject = Literal["math", "chinese", "english", "physics", "ethics"]
-# 校考档案建档与台账查询支持全科（all）及各单科
+
 SchoolExamArchiveSubject = Literal["all", "math", "chinese", "english", "physics", "ethics"]
-# 校考失分题标准错因分类
+
 SchoolErrorCategory = Literal["concept", "calculation", "reading", "method", "norm", "other"]
-# 校考逐题 OCR / 同步草稿可信度标记
+
 SchoolDraftConfidence = Literal["high", "medium", "low", "skeleton_only", "external_sync", "auto_matched", "ai_matched"]
 
 def _normalize_exam_date_input(value: Any) -> Any:
@@ -171,7 +171,7 @@ class SchoolExamIn(BaseModel):
     earned_points: float | None = Field(default=None, ge=0)
     max_points: float = Field(gt=0)
     confirmed_by_user: bool = False
-    # 可选考试身份元数据：用于严格匹配与卷头核对，不参与总分/能力证据计算。
+
     school_name: str | None = Field(default=None, max_length=160)
     grade: str | None = Field(default=None, max_length=20)
     exam_type: Literal["monthly", "midterm", "final", "unified_practice", "other"] | None = None
@@ -265,10 +265,10 @@ class SchoolExamItemIn(BaseModel):
         if self.draft_reason is not None:
             self.draft_reason = self.draft_reason.strip() or None
         if self.earned_points >= self.max_points:
-            # 满分题保持无错因分类，避免无效统计噪音
+
             self.error_category = None
         if self.scoring_origin == "manual_entry":
-            # 人工直录题不保留 OCR 草稿来源元数据
+
             self.draft_source_attachment_id = None
             self.draft_confidence = None
             self.draft_reason = None

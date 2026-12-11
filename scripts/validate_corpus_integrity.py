@@ -34,7 +34,7 @@ def validate_taxonomy() -> set[str]:
             code = node["code"]
             name = node["name"]
             desc = node["description"]
-            parent_code = node["parent_code"]
+            node["parent_code"]
             
             assert code not in all_codes, f"考点编码重复：{code}"
             assert len(code.strip()) >= 3, f"考点编码不合法：{code}"
@@ -45,7 +45,7 @@ def validate_taxonomy() -> set[str]:
             all_codes.add(code)
             code_to_subject[code] = subject
 
-    # 二次遍历校验 parent_code 引用
+
     for subject, nodes in TAXONOMY.items():
         for node in nodes:
             p = node["parent_code"]
@@ -128,7 +128,7 @@ def validate_exam_papers(known_codes: set[str]) -> None:
             k_codes = q["knowledge_codes"]
             evidence = q["evidence"]
 
-            # 题号与题干互异性
+
             assert idx not in seen_indices, f"{year} {subject} 试卷存在重复题号：{idx}"
             seen_indices.add(idx)
 
@@ -136,7 +136,7 @@ def validate_exam_papers(known_codes: set[str]) -> None:
             assert clean_stem not in seen_stems, f"{year} {subject} 试卷第 {idx} 题题干重复！"
             seen_stems.add(clean_stem)
 
-            # 题型与选项合法性
+
             assert kind in ["single_choice", "short_answer", "subjective"], f"{year} {subject} 第 {idx} 题题型非法：{kind}"
             if kind == "single_choice":
                 assert len(options) == 4, f"{year} {subject} 第 {idx} 题单选选项数不为 4：{options}"
@@ -148,19 +148,19 @@ def validate_exam_papers(known_codes: set[str]) -> None:
                 assert len(options) == 0, f"{year} {subject} 第 {idx} 题简答题不应有选项：{options}"
                 assert len(str(correct_answer).strip()) > 0, f"{year} {subject} 第 {idx} 题标准答案为空"
 
-            # 分值验证
+
             assert points > 0, f"{year} {subject} 第 {idx} 题分值必须为正数：{points}"
             paper_score += points
 
-            # 知识点关联验证
+
             assert len(k_codes) >= 1, f"{year} {subject} 第 {idx} 题未挂载任何知识点"
             for c in k_codes:
                 assert c in known_codes, f"{year} {subject} 第 {idx} 题挂载了未在课标树中定义的考点：{c}"
 
-            # 溯源与真实证据链
+
             assert str(year) in evidence and "北京" in evidence, f"{year} {subject} 第 {idx} 题证据未指明出处：{evidence}"
 
-            # KaTeX 语法静态有效性扫描
+
             inline_math = re.findall(r"\$([^\$]+)\$", stem)
             for expr in inline_math:
                 assert expr.count("{") == expr.count("}"), f"{year} {subject} 第 {idx} 题 LaTeX 花括号不平衡：${expr}$"
@@ -179,7 +179,7 @@ def validate_exam_papers(known_codes: set[str]) -> None:
 def validate_corpus_isolation() -> None:
     print("\n=== [4/4] 检验题库与敏感数据隔离原则 ===")
     from shutong.research import official_reject_reason
-    # 验证规则：非官方真题（解析卷、区县模拟）必须被官方来源严格拒绝
+
     assert official_reject_reason("2019北京中考数学逐题解析.pdf") == "THIRD_PARTY_ANALYSIS_NOT_OFFICIAL"
     assert official_reject_reason("2023海淀区中考一模.pdf") == "DISTRICT_PAPER_REJECTED"
     assert official_reject_reason("2025北京中考数学.pdf") is None

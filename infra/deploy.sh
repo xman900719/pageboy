@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# DEPLOY（本机生产栈，compose.local override）：构建带 git 标签的 API 镜像 → 迁移到 head →
-# 原子替换 api 服务 → 健康/冒烟校验 → 记录上一个可用标签供回滚。
-#
-# 设计红线（与 docs/operations/deployment.md、recovery-runbook.md 一致）：
-#   * 只替换 api 服务镜像；db 卷与附件 bind mount 不触碰（数据不在本脚本处置范围内）。
-#   * 迁移用同镜像一次性执行 `alembic upgrade head`（幂等；head 已达成时为无操作）。
-#   -schema 降级永远不在本脚本或 rollback.sh 中执行：真实结构回滚须人工决策 + 独立备份确认。
-#   * SHUTONG_APP_REVISION 透传镜像标签，/health/live 因此能证明"哪个构建在服务"。
-#
-# 用法：
-#   infra/deploy.sh                 # 构建并部署 shutong-api:api-<git短SHA>
-#   SHUTONG_API_TAG=api-<sha> infra/deploy.sh --no-build   # 只切换/重部署已有本地镜像
-#   infra/deploy.sh --web           # 部署前先重建 apps/web/dist（宿主 caddy 直接伺服）
-#   C5: --allow-dirty 已禁用；构建必须来自干净提交。
-#
-# 环境：infra/.env（与运行栈同一份；不新建、不打印其中的机密）。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 repo_root="$(cd .. && pwd)"
 ENV_FILE="${ENV_FILE:-.env}"
 [[ -f "$ENV_FILE" ]] || { echo "missing env file: $ENV_FILE" >&2; exit 1; }
-# shellcheck source=/dev/null
+
 set -a; source "$ENV_FILE"; set +a
 
 no_build=0
@@ -36,7 +36,7 @@ for arg in "$@"; do
   esac
 done
 
-# 环境隔离护栏：标签取自 git HEAD，有未提交改动时镜像内容与标签不符，默认拒绝。
+
 if [[ "$allow_dirty" -eq 0 && -n "$(git -C "$repo_root" status --porcelain)" ]]; then
   echo "工作区有未提交改动，拒绝部署（标签 $(git -C "$repo_root" rev-parse --short HEAD) 将不可追溯）；C5 不允许脏工作区" >&2
   exit 3
@@ -50,7 +50,7 @@ DEPLOYED_TAG_FILE="$STATE_DIR/deployed-tag"
 mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/artifact.lock"
 flock -x 9
-# Private, ephemeral report handoff. Fail before building or migrating if ownership is wrong.
+
 exchange_dir="${PAGEBOY_HOME:-/media/xc/backup_ext4/pageboy-home}/production/k12100-report-exchange"
 [[ ! -L "$exchange_dir" ]] || { echo 'REFUSED: report exchange symlink' >&2; exit 1; }
 [[ -e "$exchange_dir" ]] || mkdir -m 700 "$exchange_dir"
@@ -67,7 +67,7 @@ build_tag="${SHUTONG_API_TAG:-}"
 if [[ -z "$build_tag" ]]; then
   build_tag="api-$(git -C "$repo_root" rev-parse --short HEAD)"
 fi
-# Compose resolves image: from the environment for build AND run, not only up.
+
 if [[ -n "${EXPECTED_RELEASE_SHA:-}" ]]; then
   [[ "$(git -C "$repo_root" rev-parse HEAD)" == "$EXPECTED_RELEASE_SHA" &&
      "$build_tag" == "api-$(git -C "$repo_root" rev-parse --short HEAD)" ]] || {
@@ -86,7 +86,7 @@ smoke() {
   [[ -n "$student_tok" ]] || { echo "SMOKE FAIL: missing SHUTONG_STUDENT_TOKEN" >&2; return 1; }
   live="$(curl -fsS --max-time 10 "$API_BASE_URL/health/live")"
   ready="$(curl -fsS --max-time 10 "$API_BASE_URL/health/ready")"
-  # app_revision 与镜像标签一致，才承认"这个构建在服务"（ST-017）。
+
   grep -q "\"app_revision\":\"$tag\"" <<<"$live" || { echo "SMOKE FAIL: /health/live 未报告 $tag：$live" >&2; return 1; }
   grep -q '"env":"prod"' <<<"$live" || { echo "SMOKE FAIL: /health/live 未报告 env=prod：$live" >&2; return 1; }
   grep -q '"status":"ready"' <<<"$ready" || { echo "SMOKE FAIL: /health/ready: $ready" >&2; return 1; }
@@ -120,7 +120,7 @@ fi
 image_id="$(docker image inspect --format '{{.Id}}' "shutong-api:$build_tag")"
 label="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")"
 [[ "$label" == "$full_sha" && "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'REFUSED: API build provenance mismatch' >&2; exit 1; }
-# No DB or live mounts: check exact committed migration bytes and graph as the actual Compose UID.
+
 python3 "$repo_root/scripts/check_api_image_migrations.py" "$repo_root" "$image_id" "${SHUTONG_UID:-1000}:${SHUTONG_GID:-1000}"
 if [[ "$with_web" == "1" ]]; then
   python3 "$helper" build "$repo_root" "$STATE_DIR"

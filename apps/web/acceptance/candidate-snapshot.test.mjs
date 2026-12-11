@@ -100,7 +100,7 @@ test('launcher executes isolated copied tree, strips ambient env, and preserves 
   f.git('add', 'apps/web/acceptance'); f.git('commit', '-qm', 'synthetic launcher fixture')
   const bin = f.file('apps/web/node_modules/.bin')
   fs.mkdirSync(bin, { recursive: true })
-  // Test double for the subprocess boundary only: it never claims browser/UI evidence.
+
   fs.writeFileSync(path.join(bin, 'playwright'), `#!/usr/bin/env node
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = process.env.ACCEPTANCE_ROOT;
@@ -138,6 +138,6 @@ fs.writeFileSync(path.join(root, 'child-verified'), 'synthetic subprocess bounda
   const checklist = JSON.parse(fs.readFileSync(path.join(root, 'owner-checklist.json')))
   assert.equal(checklist.source_snapshot_sha256, meta.source_snapshot_sha256)
   assert.equal(checklist.owner_confirmed, false)
-  assert.ok(checklist.items.every(i => i.suggested !== 'pass')) // fake child produced no report
+  assert.ok(checklist.items.every(i => i.suggested !== 'pass'))
   assert.equal(fs.readFileSync(f.file('apps/web/.env.local'), 'utf8'), 'synthetic ignored config')
 })

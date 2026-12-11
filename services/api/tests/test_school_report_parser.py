@@ -134,7 +134,7 @@ def test_tsv_unclosed_quote_sequential_repair_and_ocr_score_reconcile(tmp_path):
         parse_report_text,
     )
 
-    # 1) TSV 含未闭合引号 '"1' 不得吞并第 11、12 行
+
     tsv_path = tmp_path / "page.tsv"
     tsv_rows = [
         "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
@@ -169,7 +169,7 @@ def test_tsv_unclosed_quote_sequential_repair_and_ocr_score_reconcile(tmp_path):
     parsed_rows = table_rows({"lines": _group_lines(_line_words(Path(tsv_path)))}, ("小题", "题型", "难度", "满分", "得分", "得分率"))
     assert [r["小题"] for r in parsed_rows] == ["10", "1", "12"]
 
-    # 2) 顺延修复：10,1,12 -> 11; 14,16,17(重复16) -> 15; 16,7,18 -> 17
+
     sample_qs = [
         ReportQuestion("math", "1", "单选题", "容易", 2, 2, 100, 1),
         ReportQuestion("math", "7", "单选题", "一般", 2, 2, 100, 1),
@@ -188,12 +188,12 @@ def test_tsv_unclosed_quote_sequential_repair_and_ocr_score_reconcile(tmp_path):
     assert [q.number for q in repaired if q.subject == "math"] == ["1", "7", "10", "11", "12", "16", "17", "18"]
     assert [q.number for q in repaired if q.subject == "chinese"] == ["16", "14", "15", "17"]
 
-    # 3) 形近字“了”->7、漏识得分按得分率反推、满分误识校正
+
     assert _norm_number("了") == 7.0
     assert _reconcile_question_scores(4.0, None, 25.0) == (4.0, 1.0)
     assert _reconcile_question_scores(8.0, 1.0, 33.33) == (3.0, 1.0)
 
-    # 4) 逐字空格标题识别
+
     spaced_heading = _report_text().replace("数学成绩分析", "数 学 成 绩 分 析")
     parsed_spaced = parse_report_text(spaced_heading, digest="e" * 64)
     assert any(q.subject == "math" for q in parsed_spaced.questions)
@@ -206,7 +206,7 @@ def test_parse_report_pdf_preserves_answer_card_pages_when_tsv_ocr_drops_keyword
 
     full_text = _report_text()
     monkeypatch.setattr(files, "parse_text", lambda data, media_type: (full_text, "test"))
-    # 模拟逐词 OCR 丢掉“小题分析表/成绩单/总结建议”完整词组且页内文本为空散
+
     fake_pages = [
         {"page": 1, "lines": [{"text": "分析报告册", "words": []}]},
         {"page": 2, "lines": [{"text": "数学 100 88 5 35", "words": []}]},

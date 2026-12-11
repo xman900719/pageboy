@@ -1,9 +1,9 @@
-/**
- * 书童轻量混合游戏特效微引擎：
- * - 顶层 pointer-events: none 60fps Canvas 2D 重力粒子爆卡/破甲火花
- * - 零外部音频文件的原生 Web Audio 合成音效（选牌、破雾、SSR爆卡、陷阱受击）
- * - 遵循 prefers-reduced-motion 无障碍动效降级规范
- */
+
+
+
+
+
+
 
 export type GameSoundKind = 'tap' | 'win' | 'error'
 export type ParticleBurstMode = 'gold' | 'red'
@@ -54,7 +54,7 @@ export function playGameSound(kind: GameSoundKind, enabled = true): void {
       osc.stop(now + idx * 0.065 + 0.24)
     })
   } catch {
-    // 忽略浏览器自动播放策略拦截
+
   }
 }
 

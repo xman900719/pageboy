@@ -33,7 +33,7 @@ def test_knowledge_versioning_keeps_history_and_bidirectional(client, auth):
     assert link["node_version"] == 1
     assert client.post(f"/api/admin/knowledge/nodes/{node['id']}/versions", json={"name": "一元一次方程"}, headers=auth).json()["version"] == 2
     forward = client.get(f"/api/admin/questions/{qv}/knowledge", headers=auth).json()
-    assert forward[0]["node_version"] == 1  # 历史关联仍指向当时版本
+    assert forward[0]["node_version"] == 1
     backward = client.get(f"/api/admin/knowledge/nodes/{node['id']}/questions", headers=auth).json()
     assert backward[0]["question_version_id"] == qv
     assert client.post("/api/admin/knowledge/links", json={"question_version_id": qv, "node_id": node["id"]}, headers=auth).status_code == 409
@@ -63,14 +63,14 @@ def test_coverage_detects_missing_and_separates_statuses(client, auth):
     cov = client.get("/api/admin/coverage?year_from=2024&year_to=2025", headers=auth).json()
     status = {(c["year"], c["subject"]): c["status"] for c in cov["cells"]}
     assert status[(2024, "math")] == "missing"
-    assert status[(2025, "math")] == "recorded"  # 有来源但未采录完成/未审核，不等于已审核
+    assert status[(2025, "math")] == "recorded"
     client.post(f"/api/admin/sources/{src}/status", json={"ingest_status": "ingested"}, headers=auth)
     client.post(f"/api/admin/sources/{src}/status", json={"review_status": "approved"}, headers=auth)
     cov = client.get("/api/admin/coverage?year_from=2025&year_to=2025", headers=auth).json()
-    assert {(c["year"], c["subject"]): c["status"] for c in cov["cells"]}[(2025, "math")] == "ingested"  # 草稿题不能被误判为 reviewed
+    assert {(c["year"], c["subject"]): c["status"] for c in cov["cells"]}[(2025, "math")] == "ingested"
     assert client.post(f"/api/admin/questions/{qv}/review", headers=auth).status_code == 200
     cov = client.get("/api/admin/coverage?year_from=2025&year_to=2025", headers=auth).json()
-    assert {(c["year"], c["subject"]): c["status"] for c in cov["cells"]}[(2025, "math")] == "ingested"  # reviewed 尚未发布
+    assert {(c["year"], c["subject"]): c["status"] for c in cov["cells"]}[(2025, "math")] == "ingested"
     assert client.post(f"/api/admin/questions/{qv}/publish", headers=auth).status_code == 200
     cov = client.get("/api/admin/coverage?year_from=2025&year_to=2025", headers=auth).json()
     assert {(c["year"], c["subject"]): c["status"] for c in cov["cells"]}[(2025, "math")] == "reviewed"
@@ -88,7 +88,7 @@ ROWS = [{"year": y, "kind": "single_choice", "knowledge": ["k.a", "k.b"] if y < 
 def test_prediction_never_uses_future_data():
     base = predict(ROWS, 2021)
     polluted = predict(ROWS + [{"year": 2030, "kind": "x", "knowledge": ["k.future"] * 50}, {"year": 2021, "kind": "x", "knowledge": ["k.same_year"]}], 2021)
-    assert base == polluted  # 目标年及之后的数据对预测无影响
+    assert base == polluted
     assert "k.future" not in str(polluted) and "k.same_year" not in str(polluted)
     assert statistics(ROWS + [{"year": 2025, "kind": "z", "knowledge": []}], 2021)["question_count"] == 2
 
@@ -144,10 +144,10 @@ def test_coverage_versions_count_once_and_draft_does_not_replace_published(clien
         assert counted[-1]["question_count"] == 1
         assert counted[-1]["reviewed_question_count"] == 1
 
-    check()  # 新草稿并不抹掉已经审核发布的旧版
+    check()
     assert client.post(f"/api/admin/questions/{newer}/review", headers=auth).status_code == 200
     assert client.post(f"/api/admin/questions/{newer}/publish", headers=auth).status_code == 200
-    check()  # 同一逻辑题的两个发布版本也只能各计一次
+    check()
 
 
 def test_coverage_report_pure_draft_only_not_reviewed():
@@ -180,7 +180,7 @@ def test_research_run_backtest_excludes_target_and_future_years(client, auth, mo
     with_later_data = client.post("/api/admin/research/runs", json={"subject": "math", "target_year": 2022}, headers=auth)
     assert with_later_data.status_code == 201
 
-    # 目标年和未来数据不得改变回测结果，也不得进入统计与预测。
+
     assert with_later_data.json()["output"] == baseline.json()["output"]
     output = with_later_data.json()["output"]
     assert [r["year"] for r in output["backtest"]["results"]] == [2019, 2020, 2021]
@@ -197,7 +197,7 @@ def test_coverage_report_pure_flags_duplicate_hash():
 
 
 def test_coverage_duplicate_hash_ignores_unbacked_legacy_claims(client, auth):
-    # 本地离线文件未入库、或旧版来源仅人工填写 SHA256，均不构成已上传原件。
+
     first = mk_source(client, auth, title='虚构测试数据：来源A').json()['id']
     second = mk_source(client, auth, title='虚构测试数据：来源B').json()['id']
     from shutong.database import get_db
@@ -212,9 +212,9 @@ def test_coverage_duplicate_hash_ignores_unbacked_legacy_claims(client, auth):
     report = client.get('/api/admin/coverage?year_from=2025&year_to=2025', headers=auth).json()
     assert report['duplicate_sha256'] == []
     math_cell = next(c for c in report['cells'] if c['subject'] == 'math')
-    assert math_cell['status'] == 'recorded'  # 已登记，不代表本地 PDF 不存在或已导入
+    assert math_cell['status'] == 'recorded'
     missing = next(c for c in report['cells'] if c['subject'] == 'physics')
-    assert missing['status'] == 'missing'  # 仅表示数据库无已登记来源
+    assert missing['status'] == 'missing'
 
 
 def _research_statistics(client, auth):
@@ -227,7 +227,7 @@ def test_research_requires_approved_source_and_published_question(client, auth):
     src = mk_source(client, auth).json()["id"]
     qv = mk_question(client, auth, src)
 
-    # 即使来源已被标记为已采录，审核前、题目仍为草稿时都不计入研究。
+
     assert _research_statistics(client, auth)["question_count"] == 0
     assert client.post(f"/api/admin/sources/{src}/status", json={"ingest_status": "ingested"}, headers=auth).status_code == 200
     assert client.post(f"/api/admin/sources/{src}/status", json={"review_status": "approved"}, headers=auth).status_code == 200
@@ -238,7 +238,7 @@ def test_research_requires_approved_source_and_published_question(client, auth):
     assert client.post(f"/api/admin/questions/{qv}/publish", headers=auth).status_code == 200
     assert _research_statistics(client, auth)["question_count"] == 1
 
-    # 来源 verified 与 review_status 是独立的门槛，不能只检查后者。
+
     from shutong import models as m
     from shutong.database import get_db
     from shutong.main import app
@@ -264,7 +264,7 @@ def test_research_uses_latest_published_version_and_approved_links(client, auth)
     assert client.post(f"/api/admin/questions/{original}/review", headers=auth).status_code == 200
     assert client.post(f"/api/admin/questions/{original}/publish", headers=auth).status_code == 200
 
-    # 未审核的关联不得贡献知识点频次，但发布题仍计入题量。
+
     assert _research_statistics(client, auth)["question_count"] == 1
     assert _research_statistics(client, auth)["knowledge_frequency"] == {}
     assert client.post(f"/api/admin/knowledge/links/{link_id}/review", headers=auth).status_code == 200
@@ -279,7 +279,7 @@ def test_research_uses_latest_published_version_and_approved_links(client, auth)
     assert revision.status_code == 201
     revised_id = revision.json()["id"]
 
-    # 较新的草稿不能替代当前已发布版；新旧版本不能重复计数。
+
     stats = _research_statistics(client, auth)
     assert stats["question_count"] == 1
     assert stats["knowledge_frequency"] == {"math.research.test": 1}
@@ -288,4 +288,4 @@ def test_research_uses_latest_published_version_and_approved_links(client, auth)
     assert client.post(f"/api/admin/questions/{revised_id}/publish", headers=auth).status_code == 200
     stats = _research_statistics(client, auth)
     assert stats["question_count"] == 1
-    assert stats["knowledge_frequency"] == {}  # 旧版审核关联不得自动继承给新版
+    assert stats["knowledge_frequency"] == {}

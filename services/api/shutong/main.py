@@ -37,7 +37,7 @@ from . import k12100_report_sync
 from . import school_exam_pipeline as exam_pipeline
 from . import school_report_pipeline as report_pipeline
 from .schemas import SourceIn, QuestionIn, QuestionRevisionOut, AttemptIn, SelfAssessmentIn, SchoolExamIn, SchoolExamConfirmIn, SchoolExamItemsIn, SchoolExamItemAnalysisIn, AdminReturnReflectionIn, SchoolCoachSessionOut, SchoolItemStemExtractIn, SchoolItemStemExtractOut, SchoolItemStemPatchIn, SchoolExamStemsConfirmOut, SchoolExamErrorAnalysisOut, SchoolItemConfirmIn, SchoolItemConfirmBatchIn, SchoolExamParseDraftsIn, SchoolExamSyncDraftsIn, SchoolExamAutoAssociateIn, SchoolExamAutoAssociateOut, SchoolExamIncrementalBackfillIn, SchoolExamAuditDuplicatesIn, SchoolExamResolveConflictIn, SchoolExamRecropIn, K12100SyncJobStartIn, K12100ImportBundleIn, K12100ReportJobStartIn, SchoolPaperScanIn, SchoolPaperMatchIn, SchoolPaperCollectIn, SchoolExamRankConfirmIn, SchoolExamReportConfirmIn, SchoolExamReportPatchIn, SchoolExamReportSubjectIn, GoalIn, Subject, SchoolExamSubject, SchoolExamArchiveSubject
-from .guidance import Evidence, MODEL_VERSION, summarize, make_plan, compare_validation, pool_health, compute_knowledge_mastery, analyze_school_exam_errors, question_label_sort_key, MIN_DISTINCT_ITEMS
+from .guidance import MODEL_VERSION, summarize, make_plan, pool_health, compute_knowledge_mastery, analyze_school_exam_errors, question_label_sort_key
 
 app = FastAPI(title="书童 ShuTong API", version="0.1.0", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
@@ -51,8 +51,8 @@ app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv("
 
 @app.get("/health/live")
 def live():
-    # app_revision 供部署/回滚演练核对“哪个构建在服务”（ST-017）；未设置时如实报 dev。
-    # env 标识运行环境（dev/test/prod），供脚本拒绝向 prod 写入演示数据；未设置即 dev。
+
+
     return {"status": "alive", "app_revision": os.getenv("SHUTONG_APP_REVISION", "dev"), "env": os.getenv("SHUTONG_ENV", "dev")}
 
 @app.get("/health/ready")
@@ -77,7 +77,7 @@ def add_source(payload: SourceIn, owner: str = Depends(require_owner), db: Sessi
         reason = official_reject_reason(payload.title)
         if reason:
             raise HTTPException(422, detail=reason)
-    # 仅格式合法的哈希不能证明原件存在；来源哈希由附件上传端计算并登记。
+
     if payload.sha256 is not None:
         raise HTTPException(422, detail="SOURCE_HASH_REQUIRES_ATTACHMENT_UPLOAD")
     src = m.SourceDocument(**payload.model_dump())
@@ -111,7 +111,7 @@ def revise_question(version_id: str, payload: QuestionIn, owner: str = Depends(r
     if payload.source_document_id != question.source_document_id:
         raise HTTPException(409, detail="revision cannot change source")
     if payload.media_attachment_id is not None:
-        # 修订创建新版本，媒体引用同样须"存在/同源/属 owner"（§1 创建即校验；Gate 整改补齐）。
+
         media = db.get(m.SourceAttachment, payload.media_attachment_id)
         if media is None or media.source_document_id != payload.source_document_id or media.owner_id != owner:
             raise HTTPException(422, detail="MEDIA_ATTACHMENT_INVALID")
@@ -125,7 +125,7 @@ def revise_question(version_id: str, payload: QuestionIn, owner: str = Depends(r
             db.add(m.ImportedQuestion(question_version_id=revised.id, attachment_id=imported.attachment_id))
         db.commit()
     except IntegrityError:
-        # 版本唯一约束拦截并行修订的编号冲突，失败请求不留下部分记录。
+
         db.rollback()
         raise HTTPException(409, detail="QUESTION_REVISION_CONFLICT")
     db.refresh(revised)
@@ -166,23 +166,23 @@ def subjects(student: str = Depends(require_student)):
 @app.get("/api/practice/next")
 def next_item(subject: Subject, purpose: str = Query(default="training", pattern="^(training|evaluation)$"), knowledge_id: str | None = None, student: str = Depends(require_student), db: Session = Depends(get_db)):
     """A returned question is immediately recorded as exposed. Evaluation requires unseen item."""
-    # P0-1 隔离整改：学生端取题接口禁止使用内部 knowledge_id 筛选参数，杜绝内部知识点代号反向探测
+
     if knowledge_id is not None:
         raise HTTPException(status_code=400, detail="KNOWLEDGE_FILTER_FORBIDDEN: 学生端接口禁止使用内部知识点参数筛选")
     owner = student
-    # 按逻辑题选择最新已发布版，较新的草稿不替代当前发布版。
+
     latest = select(m.QuestionVersion.question_id, func.max(m.QuestionVersion.version).label("version")).where(m.QuestionVersion.status == "published").group_by(m.QuestionVersion.question_id).subquery()
     versions = db.execute(select(m.QuestionVersion).join(m.Question).join(latest, (m.QuestionVersion.question_id == latest.c.question_id) & (m.QuestionVersion.version == latest.c.version)).where(m.Question.subject == subject, m.QuestionVersion.status == "published").order_by(m.QuestionVersion.created_at, m.QuestionVersion.id)).scalars().all()
     excluded = set(db.scalars(p2.special_question_ids(db)))
     candidates = [v for v in versions if v.question_id not in excluded]
-    # 曝光计数按逻辑题批量聚合。此查询必须渲染出字面 token `GROUP BY exposures.question_id`——
-    # test_practice_concurrency.py 的 is_exposure_read 钩子按它匹配以制造受控竞争窗，勿改写查询形状。
+
+
     counts = dict(db.execute(select(m.Exposure.question_id, func.count()).where(m.Exposure.learner_id == owner).group_by(m.Exposure.question_id)).all())
     if purpose == "training":
-        # 复练合法：全部候选按（曝光次数升序, created_at, id）轮换，绝不跳过已见题。
+
         ordered = sorted(candidates, key=lambda v: (counts.get(v.question_id, 0), v.created_at, v.id))
     else:
-        # evaluation 只认曝光次数==0 的逻辑题（含 training 已见）。
+
         ordered = [v for v in candidates if counts.get(v.question_id, 0) == 0]
     for v in ordered:
         seen = counts.get(v.question_id, 0) > 0
@@ -191,15 +191,15 @@ def next_item(subject: Subject, purpose: str = Query(default="training", pattern
         try:
             db.commit()
         except IntegrityError:
-            # 并发抢曝被 uq_exposure_first_unseen 拦截。evaluation 失败者绝不给已见题落曝光，换下一候选，
-            # 候选耗尽则落到 404；training 失败者重查 seen 后以复练身份重插（复练无唯一约束，合法）。
+
+
             db.rollback()
             if purpose == "evaluation":
                 continue
             seen_now = db.execute(select(func.count()).select_from(m.Exposure).where(m.Exposure.learner_id == owner, m.Exposure.question_id == v.question_id)).scalar_one() > 0
             exp = m.Exposure(learner_id=owner, question_id=v.question_id, question_version_id=v.id, purpose=purpose, is_unseen_at_exposure=not seen_now)
             db.add(exp)
-            db.commit()  # 复练曝光不受部分唯一索引约束；若仍失败则如实抛出，不吞错。
+            db.commit()
         db.refresh(exp)
         return {"exposure_id": exp.id, "question_version_id": v.id, "purpose": purpose, "unseen_at_exposure": exp.is_unseen_at_exposure, "stem": v.stem, "kind": v.kind, "group_context": v.group_context, "media_attachment_id": v.media_attachment_id, "options": v.options, "max_points": v.max_points, "subject": subject}
     raise HTTPException(404, detail="NO_ELIGIBLE_QUESTION")
@@ -208,7 +208,7 @@ def next_item(subject: Subject, purpose: str = Query(default="training", pattern
 def submit_attempt(payload: AttemptIn, student: str = Depends(require_student), db: Session = Depends(get_db)):
     owner = student
     def resolve_existing(existing):
-        # 同幂等键复用：载荷（exposure_id/answer/hints_used）全同才承认已记录，返回已持久行的判定结果。
+
         if existing.exposure_id != payload.exposure_id or existing.answer != payload.answer or existing.hints_used != payload.hints_used:
             raise HTTPException(409, detail="IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD")
         return {"id": existing.id, "status": "already_recorded", "earned_points": existing.earned_points, "max_points": existing.max_points, "scoring_origin": existing.scoring_origin}
@@ -221,7 +221,7 @@ def submit_attempt(payload: AttemptIn, student: str = Depends(require_student), 
     v = db.get(m.QuestionVersion, exp.question_version_id)
     if p2.session_for_exposure(db, exp.id) is not None:
         raise HTTPException(403, detail='P2_USE_SAVED_DRAFT_AND_SEAL')
-    # 客观判分：single_choice 精确比对；short_answer 归一化比对；subjective 不判分，自评走独立来源记录。
+
     if v.kind == "single_choice":
         earned = v.max_points if payload.answer.strip() == v.correct_answer.strip() else 0.0
         origin = "reviewed_answer_key"
@@ -237,8 +237,8 @@ def submit_attempt(payload: AttemptIn, student: str = Depends(require_student), 
     try:
         db.commit()
     except IntegrityError:
-        # 并发由提交点的唯一约束裁决（uq_attempt_idempotency / uq_attempt_exposure），天然竞争无 500：
-        # 同键竞争失败者重查幂等键并按载荷比对返回；同曝光异键失败者重查曝光返回 409；都查不到则原样抛出。
+
+
         db.rollback()
         winner = db.execute(select(m.AnswerAttempt).where(m.AnswerAttempt.learner_id == owner, m.AnswerAttempt.client_attempt_id == payload.client_attempt_id)).scalar_one_or_none()
         if winner is not None:
@@ -286,7 +286,7 @@ def record_self_assessment(attempt_id: str, payload: SelfAssessmentIn, student: 
     try:
         db.commit()
     except IntegrityError:
-        # 并发重复自评被 attempt 唯一索引拦截；按落库事实裁决返回 409，不产生未处理 500（Gate MINOR#1）。
+
         db.rollback()
         if db.scalar(select(m.SelfAssessment).where(m.SelfAssessment.attempt_id == attempt.id)) is not None:
             raise HTTPException(409, detail="SELF_ASSESSMENT_ALREADY_RECORDED")
@@ -539,7 +539,7 @@ def _apply_school_item_confirmation(item: m.SchoolExamItem, payload: SchoolItemC
             raise HTTPException(409, detail="SCHOOL_ITEM_ALREADY_CONFIRMED")
         raise HTTPException(409, detail="SCHOOL_ITEM_IMMUTABLE")
     if item.scoring_origin != "ocr_draft":
-        # 经 API 不可达（manual_entry 建即确认）：防御绕过应用层、直改库产生的越界行，使其仍需人工裁决。
+
         raise HTTPException(409, detail="SCHOOL_ITEM_ALREADY_CONFIRMED")
     effective_max = payload.max_points if payload.max_points is not None else item.max_points
     if payload.earned_points > effective_max:
@@ -747,7 +747,7 @@ def add_school_exam_items(exam_id: str, payload: SchoolExamItemsIn, owner: str =
     try:
         db.commit()
     except IntegrityError:
-        # 跨批同卷同题号被唯一约束拦截；回滚保证无部分写入。
+
         db.rollback()
         raise HTTPException(409, detail="SCHOOL_ITEM_LABEL_CONFLICT")
     for record in records:
@@ -959,7 +959,7 @@ def parse_school_exam_drafts(
                 raise HTTPException(503, detail=str(exc)) from exc
             parser_mode_used = f"deepseek_vision:{cfg.vision_model}"
         else:
-            # 密钥未配置或全为纯文字卷时：仅当选中附件全部可本地抽骨架且非扫描图片时，优雅回退本地规则。
+
             has_unparsed_visual = any(
                 it["media_type"] in ("image/png", "image/jpeg")
                 or not paper_parser.extract_embedded_text(it["data"], it["media_type"])
@@ -1665,8 +1665,8 @@ def collect_school_exam_paper(
     exam = db.get(m.SchoolExam, paper.school_exam_id)
     if exam is None or exam.learner_id != owner:
         raise HTTPException(404, detail="exam not found")
-    # 本地档案标题不是平台可信关键词；不要用它筛空真实场次。
-    # 采集最近单场后由五字段严格匹配决定是否入账，匹配不到即阻断。
+
+
     options = payload or SchoolPaperCollectIn()
     return k12100_backfill.start_k12100_sync_job(
         db,
@@ -1870,7 +1870,7 @@ def extract_school_exam_item_stems(
     stale_before = now_ts - _STEM_CLAIM_TTL
     claim_token = f"__claim:{m.uid()[:12]}"
 
-    # 只查 (id, question_label) 元组，避免在 expire_on_commit=False 下污染 Session identity_map
+
     candidate_rows = db.execute(
         select(m.SchoolExamItem.id, m.SchoolExamItem.question_label).where(
             m.SchoolExamItem.school_exam_id == exam_id,
@@ -2314,7 +2314,7 @@ def delete_school_exam(
     db: Session = Depends(get_db),
 ):
     """删除单场校考及其逐题得分、原卷附件、排名快照；关联扫描试卷解除关联。"""
-    # 锁父考试，阻止删除检查后新增条目、附件等外键引用。
+
     exam = db.scalar(select(m.SchoolExam).where(
         m.SchoolExam.id == exam_id).with_for_update())
     if exam is None or exam.learner_id != owner:
@@ -2322,7 +2322,7 @@ def delete_school_exam(
     if not confirm:
         raise HTTPException(400, detail="SCHOOL_EXAM_DELETE_CONFIRMATION_REQUIRED")
 
-    # 保留人工比较历史；先锁定条目，避免检查后并发新增外键引用。
+
     item_ids = db.scalars(select(m.SchoolExamItem.id).where(
         m.SchoolExamItem.school_exam_id == exam_id).with_for_update()).all()
     comparison = db.scalar(select(m.SchoolItemComparison.id).where(or_(
@@ -2335,7 +2335,7 @@ def delete_school_exam(
     attachments = db.execute(
         select(m.SchoolPaperAttachment).where(m.SchoolPaperAttachment.school_exam_id == exam_id)
     ).scalars().all()
-    # 先删私有原件；文件删除失败则中止，避免留下数据库孤儿。
+
     archive_dir = exam.archive_dir
     for attachment in attachments:
         try:
@@ -2379,7 +2379,7 @@ def delete_school_exam(
             paper_rel = getattr(paper, "relative_path", None)
             db.delete(paper)
             db.flush()
-            report_pipeline._safe_unlink_unused_blob(db, paper_key, paper_rel)  # noqa: SLF001
+            report_pipeline._safe_unlink_unused_blob(db, paper_key, paper_rel)
         else:
             paper.school_exam_id = None
             paper.status = "needs_review"
@@ -2410,9 +2410,9 @@ def delete_school_exam(
                 db.delete(card)
             db.delete(rep)
             db.flush()
-            report_pipeline._safe_unlink_unused_blob(db, rep_key, rep_rel)  # noqa: SLF001
+            report_pipeline._safe_unlink_unused_blob(db, rep_key, rep_rel)
             for ck, cr in rep_card_refs:
-                report_pipeline._safe_unlink_unused_blob(db, ck, cr)  # noqa: SLF001
+                report_pipeline._safe_unlink_unused_blob(db, ck, cr)
 
     item_ids = [it.id for it in items]
     if item_ids:
@@ -2435,7 +2435,7 @@ def delete_school_exam(
             )
     for row in [*items, *attachments, *ranks]:
         db.delete(row)
-    # 这些模型未配置 ORM relationship，显式先落子项删除以满足 PostgreSQL 外键。
+
     db.flush()
     db.delete(exam)
     db.flush()
@@ -2535,7 +2535,7 @@ def get_school_exam_error_analysis(
             db, owner, analysis_subject, valid_codes, include_school_items=False, raw_evidence=raw_daily_evidence
         )
         practice_mastery = compute_knowledge_mastery(nodes, daily_evidence)
-        # 兼容仅出现在基础合成测试/历史旧编码、未映射进 2022 候选集的日常作答考点
+
         extra_kids = sorted({ev.knowledge_id for ev in raw_daily_evidence} - valid_codes)
         if extra_kids:
             practice_mastery.extend(
@@ -2703,7 +2703,7 @@ def plan(subject: Subject, student: str = Depends(require_student), db: Session 
     if goal is None:
         raise HTTPException(409, detail="GOAL_REQUIRED")
     knowledge = [x[0] for x in db.execute(select(m.QuestionVersion.knowledge_ids).join(m.Question).where(m.Question.subject == subject, m.QuestionVersion.status == "published")).all()]
-    # knowledge above is a list of JSON lists; flatten without assuming a fixed taxonomy.
+
     known_ids = sorted({kid for item in knowledge for kid in item})
     raw_evidence = summarize(get_evidence(db, student, subject))
     evidence_map = {item["knowledge_id"]: item for item in raw_evidence}

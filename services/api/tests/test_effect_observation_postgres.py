@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 import uvicorn
 
 from shutong import models as m
-from shutong import special_training as p2
 from shutong.database import Base, get_db
 from shutong.main import app
 
@@ -116,7 +115,7 @@ def test_p3_pg16_observation_concurrent_reads_and_stale_loop_fix(p3_pg_engine, p
         db.commit()
         it1_id, it2_id, goal_id = it1.id, it2.id, goal.id
 
-    # 1. 并发 8 线程读取学生端观察与管理端待审核队列
+
     barrier = Barrier(WORKERS)
 
     def worker(idx: int):
@@ -138,7 +137,7 @@ def test_p3_pg16_observation_concurrent_reads_and_stale_loop_fix(p3_pg_engine, p
         results = list(pool.map(worker, range(WORKERS)))
     assert all(res[1] in (2, "new_pair") for res in results)
 
-    # 2. 真实 PG16 事务下验证审核 -> 源题修改失效 -> 重审改判退出队列
+
     basis = {k: "PG核实" for k in ("subject", "knowledge", "question_type", "subquestion_and_skill", "scoring_rule", "max_points", "difficulty", "exam_conditions", "paper_source")}
     confirmed = {k: True for k in basis}
     with httpx.Client(base_url=url, timeout=15, trust_env=False) as c:

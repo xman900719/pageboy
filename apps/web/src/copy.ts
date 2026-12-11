@@ -1,4 +1,4 @@
-/* All user-facing labels & honest-language copy in one place (red-line discipline). */
+
 import type { AttachmentStatus, GapType, Kind, QuestionVersionStatus, RightsStatus } from './api'
 
 export type ViewId = 'home' | 'practice' | 'growth' | 'knowledge' | 'reflection'
@@ -99,7 +99,7 @@ export const EXAM_NOTE = '学校考试只录入总分时，总分不产生考点
 export const GOAL_NOTE = '目标只用于生成未校准的规划阈值，不作分数预测。'
 export const HOME_EMPTY_PLAN = '暂无已发布知识点：请先在管理端导入、审核并发布题目。'
 
-/* ---------- 题库审核台（ST-011） ---------- */
+
 
 export const RIGHTS_STATUS_LABELS: Record<RightsStatus, string> = {
   unknown: '版权状态未核实',
@@ -129,7 +129,7 @@ export const REVIEW_CHECK_LABEL = '我已人工核查来源与版权 / 适用性
 
 export const CONFIRM_CHECK_LABEL = '我已逐题人工核对题干、选项、答案与知识点'
 
-/* Formatting helpers */
+
 
 export function pct(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—'
@@ -156,7 +156,7 @@ function parseIsoDate(iso: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** 统一北京时间完整格式（YYYY-MM-DD HH:mm），确保跨日/跨月按东八区准确展示 */
+
 export function formatBeijingDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = parseIsoDate(iso)
@@ -174,7 +174,7 @@ export function formatBeijingDateTime(iso: string | null | undefined): string {
   return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`
 }
 
-/** 统一北京时间日期格式（YYYY-MM-DD） */
+
 export function formatBeijingDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = parseIsoDate(iso)
@@ -189,12 +189,12 @@ export function formatBeijingDate(iso: string | null | undefined): string {
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
-/** 返回当前北京时间日期（YYYY-MM-DD），避免 UTC 00:00-08:00 跨日偏差 */
+
 export function todayBeijingDate(now: Date = new Date()): string {
   return formatBeijingDate(now.toISOString())
 }
 
-/** 返回当前北京时间年月（YYYY-MM），避免 UTC 跨月偏差 */
+
 export function todayBeijingMonth(now: Date = new Date()): string {
   return todayBeijingDate(now).slice(0, 7)
 }
@@ -209,14 +209,14 @@ export function excerpt(text: string, length = 26): string {
   return clean.length > length ? `${clean.slice(0, length)}…` : clean
 }
 
-/** Options look like "A. 1" with the graded key being the bare prefix. */
+
 export function splitOption(option: string): { key: string; text: string } {
   const match = /^([A-Za-z0-9]{1,4})\s*[.、．:：]\s*(.*)$/.exec(option)
   if (match) return { key: match[1], text: match[2] || match[1] }
   return { key: option.trim(), text: option.trim() }
 }
 
-/** 将选择题作答/答案字母解析为选项具体内容；填空/简答题直接返回原文本。 */
+
 export function resolveAnswerContent(answer: string | null | undefined, options?: string[] | null): string {
   const raw = (answer ?? '').trim()
   if (!raw) return ''

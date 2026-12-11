@@ -25,7 +25,7 @@ docs/operations/backup-policy.md 的实际演练记录证明，不因本脚本�
 """
 from __future__ import annotations
 
-# C1/C2 quarantine must run before project imports or environment access.
+
 if __name__ == "__main__":
     raise SystemExit("REFUSED: legacy real-snapshot verifier disabled pending ST-024-C3; use smoke_joint_restore.py for synthetic drill")
 
@@ -43,7 +43,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.engine import make_url
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "api"))
-from shutong import models as m  # noqa: E402
+from shutong import models as m
 
 ATTEMPT_KEYS = {"id", "question_version_id", "purpose", "kind", "answer", "earned_points",
                 "max_points", "scoring_origin", "hints_used", "self_assessment", "created_at"}
@@ -55,7 +55,7 @@ def log(message: str) -> None:
 
 
 def start_api(api_dir: Path, venv_python: Path, port: int, env: dict[str, str]) -> subprocess.Popen:
-    # 必须子进程启动：shutong.database 在导入时读取 DATABASE_URL，进程内导入会拿错引擎。
+
     process = subprocess.Popen(
         [str(venv_python), "-m", "uvicorn", "shutong.main:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=api_dir, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -95,7 +95,7 @@ def main() -> int:
     try:
         failures: list[str] = []
 
-        # 4) alembic 版本 == 仓库 head（在起 API 前查，避免旧库跑新代码的误判）。
+
         api_dir = Path(__file__).resolve().parents[1] / "services" / "api"
         venv_python = Path(__file__).resolve().parents[1] / ".venv" / "bin" / "python"
         head = subprocess.run([str(venv_python), "-m", "alembic", "heads"], cwd=api_dir,
@@ -107,7 +107,7 @@ def main() -> int:
         else:
             log(f"迁移版本一致：{version}")
 
-        # 6) 可选行数基线比对。
+
         if args.expect_counts:
             expected = json.loads(args.expect_counts.read_text(encoding="utf-8"))
             with engine.connect() as connection:
@@ -120,7 +120,7 @@ def main() -> int:
         else:
             log("未提供 --expect-counts：跳过行数基线比对（推荐演练时提供）")
 
-        # 1) 临时 API 就绪（子进程；shutong.database 在导入时读 DATABASE_URL）。
+
         env = dict(os.environ, DATABASE_URL=args.database_url, SHUTONG_TOKEN=args.token,
                    SHUTONG_PRIVATE_DIR=str(args.attachments_dir.resolve()), PYTHONPATH=str(api_dir))
         api_process = start_api(api_dir, venv_python, args.api_port, env)
@@ -135,14 +135,14 @@ def main() -> int:
                 log("健康检查：live/ready 就绪" if not any("health" in f for f in failures)
                     else "健康检查失败")
 
-                # 2) 练习可服务。
+
                 next_item = client.get("/api/practice/next?subject=math&purpose=training")
                 if next_item.status_code != 200 or not next_item.json().get("stem"):
                     failures.append(f"练习取题失败：HTTP {next_item.status_code} {next_item.text[:120]}")
                 else:
                     log(f"练习可服务：{next_item.json()['stem'][:30]}…")
 
-                # 3) 溯源列表结构。
+
                 attempts = client.get("/api/practice/attempts?subject=math")
                 if attempts.status_code != 200:
                     failures.append(f"attempts 列表 HTTP {attempts.status_code}")
@@ -155,7 +155,7 @@ def main() -> int:
                     else:
                         log(f"作答溯源列表：{len(rows)} 条，结构/来源有效")
 
-                # 5) 附件联合一致性（DB 行 ↔ 磁盘文件 ↔ 下载路由）。
+
                 with engine.connect() as connection:
                     records = connection.execute(select(m.SourceAttachment.id, m.SourceAttachment.sha256,
                                                         m.SourceAttachment.byte_size,

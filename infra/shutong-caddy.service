@@ -5,7 +5,7 @@ After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
-# 以生产专用用户运行，工作目录必须是生产检出的 infra/（Caddyfile.local 的相对路径 ../apps/web/dist 依赖它）。
+
 User=shutong-prod
 Group=shutong-prod
 WorkingDirectory=/media/xc/backup_ext4/pageboy-home/production/repo/infra

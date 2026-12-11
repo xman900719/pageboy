@@ -1,4 +1,4 @@
-// Convert the built-in JSON report into a proposal, never an Owner sign-off.
+
 import fs from 'node:fs'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -106,8 +106,8 @@ export function buildChecklist(root, meta, exit, report) {
   const specs = flatten(report?.suites)
   const unknown = selected.some(file => !plans.some(p => p.file === file)) ||
     specs.some(s => !expected.some(p => p.title === s.title))
-  // Playwright 1.64 dispatcher reports the maxFailures stop as an onError notification.
-  // Only allow this exact notification for a failed run; other global errors still block.
+
+
   const errors = report?.errors ?? []
   const globalErrorsOK = errors.length === 0 || (
     exit.exit_code !== 0 && errors.length === 1 &&

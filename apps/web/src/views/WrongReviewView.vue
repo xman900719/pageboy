@@ -82,7 +82,7 @@ async function loadItemAssets(item: StudentSchoolReflectionItem) {
       const blob = await props.client.fetchSchoolExamItemAssetBlob(item.item_id, a.id)
       assetUrls.value = { ...assetUrls.value, [a.id]: URL.createObjectURL(blob) }
     } catch {
-      // 未确认题干或暂不可见时不展示图片
+
     }
   }
 }
@@ -115,7 +115,7 @@ function isSubjectiveAnswerBlocked(item: StudentSchoolReflectionItem): boolean {
 
 function isSubjectiveCorrectionBlocked(item: StudentSchoolReflectionItem): boolean {
   if (item.question_kind !== 'subjective') return false
-  return !Boolean(item.reflection_rubric?.correction_completed_at)
+  return !item.reflection_rubric?.correction_completed_at
 }
 
 async function handleAnswerDraftAction(
@@ -451,7 +451,7 @@ watch(
         </div>
       </div>
 
-      <!-- 第一屏：校考台账目录（绝不把多场题目平铺在同一页） -->
+
       <template v-if="!activeExamGroup">
         <p v-if="!loading && examGroups.length === 0" class="muted" style="margin-top: 12px;">
           {{ SCHOOL_SUBJECT_LABELS[activeSubject] }}暂无需要复盘的校考失分记录。
@@ -492,7 +492,7 @@ watch(
         </div>
       </template>
 
-      <!-- 第二屏：单场校考复盘专注页 -->
+
       <template v-else>
         <div class="reflection-breadcrumb">
           <button type="button" class="ghost small" @click="activeExamId = null">
@@ -669,7 +669,7 @@ watch(
                 </div>
               </div>
 
-              <!-- 主观题 Step Rubric 采分点对照与针对性纠错 -->
+
               <div v-if="it.question_kind === 'subjective'" class="reflection-rubric-box">
                 <div class="space-between">
                   <span class="tiny"><strong>主观题采分点对照</strong></span>
@@ -697,7 +697,7 @@ watch(
                 </template>
               </div>
 
-              <!-- 四态能力边界提示 -->
+
               <div v-if="it.capability_boundary" class="reflection-boundary-bar tiny">
                 <span class="chip subtle">{{ it.capability_boundary.reflection_completed ? '① 复盘完成' : '① 待复盘' }}</span>
                 <span class="chip subtle">{{ it.capability_boundary.targeted_correction_completed ? '② 纠错完成' : '② 待纠错' }}</span>
@@ -711,7 +711,7 @@ watch(
               </p>
             </div>
 
-            <!-- 已完成且未开启编辑：展示清爽的「给下次的提醒卡」 -->
+
             <div
               v-if="it.reflection_status === 'completed' && drafts[it.item_id] && !drafts[it.item_id].editingCompleted"
               class="reflection-reminder-card"
@@ -729,7 +729,7 @@ watch(
               </div>
             </div>
 
-            <!-- 三步引导 / 书童陪你想 双轨工作区 -->
+
             <div v-else-if="drafts[it.item_id]" class="reflection-form">
               <div class="reflection-mode-bar" role="group" :aria-label="`${formatQuestionLabelHeading(it.question_label)} 复盘方式`">
                 <button
@@ -794,7 +794,7 @@ watch(
                 </button>
               </div>
 
-              <!-- 第 1 步：回到考场 -->
+
               <div v-if="drafts[it.item_id].step === 1" class="reflection-guide-step">
                 <p class="reflection-label">做这题时，当时更像哪种情况？</p>
                 <div class="reflection-scene-grid">
@@ -811,7 +811,7 @@ watch(
                 </div>
               </div>
 
-              <!-- 第 2 步：找到那一步 -->
+
               <div v-else-if="drafts[it.item_id].step === 2" class="reflection-guide-step">
                 <div class="reflection-cat-group">
                   <span class="reflection-label">更像哪一类卡点？（选一项）</span>
@@ -874,7 +874,7 @@ watch(
                 </div>
               </div>
 
-              <!-- 第 3 步：给下次的自己一张提醒卡 -->
+
               <div v-else class="reflection-guide-step">
                 <div class="reflection-starter-box">
                   <span class="muted tiny">用「如果…我就先…」定一个下次能直接用上的小动作：</span>

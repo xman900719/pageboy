@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only from a clean, isolated checkout with npm ci and API/browser dependencies prepared.
+
 set -euo pipefail
 umask 077
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -35,7 +35,7 @@ run_negative() {
 run_negative negative
 run_negative negative-ipad --ipad
 
-# Prove an occupied port causes a preflight stop, without stopping existing services.
+
 "$PY_CMD" -B - "$logs" <<'PY'
 import pathlib, socket, subprocess, sys
 root = pathlib.Path(sys.argv[1])

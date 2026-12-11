@@ -76,7 +76,7 @@ def test_short_lease_pause_refresh_and_freeze(client,student_auth,monkeypatch):
     at[0]+=100000
     session=action(client,student_auth,session,'resume')
     at[0]+=100000
-    # Refresh only bills the outstanding 30s lease and requires explicit continue.
+
     session=client.get(f"/api/practice/p2/sessions/{session['id']}",headers=student_auth).json()
     assert session['used_ms']==41000 and session['status']=='paused'
     session=action(client,student_auth,session,'resume')
@@ -133,7 +133,7 @@ def test_answer_isolation_cross_version_and_old_apis(client,student_auth,auth,pu
     assert aid not in str(client.get('/api/practice/wrong-attempts?subject=math',headers=student_auth).json())
     assert client.post('/api/practice/attempts',headers=student_auth,json={'exposure_id':exp_id,'answer':'绕过','client_attempt_id':'bypass'}).status_code==403
     assert client.post(f"/api/practice/sessions/{session['id']}/complete",headers=student_auth).status_code==409
-    # Ordinary published control remains available and is not hidden by JSON null metadata.
+
     assert client.get('/api/practice/next?subject=math',headers=student_auth).status_code==200
     session=action(client,student_auth,session,'seal')
     assert client.get(f'/api/practice/attempts/{aid}/reference',headers=student_auth).status_code==200
@@ -275,7 +275,7 @@ def test_ethics_four_steps_index_annotations_and_resume(client,auth,student_auth
     version_id=result.json()['id'];url=f'/api/admin/p2/questions/{version_id}'
     assert client.post(url+'/review',headers=auth,json=review_payload()).status_code==200
     assert client.post(url+'/publish',headers=auth).status_code==200
-    # A P2 ethics source must not break the existing admin source ledger's response validation.
+
     assert client.get('/api/admin/sources',headers=auth).status_code==200
     assert client.post('/api/admin/sources',headers=auth,json=dict(title='非法全局扩科',subject='ethics')).status_code==422
     result=client.post('/api/practice/p2/sessions',headers=student_auth,json=dict(specialty='ethics_open_book',stage='open_book',question_version_ids=[version_id]))

@@ -107,7 +107,7 @@ export async function exerciseP2(page: Page, request: APIRequestContext, step: S
     const normal = await request.get('/api/practice/next?subject=math', { headers: studentHeaders })
     expect([200, 404]).toContain(normal.status())
     if (normal.ok()) expect(fixture.math.filter(q => q.pool === 'reserved').map(q => q.id)).not.toContain((await normal.json()).question_version_id)
-    // A completed ordinary training item remains eligible for its own reference answer.
+
     expect((await request.get(`/api/practice/attempts/${variation.items[0].attempt_id}/reference`, { headers: studentHeaders })).ok()).toBeTruthy()
     await evidence(page, 'p2-answer-guard')
   })

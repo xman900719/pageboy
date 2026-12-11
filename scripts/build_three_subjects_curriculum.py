@@ -29,13 +29,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = ROOT / "contracts"
 SCHEMAS_DIR = CONTRACTS_DIR / "schemas"
 
-# 引入学科生成模块
+
 sys.path.insert(0, str(ROOT / "scripts"))
 from curriculum_gen.chinese_builder import build_chinese_data
 from curriculum_gen.english_builder import build_english_data
 from curriculum_gen.physics_builder import build_physics_data
 
-# 引入 TAXONOMY 用于存量 81 个考点校验
+
 sys.path.insert(0, str(ROOT / "services" / "api"))
 from shutong.corpus.taxonomy import TAXONOMY
 
@@ -55,7 +55,7 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
     print(f"=== 校验与生成 [{subject.upper()}] 数据集 ===")
     print(f"  • 条款数: {len(clauses)} | 候选节点数: {len(candidates)} | 存量映射项: {len(legacy_mappings)}")
 
-    # 1. 校验条款 Schema 与逻辑
+
     clause_ids = set()
     for cl in clauses:
         errors = list(clause_val.iter_errors(cl))
@@ -68,7 +68,7 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
         assert cl["review_status"] == "pending", f"[{subject}] 初始状态必须恒为 pending: {cid}"
         assert cl["subject"] == subject, f"[{subject}] 条款学科字段不一致: {cid}"
 
-    # 2. 校验候选知识体系逻辑
+
     cand_codes = set()
     cand_by_code = {}
     for cand in candidates:
@@ -77,12 +77,12 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
         cand_codes.add(code)
         cand_by_code[code] = cand
 
-    # 校验父子层级结构无环
+
     for code, cand in cand_by_code.items():
         pcode = cand.get("parent_code")
         if pcode:
             assert pcode in cand_by_code, f"[{subject}] 节点 {code} 的父节点 {pcode} 不存在"
-            # 环路检测
+
             curr = pcode
             visited = {code}
             while curr:
@@ -90,7 +90,7 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
                 visited.add(curr)
                 curr = cand_by_code[curr].get("parent_code")
 
-    # 为没有明确条款的父级节点（如一级领域）自动聚合其所有下级叶子节点的来源条款
+
     for code, cand in cand_by_code.items():
         if not cand["source_clause_ids"]:
             descendant_clauses = set()
@@ -109,7 +109,7 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
         for s_cid in cand["source_clause_ids"]:
             assert s_cid in clause_ids, f"[{subject}] 候选节点 {code} 引用了不存在的条款: {s_cid}"
 
-    # 3. 校验存量考点映射完整性
+
     static_legacy_nodes = TAXONOMY[subject]
     expected_legacy_codes = {n["code"] for n in static_legacy_nodes}
     mapped_legacy_codes = {m["legacy_code"] for m in legacy_mappings}
@@ -128,7 +128,7 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
         assert len(m["mapping_reason"]) >= 5, f"[{subject}] 映射理由过于简略: {m['legacy_code']}"
         assert len(m["compatibility_assurance"]) >= 5, f"[{subject}] 兼容保障过于简略: {m['legacy_code']}"
 
-    # 4. 写入文件
+
     clauses_file = CONTRACTS_DIR / f"curriculum_clauses_{subject}.json"
     candidates_file = CONTRACTS_DIR / f"{subject}_knowledge_taxonomy_candidate.json"
     mapping_file = CONTRACTS_DIR / f"{subject}_legacy_taxonomy_mapping.json"
@@ -152,7 +152,7 @@ def validate_and_save_dataset(subject: str, data: dict, clause_val: Draft202012V
         "summary": summary
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    print(f"  ✓ 成功写入契约文件:")
+    print("  ✓ 成功写入契约文件:")
     print(f"    - {clauses_file.name} ({clauses_file.stat().st_size} bytes)")
     print(f"    - {candidates_file.name} ({candidates_file.stat().st_size} bytes)")
     print(f"    - {mapping_file.name} ({mapping_file.stat().st_size} bytes)")

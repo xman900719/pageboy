@@ -67,7 +67,7 @@ const subjectStateSummary = computed(() => {
   return `${SCHOOL_SUBJECT_LABELS[props.subject]} · 已核对校考 ${confirmedExamCount.value} 场 · ${goalText}`
 })
 
-// 目标设定表单状态
+
 const showGoalForm = ref(Boolean(props.initialOpenGoal))
 const targetPoints = ref('')
 const maxPoints = ref('100')
@@ -98,7 +98,7 @@ async function loadAll() {
       try {
         const v = await props.client.validation(subject)
         if (version === loadVersion) validation.value = v
-      } catch { /* 训练验证失败不隐藏真实校考事实。 */ }
+      } catch {   }
     }
   } catch (e) {
     if (version === loadVersion) error.value = describeError(e)
@@ -154,7 +154,7 @@ function fmtPct(rate: number | null | undefined): string {
   return `${Number.isInteger(val) ? val : val.toFixed(1)}%`
 }
 
-// 计算领域能力雷达 SVG 多边形几何
+
 const radarGeom = computed(() => {
   const domains = growth.value?.domain_radar ?? []
   const count = domains.length
@@ -235,7 +235,7 @@ watch(
       </aside>
 
       <div class="view-stack" style="min-width: 0;">
-        <!-- 1. 学校考试 -->
+
         <template v-if="activeTab === 'exam'">
           <section class="card" aria-label="学科目标与学校考试">
             <div class="card-head">
@@ -316,7 +316,7 @@ watch(
           </section>
         </template>
 
-        <!-- 2. 当前关注重点 -->
+
         <template v-else-if="activeTab === 'focus'">
           <section class="card" aria-label="当前关注重点">
             <div class="card-head">
@@ -348,7 +348,7 @@ watch(
           </section>
         </template>
 
-        <!-- 3. 效果观察闭环 -->
+
         <template v-else-if="activeTab === 'observation'">
           <p class="tiny muted" style="margin: 0 2px;">学习上下文：{{ subjectStateSummary }}</p>
           <EffectObservationPanel
@@ -360,7 +360,7 @@ watch(
           />
         </template>
 
-        <!-- 3. 独立复测 -->
+
         <template v-else-if="activeTab === 'test'">
           <section class="card" aria-label="独立未见题复测">
             <h2>独立未见题复测</h2>
@@ -373,7 +373,7 @@ watch(
           </section>
         </template>
 
-        <!-- 4. 知识掌握 -->
+
         <template v-else>
           <TextbookIndexPanel v-if="subject === 'ethics'" :client="client" />
           <template v-else>

@@ -1,4 +1,4 @@
-// Explicit uncommitted source snapshots. Never copy ignored workspace data or Git metadata.
+
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -59,7 +59,7 @@ export function createCandidateSnapshot(repo, root, included, base) {
         digest(JSON.stringify({ source_git_sha: base, files: entries(source, names) })) !== sha256) {
       throw new Error('候选源码或受测快照在验收期间发生变化')
     }
-    // No active dotenv may appear in the executed frontend tree.
+
     for (const name of ['.env', '.env.local', '.env.development', '.env.development.local']) {
       if (fs.existsSync(path.join(source, 'apps/web', name))) throw new Error('候选快照出现 dotenv')
     }

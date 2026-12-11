@@ -72,7 +72,7 @@ def _download_reports_with_browser(
     external_exam_id: str = "",
 ) -> dict[str, Any]:
     """调用宿主机 Playwright 下载 k12100 首页未同步场次的「总分」分析报告册 PDF。"""
-    node_bin = backfill._find_node_binary()  # noqa: SLF001
+    node_bin = backfill._find_node_binary()
     if not node_bin:
         raise RuntimeError("K12100_LOCAL_RUNNER_UNAVAILABLE: 未找到宿主 Node.js")
     repo_root = resolve_repo_root(__file__)
@@ -210,7 +210,7 @@ def process_downloaded_reports(
         if isinstance(item, dict)
     ]
 
-    # 对按身份命中已有完整本地报告、但仅缺平台 external_exam_id/exam_date 的场次，直接静默回填
+
     for hx in home_exams:
         rep_id = hx.get("matched_report_id")
         ext_id = hx.get("external_exam_id") or ""
@@ -231,7 +231,7 @@ def process_downloaded_reports(
             if conflict is None:
                 rep.external_exam_id = ext_id[:80]
                 changed = True
-        norm_date_str, _ = report_pipeline._parse_k12100_exam_date(hx.get("exam_date"))  # noqa: SLF001
+        norm_date_str, _ = report_pipeline._parse_k12100_exam_date(hx.get("exam_date"))
         if norm_date_str and not rep.exam_date:
             rep.exam_date = norm_date_str
             changed = True
@@ -448,7 +448,7 @@ def start_k12100_report_job(
     """启动单实例 k12100「总分」报告下载与档案补全任务（与旧同步任务共用互斥锁）。"""
 
     def _worker(job_id: str, cfg_dir: Path, creds: dict[str, str], session_factory: sessionmaker[Session]) -> None:
-        backfill._update_job(  # noqa: SLF001
+        backfill._update_job(
             job_id,
             state="collecting",
             progress_percent=15,
@@ -483,7 +483,7 @@ def start_k12100_report_job(
         existing_ids = set(skip_summary["complete_external_exam_ids"])
         complete_identities = skip_summary["complete_identities"]
 
-        backfill._update_job(  # noqa: SLF001
+        backfill._update_job(
             job_id,
             state="collecting",
             progress_percent=35,
@@ -529,7 +529,7 @@ def start_k12100_report_job(
                         download_dir=download_dir, **download_args,
                     )
             except _BrowserInterruptedWithPartial as partial_exc:
-                backfill._update_job(  # noqa: SLF001
+                backfill._update_job(
                     job_id,
                     state="backfilling",
                     progress_percent=70,
@@ -542,7 +542,7 @@ def start_k12100_report_job(
                         bundle=partial_exc.partial_bundle,
                         allowed_root=download_dir,
                         auto_map_fn=auto_map_fn,
-                        progress_cb=lambda msg: backfill._update_job(job_id, progress_percent=85, stage_message=msg),  # noqa: SLF001
+                        progress_cb=lambda msg: backfill._update_job(job_id, progress_percent=85, stage_message=msg),
                         archive_exam_id=archive_exam_id,
                     )
                     worker_db.commit()
@@ -551,7 +551,7 @@ def start_k12100_report_job(
                     f"{partial_exc.message} 已保留入库此前下完的 {p_totals['reports_registered']} 份报告"
                     f"（新建 {p_totals['created_exams']} 科、更新 {p_totals['updated_exams']} 科、补全 {p_totals['filled_exams']} 科）。"
                 )
-                backfill._update_job(  # noqa: SLF001
+                backfill._update_job(
                     job_id,
                     state="failed",
                     progress_percent=100,
@@ -562,7 +562,7 @@ def start_k12100_report_job(
                 )
                 return
 
-            backfill._update_job(  # noqa: SLF001
+            backfill._update_job(
                 job_id,
                 state="backfilling",
                 progress_percent=70,
@@ -575,7 +575,7 @@ def start_k12100_report_job(
                     bundle=bundle,
                     allowed_root=download_dir,
                     auto_map_fn=auto_map_fn,
-                    progress_cb=lambda msg: backfill._update_job(job_id, progress_percent=85, stage_message=msg),  # noqa: SLF001
+                    progress_cb=lambda msg: backfill._update_job(job_id, progress_percent=85, stage_message=msg),
                     archive_exam_id=archive_exam_id,
                 )
                 worker_db.commit()
@@ -592,7 +592,7 @@ def start_k12100_report_job(
                 f"同步排名 {totals.get('ranks_synced', 0)} 条、"
                 f"新增草稿 {totals['drafts_created']} 题、更新草稿 {totals['drafts_updated']} 题。"
             )
-        backfill._update_job(  # noqa: SLF001
+        backfill._update_job(
             job_id,
             state="completed",
             progress_percent=100,

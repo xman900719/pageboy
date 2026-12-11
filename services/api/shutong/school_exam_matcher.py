@@ -225,7 +225,7 @@ class FieldComparison:
     label: str
     expected: str | None
     actual: str | None
-    state: str  # match / conflict / missing / different
+    state: str
 
 
 @dataclass
@@ -350,7 +350,7 @@ def _assess_candidate(header: ExamIdentity, candidate: ExamIdentity) -> Candidat
     core = [by_field[name] for name in CORE_FIELDS]
     core_match = all(item.state == "match" for item in core)
     core_conflicts = [item.field for item in core if item.state == "conflict"]
-    # 平台 ID 是硬冲突：两边都有但不同，不能视为同一考试。
+
     external = by_field["external_exam_id"]
     if external.state == "conflict":
         core_conflicts.append("external_exam_id")
@@ -440,7 +440,7 @@ def match_exam_identity(header: ExamIdentity, candidates: Iterable[ExamIdentity 
             return MatchResult("EXACT_MATCH", "high", chosen.exam_id, limited, [reason], missing_fields)
         return MatchResult("AMBIGUOUS", "none", None, limited, [reason], missing_fields)
 
-    # 存在任意核心字段冲突的候选，必须优先阻断，而不是落到部分匹配。
+
     conflicted = [item for item in assessments if item.conflicts]
     if conflicted:
         return MatchResult(

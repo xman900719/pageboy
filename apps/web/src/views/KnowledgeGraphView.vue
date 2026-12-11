@@ -109,7 +109,7 @@ const topDomains = computed(() => {
   for (const n of graph.value.nodes) {
     if (!n.parent_code) {
       const key = n.domain || n.code
-      // 优先通过本地化领域词典映射，防止跨多根共享域时（如语文 reading）名称错乱
+
       const mapped = n.domain ? getDomainLabel(n.domain) : ''
       const label = mapped && mapped !== n.domain ? mapped : nodeDisplayName(n)
       if (!map.has(key)) {
@@ -139,7 +139,7 @@ const nodeByCode = computed(() => {
   return map
 })
 
-// 预计算每个节点的前置基础与后续进阶关联表
+
 const prereqRelations = computed(() => {
   const upstream = new Map<string, PrereqLink[]>()
   const downstream = new Map<string, PrereqLink[]>()
@@ -283,7 +283,7 @@ watch(
         </div>
       </div>
 
-      <!-- 知识点展示子模式与双闯关游戏切换栏 -->
+
       <div class="kg-subnav-bar">
         <div class="kg-subnav-tabs" role="group" aria-label="知识点展示模式与闯关游戏">
           <button
@@ -326,7 +326,7 @@ watch(
       <p v-if="error" class="form-error">{{ error }}</p>
 
       <template v-if="graph">
-        <!-- 游戏一：知识合成工坊（大留白金字塔布局） -->
+
         <KnowledgeAlchemyGame
           v-if="viewMode === 'alchemy'"
           :graph="graph"
@@ -335,7 +335,7 @@ watch(
           @go-practice-focus="emit('goPracticeFocus', $event)"
         />
 
-        <!-- 游戏二：迷雾科技树探险（大留白三岛破甲星盘） -->
+
         <KnowledgeExpeditionGame
           v-else-if="viewMode === 'expedition'"
           :graph="graph"
@@ -344,9 +344,9 @@ watch(
           @go-practice-focus="emit('goPracticeFocus', $event)"
         />
 
-        <!-- 交互式图谱与清单视图 -->
+
         <template v-else>
-        <!-- 标准图例总览面板 -->
+
         <section v-if="showLegend" class="legend-board" aria-label="知识点关系与掌握度标准图例">
           <div class="legend-board-head">
             <strong>标准图例说明</strong>
@@ -381,7 +381,7 @@ watch(
           </div>
         </section>
 
-        <!-- 过滤控制条 -->
+
         <div class="graph-toolbar">
           <div class="domain-filter-strip" role="group" aria-label="按领域筛选图谱">
             <button
@@ -413,7 +413,7 @@ watch(
           </div>
         </div>
 
-        <!-- 主体：Vue Flow 交互式拓扑画布（全宽大视窗） / 清单视图 + 详情栏 -->
+
         <div :class="['graph-workspace', viewMode === 'graph' ? 'graph-wide' : '']">
           <KnowledgeFlowCanvas
             v-if="viewMode === 'graph'"
@@ -462,7 +462,7 @@ watch(
             </template>
           </KnowledgeFlowCanvas>
 
-          <!-- 清单模式保留作为极简辅助视图 -->
+
           <div v-else class="graph-list-fallback" aria-label="知识点清单视图">
             <ul class="kg-list">
               <li
@@ -487,7 +487,7 @@ watch(
             </ul>
           </div>
 
-          <!-- 节点详情边栏 -->
+
           <aside
             v-if="selectedNode && !isCanvasFullscreen"
             class="kg-detail-panel"

@@ -1,4 +1,4 @@
-/* 开发模式自动登录辅助函数单测（正反例）。 */
+
 import { describe, expect, it } from 'vitest'
 import {
   clearDevAuthArtifacts,
@@ -68,7 +68,7 @@ describe('devAuth', () => {
     expect(storage.getItem('shutong.dev_token_admin')).toBeNull()
     expect(storage.getItem('shutong.dev_logout_admin')).toBe('true')
     expect(resolveDevAutoToken('admin', 'dev-admin-xyz', { isDev: true, storage })).toBeNull()
-    // 管理端退出不得影响学生端
+
     expect(resolveDevAutoToken('student', 'dev-student-abc', { isDev: true, storage })).toBe(
       'dev-student-abc'
     )

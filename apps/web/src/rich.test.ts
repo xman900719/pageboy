@@ -1,5 +1,5 @@
-/* ST-013：splitMathSegments 纯函数单测（正反例）。
- * 覆盖：行内 / 独立公式、文本+公式混合、不配对 `$`、空数学段、相邻公式块、换行保留、CJK 原样。 */
+
+
 import { describe, expect, it } from 'vitest'
 import { splitMathSegments } from './rich'
 import { resolveAnswerContent } from './copy'
@@ -31,7 +31,7 @@ describe('splitMathSegments', () => {
 
   it('不配对 `$`（奇数个）整串按字面文本渲染', () => {
     expect(splitMathSegments('价格为 $5 元')).toEqual([{ type: 'text', value: '价格为 $5 元' }])
-    // 前两个 `$` 原本配对，但总数为奇数 → 整串按字面文本渲染（不做局部猜测）。
+
     expect(splitMathSegments('解 $x$ 与 $y')).toEqual([{ type: 'text', value: '解 $x$ 与 $y' }])
   })
 

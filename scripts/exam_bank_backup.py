@@ -145,7 +145,7 @@ def mount_check(raw,root,mode):
 
 
 def restore(bundle,dest):
-    # Deliberately independent file-only restore; does not restore PostgreSQL or touch runtime paths.
+
     import web_artifact_provenance as w
     bundle=safe(bundle); dest=safe(dest); parent=dest.parent
     need(not dest.exists() and parent.is_dir() and parent.stat().st_uid==os.getuid() and stat.S_IMODE(parent.stat().st_mode)==0o700,'private empty restore destination required')

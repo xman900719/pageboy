@@ -10,7 +10,7 @@ def private_dir(tmp_path, monkeypatch):
 
 
 def synthetic_mp3():
-    # ID3v2 魔数 + 零填充：运行时合成的虚构测试字节，绝无真实音频内容。
+
     return b'ID3' + b'\x03\x00\x00\x00' + b'\x00' * 500
 
 
@@ -23,7 +23,7 @@ def make_source(client, auth, subject, title):
 
 
 def upload_audio(client, auth, source, data=None, media_type='audio/mpeg', filename='虚构测试数据-听力.mp3'):
-    # 镜像 test_ingestion.py 的上传约定：filename 走查询参数、原始字节做请求体。
+
     return client.post(f'/api/admin/sources/{source}/attachments', params={'filename': filename},
                        content=synthetic_mp3() if data is None else data,
                        headers={**auth, 'Content-Type': media_type})
@@ -68,7 +68,7 @@ def test_audio_upload_parse_confirm_import_publish_serve(client, auth, student_a
     assert len(version_ids) == 1
     version_id = version_ids[0]
 
-    # 上传会使来源失效，须重走来源审核；导入完整链存在，发布门禁放行。
+
     assert review_source(client, auth, source).status_code == 201
     assert client.post(f'/api/admin/questions/{version_id}/review', headers=auth).status_code == 200
     assert client.post(f'/api/admin/questions/{version_id}/publish', headers=auth).status_code == 200
@@ -121,8 +121,8 @@ def test_media_reference_validation(client, auth, private_dir):
     assert cross_source.json()['detail'] == 'MEDIA_ATTACHMENT_INVALID'
 
 def test_revision_media_reference_validation(client, auth, private_dir):
-    # Gate 整改回归：修订创建新版本，媒体引用同样须存在/同源/属 owner（§1）。
-    # 原版题经 import-confirm 创建（源带附件时 ST-003 门禁禁止 admin 直建发布）。
+
+
     source_x = make_source(client, auth, 'english', '虚构测试数据：修订媒体校验题源')
     source_y = make_source(client, auth, 'english', '虚构测试数据：修订媒体校验异源')
     own_audio = upload_audio(client, auth, source_x)
@@ -140,7 +140,7 @@ def test_revision_media_reference_validation(client, auth, private_dir):
     })
     assert confirmed.status_code == 201
     version_id = confirmed.json()['question_version_ids'][0]
-    assert review_source(client, auth, source_x).status_code == 201  # 上传附件后须重新审核来源
+    assert review_source(client, auth, source_x).status_code == 201
     assert client.post(f'/api/admin/questions/{version_id}/review', headers=auth).status_code == 200
     assert client.post(f'/api/admin/questions/{version_id}/publish', headers=auth).status_code == 200
     body = {

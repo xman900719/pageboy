@@ -42,7 +42,7 @@ def check():
     evidence=json.loads((EXAMPLES/'evidence.valid.json').read_text(encoding='utf-8'))
     assert not valid(v,{**evidence,'earned_points':-1})
     assert not valid(v,{**evidence,'max_points':0})
-    # JSON Schema has no portable property-to-property comparison; enforce semantic check here.
+
     assert evidence['earned_points'] <= evidence['max_points']
     v=validator('goal.schema.json')
     goal=json.loads((EXAMPLES/'goal.valid.json').read_text(encoding='utf-8'))

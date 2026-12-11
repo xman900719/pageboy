@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# BACKUP TEMPLATE: joint DB + private attachments backup per docs/operations/backup-policy.md.
-# First configure and test against staging; no RPO guarantee without monitoring.
-#
-# Env overrides (all optional except where noted):
-#   ATTACHMENTS_DIR     private attachments root (default: .../production/data/attachments, resolved).
-#                       The school-exams root is its sibling under data; old nested layout is accepted during migration.
-#   MIGRATION_REVISION  optional assertion of the actual database revision; never an override.
-# Local synthetic drill: backup.sh --local-drill <private-run-dir> source (no Docker/R2).
-# Legacy BACKUP_OUTPUT_DIR mode is refused before Docker access.
-#   ENV_FILE            env file to source and pass to docker compose (default: .env in infra/).
-#   KUMA_PUSH_URL       optional Uptime Kuma push URL: on SUCCESSFUL backup+check, send one
-#                       push so Kuma's timeout (>12min silence) raises the "距上次成功备份>5h" alarm.
-#                       Push failure is a WARNING only — the backup itself stays valid.
-#   HEALTHCHECKS_PING_URL optional healthchecks.io ping URL: dead-man's-switch semantics (the
-#                       exact match for AC-OPS-02's ">5h no successful backup → alert"): ping on
-#                       success; silence beyond the check's period+grace (4h+1h=5h) triggers email.
-#                       Push failure is a WARNING only — the backup itself stays valid.
-# Retention is separate, explicitly authorized maintenance; backup never forgets/prunes.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 set -euo pipefail
 umask 077
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -29,11 +29,11 @@ fi
 [[ $# -eq 0 && -z "${BACKUP_OUTPUT_DIR:-}" ]] || { echo 'REFUSED: legacy local backup or invalid arguments' >&2; exit 1; }
 ENV_FILE="${ENV_FILE:-.env}"
 if [[ ! -f "$ENV_FILE" ]]; then echo "missing env file: $ENV_FILE" >&2; exit 1; fi
-# shellcheck source=/dev/null
+
 set -a; source "$ENV_FILE"; set +a
 
 [[ -z "${BACKUP_OUTPUT_DIR:-}" ]] || { echo 'REFUSED: legacy local backup mode' >&2; exit 1; }
-# Serialize backup, deploy and rollback; no production lock acquired by the C5 installer.
+
 STATE_DIR="$here/.local"
 mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/artifact.lock"
@@ -44,7 +44,7 @@ bank_helper="$repo_root/scripts/exam_bank_backup.py"
 : "${RESTIC_PASSWORD_FILE:?restic password file required}"
 command -v restic >/dev/null || { echo 'restic not installed' >&2; exit 1; }
 
-# A missing attachment root is a failed joint backup, never a DB-only success.
+
 attachments_requested="${ATTACHMENTS_DIR:-${SHUTONG_ATTACHMENTS_DIR:-/media/xc/backup_ext4/pageboy-home/production/data/attachments}}"
 attachments_dir="$(cd "$attachments_requested" 2>/dev/null && pwd)" || {
   echo 'REFUSED: attachment directory missing or inaccessible' >&2; exit 1;
@@ -53,7 +53,7 @@ if [[ -n "${SHUTONG_ATTACHMENTS_DIR:-}" ]]; then
   mounted_dir="$(cd "$SHUTONG_ATTACHMENTS_DIR" 2>/dev/null && pwd)" || exit 1
   [[ "$mounted_dir" == "$attachments_dir" ]] || { echo 'REFUSED: attachment roots disagree' >&2; exit 1; }
 fi
-# Accept the current nested layout for the pre-migration backup, or the new sibling layout.
+
 legacy_school_exams_dir="$attachments_dir/school-exams"
 separate_school_exams_requested="$(dirname "$attachments_dir")/school-exams"
 if [[ -d "$separate_school_exams_requested" && ! -L "$separate_school_exams_requested" && ! -e "$legacy_school_exams_dir" && ! -L "$legacy_school_exams_dir" ]]; then
@@ -67,7 +67,7 @@ elif [[ -d "$legacy_school_exams_dir" && ! -L "$legacy_school_exams_dir" && ! -e
 else
   echo 'REFUSED: school-exams roots are missing, linked, or ambiguous' >&2; exit 1
 fi
-# The new corpus remains a sibling of the legacy attachment root.
+
 bank_dir="${SHUTONG_EXAM_BANK_DIR:-$(dirname "$attachments_dir")/exam_bank_2018_2025}"
 [[ "$bank_dir" == "$(dirname "$attachments_dir")/exam_bank_2018_2025" ]] || { echo 'REFUSED: corpus root must be an attachment sibling' >&2; exit 1; }
 configured_bank_pin="${SHUTONG_EXAM_BANK_MANIFEST_SHA256:-}"
@@ -96,7 +96,7 @@ api_identity() {
   if [[ "$school_exams_layout" == separate ]]; then
     python3 "$helper" mount "$mounts" "$school_exams_dir" /var/lib/shutong/school-exams || return 1
   fi
-  # Read only the relevant env keys from the running API; no secret dump.
+
   local live_pin live_bank_dir bank_mode
   live_pin="$(compose_db exec -T api python -c 'import os; print(os.getenv("SHUTONG_EXAM_BANK_MANIFEST_SHA256", ""))')" || return 1
   live_bank_dir="$(compose_db exec -T api python -c 'import os; print(os.getenv("SHUTONG_EXAM_BANK_DIR", ""))')" || return 1
@@ -106,7 +106,7 @@ api_identity() {
     bank_mode=active
     python3 "$bank_helper" mount "$mounts" "$bank_dir" active || return 1
   elif [[ -n "$configured_bank_pin" ]]; then
-    # Pre-release snapshot: old API has no mount or pin; capture staged corpus as well as legacy bytes.
+
     [[ "$configured_bank_pin" =~ ^[0-9a-f]{64}$ && -z "$live_bank_dir" ]] || return 1
     bank_mode=staged
     python3 "$bank_helper" mount "$mounts" "$bank_dir" staged || return 1
@@ -115,7 +115,7 @@ api_identity() {
     python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert not any(str(m.get("Destination", "")).startswith("/var/lib/shutong/exam_bank_2018_2025") for m in d)' "$mounts" || return 1
   fi
   printf 'exam_bank_mode=%s\nexam_bank_pin=%s\n' "$bank_mode" "$configured_bank_pin"
-  # The old 0022 runtime predates relative-path storage; the new runtime must use the covered root.
+
   if [[ "$migration_revision" != 0022 ]]; then
     [[ "$(compose_db exec -T api printenv SHUTONG_SCHOOL_EXAMS_DIR)" == "$school_exams_container_dir" ]] || {
       echo 'REFUSED: school archive container path mismatch' >&2; return 1;
@@ -159,12 +159,12 @@ BANKSQL
   compose_db exec -T db sh -c 'exec psql -X -w -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$1"' _ "$query"
 }
 if [[ -n "$bank_pin" ]]; then bank_refs_before="$(read_bank_refs)"; fi
-# A consistent pg_dump snapshot (custom format) from the compose db service.
+
 docker compose --env-file "$ENV_FILE" -f compose.yaml exec -T db sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$work/postgres.dump"
 test -s "$work/postgres.dump"
 [[ "$(read_revision)" == "$migration_revision" ]] || { echo 'REFUSED: database revision changed during dump' >&2; exit 1; }
 
-# A changing/unreadable attachment tree makes tar fail under set -e.
+
 if [[ "$school_exams_layout" == separate ]]; then
   archive_result="$(python3 "$helper" attachments "$attachments_dir" "$school_exams_dir" "$work/attachments.tar.gz")"
   [[ "$archive_result" == "ATTACHMENT_ARCHIVE_FILES=$attachment_count" ]] || {
@@ -202,7 +202,7 @@ if [[ -n "$bank_pin" ]]; then checksum_files+=(exam-bank.tar.gz); fi
 ( cd "$work" && sha256sum "${checksum_files[@]}" > SHA256SUMS )
 python3 "$helper" verify "$work"
 [[ "$(read_refs)" == "$refs_before" ]] || { echo 'REFUSED: attachment references changed during backup' >&2; exit 1; }
-# Deliberately retain and verify all legacy copies until a separately authorized cleanup.
+
 printf '%s\n' "$refs_before" | python3 "$helper" refs "$work/attachments.tar.gz"
 if [[ -n "$bank_pin" ]]; then
   [[ "$(read_bank_refs)" == "$bank_refs_before" ]] || { echo 'REFUSED: corpus database references changed' >&2; exit 1; }
@@ -210,7 +210,7 @@ if [[ -n "$bank_pin" ]]; then
   [[ "$(api_identity)" == "$api_before" ]] || { echo 'REFUSED: corpus API changed during backup' >&2; exit 1; }
 fi
 
-# Backup and verify the specific snapshot; destructive retention is separate maintenance.
+
 restic backup "$work" --tag shutong-foundation --json > "$work.restic.json"
 snapshot_id="$(python3 - "$work.restic.json" <<'PYJSON'
 import json, re, sys
@@ -224,12 +224,12 @@ PYJSON
 restic check
 restic snapshots --json "$snapshot_id" | python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if len(s)==1 and s[0]["id"].startswith(sys.argv[1]) and "shutong-foundation" in s[0].get("tags", []) else "snapshot not confirmed")' "$snapshot_id"
 printf 'BACKUP_SNAPSHOT_OK=%s\n' "$snapshot_id"
-# AC-OPS-02 告警挂钩：成功才 push，Kuma 侧按静默超时告警；推送失败不判备份失败。
+
 if [[ -n "${KUMA_PUSH_URL:-}" ]]; then
   curl -fsS --max-time 10 "${KUMA_PUSH_URL}" >/dev/null \
     || echo 'WARNING: Kuma push failed (备份本身有效，但告警通道可能感知不到本次成功)' >&2
 fi
-# healthchecks.io dead-man's switch（AC-OPS-02 首选通道）：成功 ping；>period+grace 静默即邮件告警。
+
 if [[ -n "${HEALTHCHECKS_PING_URL:-}" ]]; then
   curl -fsS --max-time 10 "${HEALTHCHECKS_PING_URL}" >/dev/null \
     || echo 'WARNING: healthchecks.io ping failed (备份本身有效，但 dead-man switch 可能感知不到本次成功)' >&2

@@ -307,7 +307,7 @@ async function createSource() {
 
 <template>
   <div class="admin-workspace">
-    <!-- 顶部信息汇总卡（与知识点审核工作台同款紧凑摘要条） -->
+
     <div class="slim-tool-bar" role="region" aria-label="题库工作台总览">
       <div class="slim-tool-main">
         <div class="slim-tool-title-row">
@@ -348,7 +348,7 @@ async function createSource() {
       </div>
     </div>
 
-    <!-- 四阶段分组子 Tab 导航 -->
+
     <StageTabStrip
       :groups="ledgerStages"
       :model-value="activeSubTab"
@@ -357,7 +357,7 @@ async function createSource() {
       @update:model-value="setSubTab($event as LedgerSubTab)"
     />
 
-    <!-- 阶段 1：题源与来源审核（方式 A 严格锁步单卡） -->
+
     <div
       v-if="activeSubTab === 'sources'"
       id="ledger-panel-sources"
@@ -381,7 +381,7 @@ async function createSource() {
           </button>
         </template>
 
-        <!-- 第 1 步：选定或新建题源 -->
+
         <template #step-pick>
           <section class="card" aria-label="题源台账">
             <div class="card-head">
@@ -516,7 +516,7 @@ async function createSource() {
           </section>
         </template>
 
-        <!-- 第 2 步：题源概览与顺序防返工核查 -->
+
         <template #step-detail>
           <section v-if="selected" ref="detailPaneRef" :key="selected.id" class="card source-overview-card" aria-label="当前题源详情">
             <div class="card-head">
@@ -609,7 +609,7 @@ async function createSource() {
           </section>
         </template>
 
-        <!-- 第 3 步：来源人工审核 -->
+
         <template #step-review>
           <div v-if="selected" :key="`review-${selected.id}`">
             <SourceReviewCard
@@ -646,7 +646,7 @@ async function createSource() {
       </StepFlowWorkspace>
     </div>
 
-    <!-- 阶段 2：附件解析与录入 -->
+
     <div
       v-else-if="activeSubTab === 'attachments'"
       id="ledger-panel-attachments"
@@ -698,7 +698,7 @@ async function createSource() {
       </section>
     </div>
 
-    <!-- 阶段 3：题目审核与发布 -->
+
     <div
       v-else-if="activeSubTab === 'versions'"
       id="ledger-panel-versions"
@@ -751,7 +751,7 @@ async function createSource() {
       </section>
     </div>
 
-    <!-- 阶段 4：题库余量盘点 -->
+
     <div
       v-else
       id="ledger-panel-health"

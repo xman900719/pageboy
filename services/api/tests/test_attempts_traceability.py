@@ -74,7 +74,7 @@ def test_attempts_list_reports_origins_and_self_assessment(client, admin_auth, s
                            headers=student_auth, json={'self_earned_points': 2})
     assert assessed.status_code == 201
 
-    # 他者作答行用于 owner 范围断言：列表绝不混入非本人的评分来源记录。
+
     with database() as db:
         question_id = db.scalar(select(m.QuestionVersion.question_id).where(m.QuestionVersion.id == single))
         foreign_exposure = m.Exposure(learner_id='someone-else', question_id=question_id,

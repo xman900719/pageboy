@@ -47,9 +47,9 @@ SUBJECT_META: dict[str, dict[str, str]] = {
     },
 }
 
-# 北京市中考全科教研专家针对各学科节点的专项命题定位与教学诊断意见
+
 BEIJING_ZHONGKAO_EXPERT_NOTES: dict[str, str] = {
-    # 数学（48 节点）
+
     "math_cand.num_alg": "统摄北京中考数学“数与代数”一级主干领域（占卷面分值约45%），覆盖第1–6、9–14、17–21、22、26题，诊断核心在于运算能力、符号意识与函数模型观念。",
     "math_cand.num_alg.num_expr": "对应北京中考选择第2、4、6题，填空第9、10题及解答第17、19题，聚焦实数与代数式基础运算准确性，属于全卷零失分基石模块。",
     "math_cand.num.rational": "北京中考高频必考基础点（常考选择第2题科学记数法/数轴绝对值相反数、第17题实数混合运算），重点诊断负号处理、绝对值化简与乘方符号规则。",
@@ -98,7 +98,7 @@ BEIJING_ZHONGKAO_EXPERT_NOTES: dict[str, str] = {
     "math_cand.comp_prac": "统摄北京中考数学“综合与实践”领域，体现北京中考重阅读理解、重数学建模、重现场探究的鲜明京派命题特色。",
     "math_cand.prac.project_modeling": "对应北京中考第15/16题（逻辑推理与优化策略建模）及第21/25题跨学科真实情境问题解决，诊断学生从现实情境抽象数学模型的能力。",
     "math_cand.prac.exploration_new_definition": "对应北京中考最具代表性的第27题（几何综合探究）与第28题（平面直角坐标系“新定义”压轴题，7分）：重点考查现场理解新概念、寻找临界位置（相切/过端点）与动态轨迹极值的核心数学素养。",
-    # 语文（25 节点）
+
     "chinese_cand.base_accumulation": "统摄北京中考语文第一部分“基础·运用”（约18–20分），依托首都文化、博物馆展览或校园主题活动真实情境，综合考查字音字形、成语、病句、标点、书法与情境表达。",
     "chinese_cand.base.phonetics": "北京中考“基础·运用”首道小题必考点：在文段语境中辨析多音字、形声字及习惯性误读字音（如翘舌音、前后鼻音与统编教材课下注释重点字音）。",
     "chinese_cand.base.character_orthography": "北京中考“基础·运用”必考点：结合汉字造字本义（形旁表意）在真实语境中辨析同音字、形近字并规范书写正楷字。",
@@ -124,7 +124,7 @@ BEIJING_ZHONGKAO_EXPERT_NOTES: dict[str, str] = {
     "chinese_cand.composition_expression": "统摄北京中考语文写作板块（大作文40分 + 情境微写作/名著读写结合），严格遵循方案A领域隔离，独立评估书面表达素养。",
     "chinese_cand.writing.composition_narrative": "北京中考大作文题目一（记叙文/写人叙事散文，40分）：考查中心立意、典型选材、结构详略布局、动作心理景物细节描摹与真情实感抒发。",
     "chinese_cand.writing.critical_micro_writing": "北京中考大作文题目二（议论性文章/跨时空想象作文）及情境化微写作（150–200字评论/感言/推荐语）：重点考查观点鲜明、逻辑严密与条理清晰的思辨表达能力。",
-    # 英语（28 节点）
+
     "english_cand.phonetics_vocab": "统摄北京中考英语听说机考语音语调与笔试完形填空、阅读理解中的词汇构词与短语语境运用。",
     "english_cand.vocab.formation": "对应《课标》三级词汇表（1600词+派生词）：在北京中考阅读理解词义猜测题、阅读表达与书面表达高阶用词中发挥关键支撑作用。",
     "english_cand.vocab.collocation_context": "北京中考笔试第二部分“完形填空”（8道题，每题1分，共8分）核心考点：在记叙文语篇中通过上下文情感线索、动作逻辑精准辨析名词、动词、形容词与副词。",
@@ -153,7 +153,7 @@ BEIJING_ZHONGKAO_EXPERT_NOTES: dict[str, str] = {
     "english_cand.reading.facts_inference": "对应北京中考笔试第三部分“阅读理解”（共13题，每题2分，共26分）：A篇信息匹配（3题）、B篇记叙文细节与情感推断（3题）、C篇科普说明文（3题）、D篇议论文主旨标题与作者态度深层推断（4题）。",
     "english_cand.reading.task_based": "对应北京中考笔试第四部分“阅读表达”（共4题，共10分：前3题各2分提取文章细节回答问题，第4题4分开放性思辨问答，要求观点明确并给出两条及以上支撑理由）。",
     "english_cand.writing.composition": "对应北京中考笔试第五部分“文段表达”（10分，二选一）：题目①通常为校园交际应用文（给外教/交换生写邮件邀请、建议或求助），题目②通常为围绕成长、责任、合作主题的观点论述。",
-    # 物理（34 节点）
+
     "physics_cand.matter": "统摄北京中考物理第一主题“物质”，覆盖物态变化、质量与密度及微观粒子模型，常考于单选题与实验探究题。",
     "physics_cand.matter.thermal_state": "北京中考物理单选题与实验题常考考点：六种物态变化辨析与吸放热判断、液体温度计读数及“探究水沸腾时温度变化特点 / 晶体熔化规律”实验表格图像分析。",
     "physics_cand.matter.density_prop": "北京中考物理实验解答题高频必考题：托盘天平调平与游码读数、量筒排水法测体积、利用 $\\rho=m/V$ 测固体/液体密度及特殊法测密度实验步骤补充与误差分析。",
@@ -229,7 +229,7 @@ def build_clause_backed_opinion(
             "exam_spec": "北京市初中学业水平考试命题规范",
         },
     )
-    subj_cn = meta["cn"]
+    meta["cn"]
     code = candidate["code"]
     name = candidate["name"]
     domain = candidate.get("domain", "")

@@ -10,12 +10,12 @@ from __future__ import annotations
 def build_english_data():
     source_id = "MOE-2022-ENGLISH"
     subject = "english"
-    stage = "stage4"  # Schema 学段代码 stage4，对应初中 7~9 年级（英语课标初中三级体系）
-    pdf_offset = 7  # 印刷第1页对应 PDF 物理第8页
+    stage = "stage4"
+    pdf_offset = 7
 
-    # 1. 英语课程标准初中三级与附录4全量条款集合 (覆盖六大要素：主题、语篇、语言知识、文化、技能、策略及学业质量标准，附录4语法项目独立采录)
+
     clauses = [
-        # --- 1. 主题范畴（初中三级要求）---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:theme_contexts:c01",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -30,7 +30,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.skills"]
         },
 
-        # --- 2. 语篇类型（表8 初中三级要求）---
+
         {
             "clause_id": "cs:english:2022:s4:reading:content_req:discourse_genre:c02",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -45,7 +45,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.skills"]
         },
 
-        # --- 3. 语言知识：语音知识（表9 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:phonetics:c03",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -60,7 +60,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.listening"]
         },
 
-        # --- 3. 语言知识：词汇知识（表10 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:vocab_formation:c04",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -88,7 +88,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.cloze.context"]
         },
 
-        # --- 3. 语言知识：语法知识总则（表11 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:grammar_general:c06",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -103,7 +103,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.grammar"]
         },
 
-        # --- 附录 4 语法项目表·词类项目（初中三级考查范围，严格分离自表11）---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:noun_grammar:c07",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -183,7 +183,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.grammar"]
         },
 
-        # --- 附录 4 语法项目表·谓语动词时态与语态 ---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:tense_present_past:c13",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -263,7 +263,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.grammar"]
         },
 
-        # --- 附录 4 语法项目表·句法结构与复合句 ---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:simple_sentences:c19",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -330,7 +330,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.syntax.attributive_clause"]
         },
 
-        # --- 3. 语言知识：语篇知识（表12 三级）与 语用知识（表13 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:reading:content_req:discourse_knowledge:c24",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -358,7 +358,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.listening"]
         },
 
-        # --- 4. 文化知识（表14 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:reading:content_req:culture_knowledge:c26",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -373,7 +373,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.skills"]
         },
 
-        # --- 5. 语言技能（表17~19 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:listening:content_req:skills_comprehension:c27",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "listening",
@@ -401,7 +401,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.writing.composition", "english.listening"]
         },
 
-        # --- 6. 学习策略（表20 三级）---
+
         {
             "clause_id": "cs:english:2022:s4:lang_usage:content_req:learning_strategies:c29",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "lang_usage",
@@ -416,7 +416,7 @@ def build_english_data():
             "review_status": "pending", "legacy_mappings": ["english.skills"]
         },
 
-        # --- 五、学业质量标准（表24 三级 7~9年级）---
+
         {
             "clause_id": "cs:english:2022:s4:reading:academic_req:english_eval:c30",
             "source_id": source_id, "subject": subject, "stage": stage, "domain": "reading",
@@ -432,12 +432,12 @@ def build_english_data():
         }
     ]
 
-    # 2. 英语初中候选知识点体系 (28 个节点，基于语言知识与技能体系独立推导，层级严密无环)
+
     def filter_clauses(cond):
         return [c["clause_id"] for c in clauses if cond(c)]
 
     candidates = [
-        # 一级领域 1：语言知识·语音与词汇
+
         {
             "code": "english_cand.phonetics_vocab",
             "name": "语音与词汇知识",
@@ -466,7 +466,7 @@ def build_english_data():
             "legacy_mappings": ["english.cloze.context"]
         },
 
-        # 一级领域 2：语言知识·语法（词法体系）
+
         {
             "code": "english_cand.morphology",
             "name": "语法知识·词法",
@@ -542,7 +542,7 @@ def build_english_data():
             "legacy_mappings": ["english.grammar"]
         },
 
-        # 一级领域 3：语言知识·语法（动词系统）
+
         {
             "code": "english_cand.verb_system",
             "name": "语法知识·动词时态与语态",
@@ -615,7 +615,7 @@ def build_english_data():
             "legacy_mappings": ["english.grammar"]
         },
 
-        # 一级领域 4：语言知识·语法（句法与复合句）
+
         {
             "code": "english_cand.syntax_system",
             "name": "语法知识·句法与复合句",
@@ -684,7 +684,7 @@ def build_english_data():
             "legacy_mappings": ["english.syntax.attributive_clause"]
         },
 
-        # 一级领域 5：语言技能与综合素养
+
         {
             "code": "english_cand.skills_comprehension",
             "name": "语言技能与语篇综合素养",
@@ -760,7 +760,7 @@ def build_english_data():
         }
     ]
 
-    # 3. 存量 18 个英语旧节点映射契约 (严格映射至新候选体系，详细演进理由与历史兼容保障)
+
     legacy_mappings = [
         {
             "legacy_code": "english.grammar",

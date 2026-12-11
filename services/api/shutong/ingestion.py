@@ -50,7 +50,7 @@ def source_details(source_id: str, owner: str = Depends(require_admin), db: Sess
     reviews = db.scalars(select(m.SourceReview).where(m.SourceReview.source_document_id == source_id).order_by(m.SourceReview.created_at, m.SourceReview.id)).all()
     attachments = db.scalars(select(m.SourceAttachment).where(m.SourceAttachment.source_document_id == source_id, m.SourceAttachment.owner_id == owner).order_by(m.SourceAttachment.created_at, m.SourceAttachment.id)).all()
     source_info = {name: getattr(source, name) for name in SourceIn.model_fields}
-    # 老记录的来源级哈希可能只是人工输入，不能作为原件存在的证据。
+
     source_info["sha256"] = attachments[0].sha256 if attachments else None
     return {"id": source.id, "source": source_info,
             "reviews": [review_data(review) for review in reviews], "attachments": [attachment_data(db, item) for item in attachments]}
@@ -95,7 +95,7 @@ def save_attachment(db, source_id, owner, filename, media_type, data, expected_s
     digest = sha256(data).hexdigest()
     if expected_sha256 is not None and expected_sha256 != digest:
         raise HTTPException(422, detail="UPLOAD_HASH_MISMATCH")
-    # 来源级 SHA256 锚定首次上传的文件。后续音频、图片等补充附件不能覆写它。
+
     first_attachment = db.scalars(select(m.SourceAttachment).where(
         m.SourceAttachment.source_document_id == source.id).order_by(
         m.SourceAttachment.created_at, m.SourceAttachment.id).limit(1)).first()
@@ -104,7 +104,7 @@ def save_attachment(db, source_id, owner, filename, media_type, data, expected_s
         key = files.write_blob(data)
         attachment = m.SourceAttachment(source_document_id=source.id, owner_id=owner, filename=filename,
                                         media_type=media_type, sha256=digest, byte_size=len(data), storage_key=key)
-        # 旧记录如有未经原件核对的手填哈希，以已有附件的服务端哈希校正。
+
         source.sha256 = first_attachment.sha256 if first_attachment is not None else digest
         source.verified = False
         db.add(attachment)
@@ -156,7 +156,7 @@ def parse_attachment(attachment_id: str, owner: str = Depends(require_admin), db
     if attachment.status == "confirmed":
         raise HTTPException(409, detail="IMPORT_ALREADY_CONFIRMED")
     if attachment.media_type.startswith("audio/"):
-        # 音频不跑 pdftotext/tesseract（无转写）：直接转人工录入，走既有 confirm-import（ST-007 §2）。
+
         text, version = None, None
     else:
         text, version = files.parse_text(data, attachment.media_type)

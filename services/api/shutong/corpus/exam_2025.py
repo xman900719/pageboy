@@ -591,6 +591,6 @@ EXAM_2025_PAPERS: list[dict] = [
     },
 ]
 
-# 2018-2023 年与 2025 年全部北京中考四科真题合集（共 7 年 × 4 科 = 28 套试卷）
+
 ALL_EXAM_PAPERS: list[dict] = EXAM_2018_2023_PAPERS + EXAM_2025_PAPERS
 

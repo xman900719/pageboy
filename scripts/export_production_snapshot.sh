@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Owner only: stream a read-only export; never alter production files or services.
+
 set -euo pipefail
 umask 077
 transfer_dir=''

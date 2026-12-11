@@ -122,7 +122,7 @@ def revise_node(node_id: str, p: NodeVersionIn, db: Session = Depends(get_db)):
     if node.status != "active":
         raise HTTPException(409, detail="NODE_NOT_ACTIVE")
     
-    # 若提供了 parent_code，处理父节点变更与合法性、环路检查
+
     parent_code_snap = None
     if p.parent_code is not None:
         if p.parent_code == "" or p.parent_code.upper() in ["ROOT", "NONE"]:
@@ -132,7 +132,7 @@ def revise_node(node_id: str, p: NodeVersionIn, db: Session = Depends(get_db)):
             parent = db.scalar(select(m.KnowledgeNode).where(m.KnowledgeNode.code == p.parent_code))
             if parent is None or parent.subject != node.subject or parent.status != "active":
                 raise HTTPException(422, detail="PARENT_INVALID")
-            # 环路检测：自父节点向上回溯，不得经过 node 本身
+
             curr = parent
             visited = {node.id}
             while curr:
@@ -212,7 +212,7 @@ def deprecate_node(node_id: str, merged_into: str | None = None, db: Session = D
         node.status = "merged"
     else:
         node.status = "deprecated"
-    db.commit()  # 既有关联行保持原 node_version，不被改写
+    db.commit()
     return {"id": node.id, "status": node.status}
 
 
@@ -262,20 +262,20 @@ def add_erratum(version_id: str, p: ErratumIn, db: Session = Depends(get_db)):
         raise HTTPException(404, detail="version not found")
     row = m.Erratum(question_version_id=version_id, note=p.note)
     db.add(row); db.commit()
-    return {"id": row.id}  # 勘误只追加，原题内容不变
+    return {"id": row.id}
 
 
 @router.get("/coverage")
 def coverage(year_from: int = 2018, year_to: int = 2026, db: Session = Depends(get_db)):
     docs = []
     for s in db.scalars(select(m.SourceDocument).where(m.SourceDocument.source_class == "official_exam", m.SourceDocument.exam_year.is_not(None))):
-        # 采录进度按逻辑题去重；草稿题仍属于已采录题，不等于审核通过。
+
         count = db.scalar(
             select(func.count(func.distinct(m.Question.id)))
             .join(m.QuestionVersion, m.QuestionVersion.question_id == m.Question.id)
             .where(m.Question.source_document_id == s.id)
         )
-        # 存在经人工审核的已发布版本才算质量审核通过；新草稿不覆盖旧发布版。
+
         reviewed_count = db.scalar(
             select(func.count(func.distinct(m.Question.id)))
             .join(m.QuestionVersion, m.QuestionVersion.question_id == m.Question.id)
@@ -285,7 +285,7 @@ def coverage(year_from: int = 2018, year_to: int = 2026, db: Session = Depends(g
                 m.QuestionVersion.reviewed_by_human.is_(True),
             )
         )
-        # 重复原件检测只使用服务端上传生成的附件哈希，不使用历史手填的来源哈希。
+
         first_hash = db.scalar(
             select(m.SourceAttachment.sha256)
             .where(m.SourceAttachment.source_document_id == s.id)
@@ -349,7 +349,7 @@ def _official_rows(db: Session, subject: str) -> list[dict]:
 
 @router.post("/research/runs", status_code=201)
 def run_research(p: RunIn, db: Session = Depends(get_db)):
-    # 整份研究报告统一时点：目标年及其后的真题不得进入回测或统计。
+
     rows = [r for r in _official_rows(db, p.subject) if r["year"] < p.target_year]
     stats = statistics(rows, p.target_year)
     output = {"statistics": stats, "prediction": predict(rows, p.target_year), "backtest": backtest(rows),
@@ -420,7 +420,7 @@ def list_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
     with open(cand_file, "r", encoding="utf-8") as f:
         contract_candidates = json.load(f)
 
-    # 查询数据库中该学科已存在的所有候选节点 (仅匹配 {subject}_cand.*)
+
     prefix = f"{subject}_cand."
     db_nodes = db.scalars(
         select(m.KnowledgeNode)
@@ -459,7 +459,7 @@ def list_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
                 "is_seeded": True
             })
         else:
-            # 尚未初始化入库的候选节点，按契约默认展示（保持 pending 与未入库状态）
+
             res.append({
                 "id": None,
                 "code": code,
@@ -513,7 +513,7 @@ def seed_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
     deprecated = 0
     prefix = f"{subject}_cand."
 
-    # 1. 查询该学科所有前缀为 {subject}_cand. 的存量节点（含 active 与 deprecated）
+
     db_nodes = db.scalars(
         select(m.KnowledgeNode).where(
             m.KnowledgeNode.subject == subject,
@@ -522,14 +522,14 @@ def seed_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
     ).all()
     code_to_node = {n.code: n for n in db_nodes}
 
-    # 2. 安全废弃：凡在 DB 中但不在当前候选契约中的节点，安全置为 deprecated
+
     for n in db_nodes:
         if n.code not in expected_cands:
             if n.status != "deprecated":
                 n.status = "deprecated"
                 deprecated += 1
 
-    # 3. 创建新节点或重新激活已被 deprecated 的契约节点，并同步选学标记（TASK-ENG-ELEC-02）
+
     reactivated_codes: set[str] = set()
     for c in cands_sorted:
         code = c["code"]
@@ -548,7 +548,7 @@ def seed_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
             if bool(node.is_elective) != is_elec:
                 node.is_elective = is_elec
 
-    # 4. 维护父节点层级关系，并执行学科归属、孤儿与环路安全检查
+
     parent_changes: dict[str, str | None] = {}
     for c in cands_sorted:
         code = c["code"]
@@ -559,7 +559,7 @@ def seed_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
             parent_node = code_to_node.get(parent_code)
             if not parent_node or parent_node.subject != subject or parent_node.status != "active":
                 raise HTTPException(400, detail=f"候选节点 {code} 的父节点 {parent_code} 无效或不属于本学科。")
-            # 环路检测：自父节点向上回溯，不得经过 node 本身
+
             curr = parent_node
             visited = {node.id}
             while curr:
@@ -572,7 +572,7 @@ def seed_candidate_nodes(subject: Subject = "math", db: Session = Depends(get_db
         if node.parent_id != expected_parent_id:
             parent_changes[code] = expected_parent_id
 
-    # 5. 版本检查与审计修订（F01/F02 规则）：
+
     for c in cands_sorted:
         code = c["code"]
         node = code_to_node[code]
@@ -732,17 +732,16 @@ def batch_review_nodes(p: BatchNodeReviewIn, db: Session = Depends(get_db)):
 def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, datetime]:
     """Build a release snapshot after the existing full publication gate; no writes."""
     from datetime import datetime, timezone
-    from pathlib import Path
     import json
 
-    # 1. 读取权威候选知识点契约、官方条款全集契约与官方来源元数据契约（P0-04）
+
     cand_file = _repo_path(f"contracts/{p.subject}_knowledge_taxonomy_candidate.json")
     if not cand_file.is_file():
         raise HTTPException(400, detail=f"未找到学科 {p.subject} 的权威候选知识体系契约文件。")
     with open(cand_file, "r", encoding="utf-8") as f:
         expected_candidates = json.load(f)
 
-    # 载入官方来源全集元数据 (curriculum_sources.json)
+
     sources_file = _repo_path("contracts/curriculum_sources.json")
     if not sources_file.is_file():
         raise HTTPException(500, detail="未找到官方课标来源总目录 contracts/curriculum_sources.json")
@@ -750,7 +749,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
         all_sources = json.load(f)
     sources_by_id = {s["source_id"]: s for s in all_sources}
 
-    # 载入本学科官方课程标准条款全集契约
+
     clauses_file = _repo_path(f"contracts/curriculum_clauses_{p.subject}.json")
     if not clauses_file.is_file():
         raise HTTPException(400, detail=f"未找到学科 {p.subject} 的官方课标条款全集契约文件。")
@@ -765,12 +764,12 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
             raise HTTPException(500, detail=f"官方条款 {cid} 关联了无效或跨学科来源 {sid}。")
         clause_to_source[cid] = sid
 
-    valid_clause_ids = set(clause_to_source.keys())
+    set(clause_to_source.keys())
 
     expected_codes = {c["code"] for c in expected_candidates}
     expected_count = len(expected_codes)
 
-    # 2. 查询 DB 中的节点，严格区分新候选节点 (如 math_cand.*) 与历史兼容节点 (math.*)
+
     prefix = f"{p.subject}_cand."
     cand_nodes = db.scalars(
         select(m.KnowledgeNode)
@@ -781,14 +780,14 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
         )
     ).all()
 
-    # 负例门禁 1：若无任何新候选节点（例如仅存在旧 24 个 math.* 节点），必须直接拒绝发布
+
     if not cand_nodes:
         raise HTTPException(
             status_code=400,
             detail=f"未检测到任何 {p.subject} 新候选知识点（{prefix}*），历史兼容考点不能独立满足新版发布条件。必须初始化并全量审核通过本次定义的完整候选体系（共 {expected_count} 个节点）。"
         )
 
-    # 负例门禁 2：缺少任一候选节点，必须拒绝发布
+
     db_codes = {n.code for n in cand_nodes}
     missing_codes = expected_codes - db_codes
     if missing_codes:
@@ -798,7 +797,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
             detail=f"候选知识体系节点不完整：缺少 {len(missing_codes)} 个必要候选节点（缺失示例: {missing_sample}，当前 {len(cand_nodes)}/{expected_count}），禁止发布正式版本。"
         )
 
-    # 负例门禁 3：包含契约之外的额外活跃候选节点，必须拒绝发布 (F02/B02)
+
     extra_codes = db_codes - expected_codes
     if extra_codes:
         extra_sample = sorted(list(extra_codes))[:3]
@@ -807,7 +806,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
             detail=f"检测到契约定义之外的额外活跃候选节点（共 {len(extra_codes)} 个额外节点，示例: {extra_sample}），发布候选集合必须与获准契约完全一致，禁止发布正式版本。"
         )
 
-    # 严格集合全等断言：actual_codes == expected_codes
+
     if db_codes != expected_codes:
         raise HTTPException(
             status_code=400,
@@ -816,7 +815,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
 
     expected_cand_map = {c["code"]: c for c in expected_candidates}
 
-    # 3. 逐项审核状态、审核证据与来源条款有效性（加固来源全集校验 P0-04）
+
     unapproved = []
     empty_source_errors = []
     invalid_clauses_errors = []
@@ -834,11 +833,11 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
             })
             continue
 
-        # 检查审核证据完备性（reviewer_id, review_opinion, reviewed_at）
+
         if not ver.reviewer_id or not ver.reviewer_id.strip() or not ver.review_opinion or not ver.review_opinion.strip() or not ver.reviewed_at:
             missing_evidence_errors.append(f"节点 {n.code} 缺乏完整的人工审核证据（审核人/意见/时间缺失）")
 
-        # 检查来源条款非空与有效性 (P0-04 / F02 / B03)
+
         cids = ver.source_clause_ids or []
         if not cids:
             raise HTTPException(
@@ -859,7 +858,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
                 )
             referenced_source_ids.add(sid)
 
-        # F03-B: 候选内容与当前契约强校验（任何候选版本，包括人工修订版本，发布时都必须符合当前有效候选契约）
+
         c_item = expected_cand_map.get(n.code)
         if not c_item:
             raise HTTPException(400, detail=f"候选节点 {n.code} 在当前契约中不存在。")
@@ -940,8 +939,8 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
 
     sorted_sources = sorted(list(referenced_source_ids))
 
-    # F03-A: 官方课标来源真实性与元数据健全性强核验 (Fail-closed 门禁)
-    # 1. 优先核验所有引用的官方课标来源元数据契约完整性（格式先验）
+
+
     for sid in sorted_sources:
         meta = sources_by_id[sid]
         vtag = meta.get("version_tag")
@@ -951,7 +950,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
         if not fsha or not isinstance(fsha, str) or len(fsha) != 64 or not all(c in "0123456789abcdefABCDEF" for c in fsha):
             raise HTTPException(400, detail=f"官方课标来源 {sid} 的 file_sha256 并非有效的 64 位 SHA256 哈希字符串。")
 
-    # 2. 定位官方课标原件目录并逐一核验物理文件 (Fail-closed: 找不到原件或哈希不匹配坚决拒绝发布)
+
     import hashlib
     pdf_dir = curriculum_standards_dir()
     if not pdf_dir.is_dir():
@@ -964,7 +963,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
         meta = sources_by_id[sid]
         fsha = meta.get("file_sha256")
 
-        # 定位对应的权威原件 PDF 文件 (Fail-closed: 找不到原件坚决拒绝发布)
+
         target_pdf = None
         subj_name = meta.get("subject", p.subject)
         for cand_name in [
@@ -996,7 +995,7 @@ def validate_taxonomy_release(p: TaxonomyReleaseIn, db: Session) -> tuple[dict, 
         with open(target_pdf, "rb") as pf:
             actual_hash = hashlib.sha256(pf.read()).hexdigest()
 
-        # 测试环境下支持轻量合成课标标记（当且仅当显式设置 SHUTONG_ALLOW_SYNTHETIC_STANDARDS=1 且文件小于 1024 字节）
+
         if os.getenv("SHUTONG_ALLOW_SYNTHETIC_STANDARDS") == "1" and actual_size < 1024:
             try:
                 with open(target_pdf, "r", encoding="utf-8", errors="ignore") as pf_txt:
@@ -1087,7 +1086,7 @@ def list_taxonomy_releases(subject: Subject | None = None, db: Session = Depends
     releases = db.scalars(stmt).all()
 
     def _snapshot_total_nodes(snap: object) -> int:
-        # 兼容字典型标准快照与旧版列表型快照，避免查询发布记录时触发 500 异常
+
         if isinstance(snap, dict):
             return int(snap.get("total_nodes", len(snap.get("nodes", []))))
         if isinstance(snap, list):

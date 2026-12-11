@@ -53,7 +53,7 @@ def test_three_subjects_curriculum_clauses_completeness_and_schema():
             assert cid not in clause_ids, f"[{subj}] 存在重复 clause_id: {cid}"
             clause_ids.add(cid)
 
-            # 字段业务规则
+
             assert c["subject"] == subj
             assert c["stage"] == "stage4"
             assert c["pdf_page"] >= c["print_page"], f"[{subj}] PDF 页码必须 >= 书籍印刷页码: {cid}"
@@ -92,7 +92,7 @@ def test_three_subjects_candidate_taxonomy_coverage_and_bidirectional_traceabili
 
 def test_legacy_57_nodes_mapping_and_historical_protection():
     """3. 校验存量 57 个旧节点（语文 18、英语 18、物理 21）映射审计与 81 静态考点只读保护。"""
-    # 存量 81 个考点树零修改断言
+
     total_static_nodes = sum(len(v) for v in TAXONOMY.values())
     assert total_static_nodes == 81, f"存量考点总数必须为 81，实际 {total_static_nodes}"
     assert len(TAXONOMY["chinese"]) == 18, "语文存量考点应为 18 个"
@@ -119,7 +119,7 @@ def test_legacy_57_nodes_mapping_and_historical_protection():
             assert len(item["mapping_reason"]) >= 5
             assert len(item["compatibility_assurance"]) >= 5
 
-        # 与 TAXONOMY 静态定义完全一一对应
+
         expected_static_codes = {n["code"] for n in TAXONOMY[subj]}
         assert legacy_codes_in_file == expected_static_codes, f"[{subj}] 映射文件中的旧考点与 TAXONOMY 静态定义不一致"
 
@@ -127,7 +127,7 @@ def test_legacy_57_nodes_mapping_and_historical_protection():
 def test_admin_knowledge_api_multi_subject_clauses_and_mappings(client, admin_auth):
     """4. 校验 /api/admin/knowledge/clauses 与 /legacy-mapping 跨学科参数化与数据隔离。"""
     for subj in ["chinese", "english", "physics", "math"]:
-        # 1. 条款读取
+
         resp = client.get(f"/api/admin/knowledge/clauses?subject={subj}", headers=admin_auth)
         assert resp.status_code == 200
         clauses = resp.json()
@@ -135,7 +135,7 @@ def test_admin_knowledge_api_multi_subject_clauses_and_mappings(client, admin_au
         for c in clauses:
             assert c["subject"] == subj, f"[{subj}] 条款查询返回了其他学科数据: {c.get('subject')}"
 
-        # 2. 新旧映射读取
+
         resp_m = client.get(f"/api/admin/knowledge/legacy-mapping?subject={subj}", headers=admin_auth)
         assert resp_m.status_code == 200
         m_data = resp_m.json()
@@ -146,7 +146,7 @@ def test_admin_knowledge_api_multi_subject_clauses_and_mappings(client, admin_au
 def test_admin_knowledge_candidates_isolation_and_seeding(client, admin_auth):
     """5. 校验候选知识体系查询隔离、种子初始化与契约同步。"""
     for subj in ["chinese", "english", "physics"]:
-        # 未入库时查询：返回契约节点，is_seeded=False, review_status=pending
+
         resp = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth)
         assert resp.status_code == 200
         cands = resp.json()
@@ -156,7 +156,7 @@ def test_admin_knowledge_candidates_isolation_and_seeding(client, admin_auth):
             assert c["is_seeded"] is False
             assert c["review_status"] == "pending"
 
-        # 执行初始化种子入库
+
         seed_resp = client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
         assert seed_resp.status_code == 201
         seed_data = seed_resp.json()
@@ -164,7 +164,7 @@ def test_admin_knowledge_candidates_isolation_and_seeding(client, admin_auth):
         assert seed_data["seeded_count"] == len(cands)
         assert seed_data["revised_count"] == 0
 
-        # 入库后再次查询：is_seeded=True, id 不为空
+
         resp_after = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth)
         cands_after = resp_after.json()
         assert len(cands_after) == len(cands)
@@ -173,7 +173,7 @@ def test_admin_knowledge_candidates_isolation_and_seeding(client, admin_auth):
             assert c["id"] is not None
             assert c["review_status"] == "pending"
 
-        # 再次执行种子入库：保持幂等
+
         seed_idem = client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
         assert seed_idem.status_code == 201
         assert seed_idem.json()["seeded_count"] == 0
@@ -184,7 +184,7 @@ def test_three_subjects_release_gate_negative_enforcement(client, admin_auth):
     """6. 校验三科正式发布强门禁（未初始化被拒、未审核被拒、缺证据被拒）。"""
     for subj in ["chinese", "english", "physics"]:
         version = f"{subj}-test-v1.0"
-        # 负例 1：未初始化任何候选节点时发布 -> 400
+
         resp1 = client.post("/api/admin/knowledge/releases", json={
             "subject": subj,
             "release_version": version,
@@ -194,10 +194,10 @@ def test_three_subjects_release_gate_negative_enforcement(client, admin_auth):
         assert resp1.status_code == 400
         assert f"未检测到任何 {subj} 新候选知识点" in resp1.json()["detail"]
 
-        # 初始化候选节点入库
+
         client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
 
-        # 负例 2：节点全量处于 pending 状态 -> 400
+
         resp2 = client.post("/api/admin/knowledge/releases", json={
             "subject": subj,
             "release_version": version,
@@ -210,23 +210,23 @@ def test_three_subjects_release_gate_negative_enforcement(client, admin_auth):
 
 def test_three_subjects_positive_review_and_release_lifecycle(client, admin_auth):
     """7. 隔离正例全流程：全量候选审核通过 -> 发布正式版本 -> 生成历史快照 -> 跨学科版本号隔离。"""
-    # 分别测试语文与物理两科正向发布
+
     for subj in ["chinese", "physics"]:
-        # 1. 种子入库
+
         client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
         cands = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth).json()
 
-        # 2. 纯 API 逐项实名审核通过
+
         for c in cands:
             node_id = c["id"]
             rev_resp = client.post(f"/api/admin/knowledge/nodes/{node_id}/review", json={
                 "reviewer_id": f"prof_{subj}_expert",
                 "review_status": "approved",
-                "review_opinion": f"经认真研核教育部2022课标，该考点划分与初中第四学段内容要求完全一致，准予通过。"
+                "review_opinion": "经认真研核教育部2022课标，该考点划分与初中第四学段内容要求完全一致，准予通过。"
             }, headers=admin_auth)
             assert rev_resp.status_code == 200
 
-        # 3. 正式发布
+
         release_ver = f"{subj}-v2022.1.0-official-test"
         pub_resp = client.post("/api/admin/knowledge/releases", json={
             "subject": subj,
@@ -240,11 +240,11 @@ def test_three_subjects_positive_review_and_release_lifecycle(client, admin_auth
         assert pub_data["status"] == "published"
         assert pub_data["total_nodes"] == len(cands)
 
-        # 4. 查询发布记录
+
         rel_list = client.get(f"/api/admin/knowledge/releases?subject={subj}", headers=admin_auth).json()
         assert any(r["release_version"] == release_ver for r in rel_list)
 
-        # 5. 校验 P0-04 发布快照必须包含完整来源全集元数据与来源 ID 清单
+
         published_release = next(r for r in rel_list if r["release_version"] == release_ver)
         assert published_release["status"] == "published"
         assert published_release["total_nodes"] == len(cands)
@@ -255,11 +255,11 @@ def test_three_subjects_positive_review_and_release_lifecycle(client, admin_auth
 def test_p02_safe_upgrade_and_candidate_deprecation(client, admin_auth):
     """P0-02 隔离升级测试：存量非契约候选安全停用（deprecated）、无孤儿环路及API隔离。"""
     subj = "physics"
-    # 1. 种子初始化物理候选
+
     seed_resp = client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     assert seed_resp.status_code == 201
 
-    # 2. 模拟数据库中存在一个 R1/历史遗留的不在当前契约中的废弃候选
+
     db = next(app.dependency_overrides[get_db]())
     stmt = select(m.KnowledgeNode).where(m.KnowledgeNode.subject == subj).limit(1)
     sample_node = db.scalar(stmt)
@@ -287,15 +287,15 @@ def test_p02_safe_upgrade_and_candidate_deprecation(client, admin_auth):
     db.add(obsolete_ver)
     db.commit()
 
-    # 3. 再次执行种子同步
+
     resync_resp = client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     assert resync_resp.status_code == 201
 
-    # 4. 断言该不在契约中的候选被安全标记为 deprecated
+
     db.refresh(obsolete_node)
     assert obsolete_node.status == "deprecated", f"非契约候选必须被安全停用为 deprecated，实际: {obsolete_node.status}"
 
-    # 5. 断言管理端查询只返回活跃候选，已停用的废弃候选不混入当前候选清单
+
     cands_resp = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth)
     assert cands_resp.status_code == 200
     active_codes = {c["code"] for c in cands_resp.json()}
@@ -304,7 +304,7 @@ def test_p02_safe_upgrade_and_candidate_deprecation(client, admin_auth):
 
 def test_p03_auth_security_token_isolation(client, monkeypatch):
     """P0-03 安全测试：未配置凭据抛出 503，角色交叉使用抛出 403，杜绝硬编码回退。"""
-    # 1. 清空所有管理令牌环境变量 -> 访问管理端必须 503
+
     monkeypatch.delenv("SHUTONG_ADMIN_TOKEN", raising=False)
     monkeypatch.delenv("SHUTONG_TOKEN", raising=False)
 
@@ -315,11 +315,11 @@ def test_p03_auth_security_token_isolation(client, monkeypatch):
     assert resp_no_token.status_code == 503
     assert "SHUTONG_ADMIN_TOKEN is not configured" in resp_no_token.json()["detail"]
 
-    # 2. 恢复有效的学生令牌与管理令牌
+
     monkeypatch.setenv("SHUTONG_ADMIN_TOKEN", "valid_secret_admin_token_2026")
     monkeypatch.setenv("SHUTONG_STUDENT_TOKEN", "valid_secret_student_token_2026")
 
-    # 用学生令牌访问管理端 -> 403 禁止角色越权
+
     resp_student_on_admin = client.get(
         "/api/admin/knowledge/candidates?subject=physics",
         headers={"Authorization": "Bearer valid_secret_student_token_2026"}
@@ -327,7 +327,7 @@ def test_p03_auth_security_token_isolation(client, monkeypatch):
     assert resp_student_on_admin.status_code == 403
     assert "student token not permitted" in resp_student_on_admin.json()["detail"]
 
-    # 用管理令牌访问管理端 -> 200 正常通过
+
     resp_admin_ok = client.get(
         "/api/admin/knowledge/candidates?subject=physics",
         headers={"Authorization": "Bearer valid_secret_admin_token_2026"}
@@ -338,11 +338,11 @@ def test_p03_auth_security_token_isolation(client, monkeypatch):
 def test_p04_release_gate_rejects_unknown_or_cross_subject_sources(client, admin_auth):
     """P0-04 门禁测试：发布时核验来源全集，严禁 UNKNOWN 或跨学科条款。"""
     subj = "chinese"
-    # 1. 种子初始化
+
     client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     cands = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth).json()
 
-    # 2. 审核通过全部节点
+
     for c in cands:
         client.post(f"/api/admin/knowledge/nodes/{c['id']}/review", json={
             "reviewer_id": "prof_auditor",
@@ -350,7 +350,7 @@ def test_p04_release_gate_rejects_unknown_or_cross_subject_sources(client, admin
             "review_opinion": "合规准予通过"
         }, headers=admin_auth)
 
-    # 3. 故意将其中一个节点的最新版本篡改为包含跨学科的物理条款 ID
+
     db = next(app.dependency_overrides[get_db]())
     stmt = select(m.KnowledgeNode).where(m.KnowledgeNode.code == cands[0]["code"])
     node = db.scalar(stmt)
@@ -361,11 +361,11 @@ def test_p04_release_gate_rejects_unknown_or_cross_subject_sources(client, admin
         .order_by(m.KnowledgeNodeVersion.version.desc())
     )
     assert latest_ver is not None
-    # 注入跨学科条款 (physics 条款注入给 chinese 节点)
+
     latest_ver.source_clause_ids = ["cs:physics:2022:s4:matter:content_req:state_features:c01"]
     db.commit()
 
-    # 4. 尝试发布 -> 必须被 400 强行拦截并明确指出来源条款不属于该学科或不存在
+
     resp = client.post("/api/admin/knowledge/releases", json={
         "subject": subj,
         "release_version": f"{subj}-v2022-err-test",
@@ -389,22 +389,22 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
        - 验证历史发布快照中的 parent_id 不受影响，历史层级完全可追溯。
     """
     subj = "english"
-    # 1. 种子初始化
+
     client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     cands = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth).json()
     assert len(cands) >= 2
 
-    # 选取一个子节点及其原父节点、目标新父节点
-    # 在 english 中：
-    # english_cand.vocab.formation (level 2) 原父节点为 english_cand.phonetics_vocab (level 1)
-    # 另有 一级分类 english_cand.morphology (level 1)
+
+
+
+
     child = next(c for c in cands if c["code"] == "english_cand.vocab.formation")
     parent_old = next(c for c in cands if c["code"] == "english_cand.phonetics_vocab")
     parent_new = next(c for c in cands if c["code"] == "english_cand.morphology")
 
     assert child["parent_id"] == parent_old["id"]
 
-    # 阶段 A：将 child 审核通过为 approved
+
     review_resp = client.post(f"/api/admin/knowledge/nodes/{child['id']}/review", json={
         "reviewer_id": "auditor_chen",
         "review_status": "approved",
@@ -412,7 +412,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
     }, headers=admin_auth)
     assert review_resp.status_code == 200
 
-    # 核对当前为 version 1, approved
+
     db = next(app.dependency_overrides[get_db]())
     v1 = db.scalar(
         select(m.KnowledgeNodeVersion)
@@ -423,7 +423,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
     assert v1.review_status == "approved"
     assert v1.reviewer_id == "auditor_chen"
 
-    # 情形 1：只改变父节点，name, description, source_clause_ids 完全保持不变
+
     revise_resp = client.post(f"/api/admin/knowledge/nodes/{child['id']}/versions", json={
         "name": v1.name,
         "description": v1.description,
@@ -433,7 +433,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
     assert revise_resp.status_code == 201
     assert revise_resp.json()["version"] == 2
 
-    # 验证新版本属性
+
     db.expire_all()
     node_updated = db.get(m.KnowledgeNode, child["id"])
     assert node_updated.parent_id == parent_new["id"], "父节点 ID 必须已成功更新为新父节点"
@@ -449,15 +449,15 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
     assert v2.review_opinion is None, "审核意见必须清空，无法继承"
     assert v2.reviewed_at is None, "审核时间必须清空"
 
-    # 历史版本 1 仍可追溯
+
     v1_check = db.scalar(
         select(m.KnowledgeNodeVersion)
         .where(m.KnowledgeNodeVersion.node_id == child["id"], m.KnowledgeNodeVersion.version == 1)
     )
     assert v1_check is not None and v1_check.review_status == "approved"
 
-    # 情形 2：已审核/尝试发布时，因父节点变更重置为 pending，必须被发布门禁坚决拦截
-    # 先审核通过除 child 以外的所有节点，使仅 child 处于 pending
+
+
     for c in cands:
         if c["id"] != child["id"]:
             client.post(f"/api/admin/knowledge/nodes/{c['id']}/review", json={
@@ -466,7 +466,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
                 "review_opinion": "全量审核"
             }, headers=admin_auth)
 
-    # 此时尝试发布 -> 必须被 400 拦截！因为 child 处于 pending 状态，无法继承旧 version 1 的 approved
+
     pub_fail = client.post("/api/admin/knowledge/releases", json={
         "subject": subj,
         "release_version": f"{subj}-v2022-parent-test-fail",
@@ -476,7 +476,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
     assert pub_fail.status_code == 400
     assert "存在未审核或已驳回的候选知识点" in pub_fail.json()["detail"]
 
-    # 重新人工审核通过 version 2
+
     re_review = client.post(f"/api/admin/knowledge/nodes/{child['id']}/review", json={
         "reviewer_id": "expert_director",
         "review_status": "approved",
@@ -484,7 +484,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
     }, headers=admin_auth)
     assert re_review.status_code == 200
 
-    # 契约文件同步父节点变更后，发布即可成功通过
+
     cand_path = CONTRACTS_DIR / f"{subj}_knowledge_taxonomy_candidate.json"
     orig_text = cand_path.read_text(encoding="utf-8")
     try:
@@ -506,7 +506,7 @@ def test_parent_change_triggers_new_version_and_resets_pending(client, admin_aut
         release_row = db.get(m.KnowledgeTaxonomyRelease, rel_id)
         assert release_row is not None
         snap = release_row.snapshot
-        # 验证发布快照完整记录了层级 parent_id 与版本
+
         snap_node = next(n for n in snap["nodes"] if n["id"] == child["id"])
         assert snap_node["parent_id"] == parent_new["id"]
         assert snap_node["version"] == 2
@@ -520,12 +520,12 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     验证历史父级快照记录、父节点变更版本化、重新激活防绕过与不可变追溯。
     """
     subj = "physics"
-    # 1. 种子初始化物理候选
+
     client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     cands = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth).json()
     assert len(cands) >= 3
 
-    # F01-T01: 首次入库写入版本 1，记录 parent_node_id 与 parent_code
+
     child = next(c for c in cands if c.get("parent_code") is not None)
     parent = next(c for c in cands if c["code"] == child["parent_code"])
     db = next(app.dependency_overrides[get_db]())
@@ -537,7 +537,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert v1.parent_node_id == parent["id"]
     assert v1.parent_code == parent["code"]
 
-    # F01-T02: 修改父节点生成新版本 2，记录新父级快照，状态重置为 pending
+
     target_parent = next(c for c in cands if c["code"] != parent["code"] and c["code"] != child["code"] and c.get("level") == 1)
     rev_resp = client.post(f"/api/admin/knowledge/nodes/{child['id']}/versions", json={
         "name": v1.name,
@@ -558,7 +558,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert v2.parent_code == target_parent["code"]
     assert v2.review_status == "pending"
 
-    # F01-T03: 仅修改父节点（名称描述不变）也判定 has_diff = True 并生成新版本
+
     rev3_resp = client.post(f"/api/admin/knowledge/nodes/{child['id']}/versions", json={
         "name": v2.name,
         "description": v2.description,
@@ -568,7 +568,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert rev3_resp.status_code == 201
     assert rev3_resp.json()["version"] == 3
 
-    # F01-T04: 已审核节点修改父节点后，历史 approved 不得继承，新版本必为 pending 且无审核人
+
     client.post(f"/api/admin/knowledge/nodes/{child['id']}/review", json={
         "reviewer_id": "prof_auditor",
         "review_status": "approved",
@@ -591,7 +591,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert v4.reviewer_id is None
     assert v4.review_opinion is None
 
-    # F01-T05: 历史版本快照中的 parent_node_id / parent_code 永不可变
+
     history_resp = client.get(f"/api/admin/knowledge/nodes/{child['id']}/versions", headers=admin_auth)
     assert history_resp.status_code == 200
     versions_list = history_resp.json()
@@ -601,14 +601,14 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert versions_list[2]["version"] == 3 and versions_list[2]["parent_code"] == parent["code"]
     assert versions_list[3]["version"] == 4 and versions_list[3]["parent_code"] == target_parent["code"]
 
-    # F01-T06: 停用节点重新激活防绕过审核
+
     dep_node = cands[-1]
     client.post(f"/api/admin/knowledge/nodes/{dep_node['id']}/deprecate", headers=admin_auth)
     db.expire_all()
     n_dep = db.get(m.KnowledgeNode, dep_node["id"])
     assert n_dep.status == "deprecated"
 
-    # 重新 seed -> 重新激活并生成新版本进入 pending
+
     client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     db.expire_all()
     n_reactivated = db.get(m.KnowledgeNode, dep_node["id"])
@@ -621,7 +621,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert v_reactivated.review_status == "pending"
     assert v_reactivated.reviewer_id is None
 
-    # F01-T07: review_node 禁止审核非 active 节点（抛出 409）
+
     client.post(f"/api/admin/knowledge/nodes/{dep_node['id']}/deprecate", headers=admin_auth)
     review_dep_resp = client.post(f"/api/admin/knowledge/nodes/{dep_node['id']}/review", json={
         "reviewer_id": "auditor",
@@ -631,7 +631,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     assert review_dep_resp.status_code == 409
     assert review_dep_resp.json()["detail"] == "NODE_NOT_ACTIVE"
 
-    # F01-T08: 0008 迁移逻辑正确标记存量未知父节点为 UNKNOWN
+
     legacy_v = m.KnowledgeNodeVersion(
         node_id=child["id"],
         version=99,
@@ -641,7 +641,7 @@ def test_f01_parent_and_state_protection(client, admin_auth):
     )
     db.add(legacy_v)
     db.commit()
-    # 执行 0008 迁移一致的 SQL 更新
+
     db.execute(sa.text("UPDATE knowledge_node_versions SET parent_code = 'UNKNOWN' WHERE parent_code IS NULL"))
     db.commit()
     db.expire_all()
@@ -658,14 +658,14 @@ def test_f02_english_clauses_traceability(client, admin_auth):
     assert compat_path.exists(), "必须存在 contracts/english_clause_compatibility.json"
     compat = json.loads(compat_path.read_text(encoding="utf-8"))
 
-    # F02-T01: 结构完备性与 action 统计
+
     meta = compat["meta"]
     assert meta["subject"] == "english"
     assert meta["total_legacy_clause_ids"] >= 25
     assert meta["total_current_clause_ids"] == 30
     assert sum(meta["action_summary"].values()) >= 25
 
-    # F02-T02: 真实查询旧英语 KnowledgeNodeVersion.source_clause_ids，严格核验历史引用真实状态 (提供只读查询阴性证据)
+
     db = next(app.dependency_overrides[get_db]())
     stmt = (
         select(m.KnowledgeNodeVersion)
@@ -677,10 +677,10 @@ def test_f02_english_clauses_traceability(client, admin_auth):
     for ev in eng_versions:
         if ev.source_clause_ids:
             found_cids.extend(ev.source_clause_ids)
-    # 真实只读查询阴性证据：存量 18 个旧静态英语考点版本均无 source_clause_ids 依赖，不存在受本轮条款调整影响的历史脏数据引用
+
     assert len(found_cids) == 0, f"发现受条款调整影响的历史旧英语条款引用: {found_cids}"
 
-    # F02-T03: 候选节点正确引用当前 30 个有效条款 ID
+
     clauses_path = CONTRACTS_DIR / "curriculum_clauses_english.json"
     cur_clauses = json.loads(clauses_path.read_text(encoding="utf-8"))
     valid_ids = {c["clause_id"] for c in cur_clauses}
@@ -693,10 +693,10 @@ def test_f02_english_clauses_traceability(client, admin_auth):
         for cid in c.get("source_clause_ids", []):
             assert cid in valid_ids, f"候选知识点引用了无效英语条款 ID: {cid}"
             cand_referenced_cids.add(cid)
-    # 所有 30 条款均被候选知识点完全覆盖
+
     assert cand_referenced_cids == valid_ids
 
-    # F02-T04: 条款修订前后文本可追溯，包含快照与依据
+
     for m_item in compat["mappings"]:
         assert m_item["action"] in ["retained", "replaced", "split", "merged"]
         assert len(m_item["reason"]) >= 2
@@ -704,10 +704,10 @@ def test_f02_english_clauses_traceability(client, admin_auth):
         for cur_snap in m_item["current_snapshots"]:
             assert cur_snap["clause_id"] in valid_ids
 
-    # F02-T05: 引用已失效旧条款 ID 的节点在发布时被拦截 (400)
+
     client.post("/api/admin/knowledge/candidates/seed?subject=english", headers=admin_auth)
     eng_cands = client.get("/api/admin/knowledge/candidates?subject=english", headers=admin_auth).json()
-    # 模拟篡改一个节点的条款为旧失效 ID
+
     db.expire_all()
     n_sample = db.get(m.KnowledgeNode, eng_cands[0]["id"])
     ver_sample = db.scalar(
@@ -731,7 +731,7 @@ def test_f02_english_clauses_traceability(client, admin_auth):
     assert rel_fail.status_code == 400
     assert "候选节点条款溯源无效" in rel_fail.json()["detail"] or "不存在" in rel_fail.json()["detail"]
 
-    # F02-T06: 条款兼容表完整覆盖旧版本条款到当前条款的对应关系
+
     covered_legacy = {m_item["legacy_clause_id"] for m_item in compat["mappings"]}
     assert len(covered_legacy) >= 25
 
@@ -742,11 +742,11 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
     验证发布门禁对来源元数据、PDF哈希、契约一致性及快照不可变性的全方位强校验。
     """
     subj = "math"
-    # 1. 种子初始化
+
     client.post(f"/api/admin/knowledge/candidates/seed?subject={subj}", headers=admin_auth)
     cands = client.get(f"/api/admin/knowledge/candidates?subject={subj}", headers=admin_auth).json()
 
-    # 全部审核通过
+
     for c in cands:
         client.post(f"/api/admin/knowledge/nodes/{c['id']}/review", json={
             "reviewer_id": "prof_auditor",
@@ -766,9 +766,9 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert _rec is None, f"发布失败时不应持久化任何发布记录: {rel_ver}"
 
     try:
-        # F03-T01: publish 校验 version_tag 非空
+
         s_data = json.loads(orig_sources)
-        s_data[1]["version_tag"] = ""  # 清空 math 的 version_tag
+        s_data[1]["version_tag"] = ""
         sources_file.write_text(json.dumps(s_data, ensure_ascii=False, indent=2), encoding="utf-8")
         resp1 = client.post("/api/admin/knowledge/releases", json={
             "subject": subj, "release_version": "math-test-vtag-fail", "published_by": "auditor"
@@ -777,7 +777,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "version_tag" in resp1.json()["detail"]
         assert_no_release("math-test-vtag-fail")
 
-        # F03-T02: publish 校验 file_sha256 64位哈希有效
+
         s_data = json.loads(orig_sources)
         s_data[1]["file_sha256"] = "invalid_hash"
         sources_file.write_text(json.dumps(s_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -788,7 +788,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "file_sha256" in resp2.json()["detail"]
         assert_no_release("math-test-sha-fail")
 
-        # F03-T04: 官方原件 PDF SHA256 篡改不匹配时，强行拦截并验证无持久化
+
         s_data = json.loads(orig_sources)
         s_data[1]["file_sha256"] = "0000000000000000000000000000000000000000000000000000000000000000"
         sources_file.write_text(json.dumps(s_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -799,7 +799,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "哈希不一致" in resp4.json()["detail"] or "SHA256" in resp4.json()["detail"]
         assert_no_release("math-test-pdf-sha-mismatch")
 
-        # F03-T04b: 官方原件 PDF 文件缺失时，发布门禁 fail-closed 强行拦截 (400) 并验证无持久化
+
         with monkeypatch.context() as mp:
             mp.setenv("SHUTONG_STANDARDS_DIR", str(tmp_path / "missing_curriculum_standards"))
             resp_missing_pdf = client.post("/api/admin/knowledge/releases", json={
@@ -809,10 +809,10 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
             assert "不存在或不可访问" in resp_missing_pdf.json()["detail"] or "缺少原件验证证据" in resp_missing_pdf.json()["detail"]
             assert_no_release("math-test-pdf-missing-fail")
 
-        # 恢复 sources 文件
+
         sources_file.write_text(orig_sources, encoding="utf-8")
 
-        # F03-T06: 契约修改了 name 但数据库仍为旧批准，拦截并验证无持久化
+
         c_data = json.loads(orig_cands)
         c_data[0]["name"] = "被篡改的知识点名称"
         cand_file.write_text(json.dumps(c_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -823,8 +823,8 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "实质不一致" in resp6.json()["detail"] and "名称" in resp6.json()["detail"]
         assert_no_release("math-test-drift-name")
 
-        # F03-T06b (P0-2): 人工修订版本不得通过 origin='manual' 绕过候选契约一致性检查
-        # 47个候选审核通过 → 修订一个节点名称，使其与契约明显不同 → 再次审核 → 尝试发布 -> 必须拒绝且无持久化
+
+
         target_node = cands[0]
         client.post(f"/api/admin/knowledge/nodes/{target_node['id']}/versions", json={
             "name": "人工修订但未更新契约的名称",
@@ -843,7 +843,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "实质不一致" in resp_manual_drift.json()["detail"] and "名称" in resp_manual_drift.json()["detail"]
         assert_no_release("math-test-manual-drift-fail")
 
-        # 契约合法同步并重新审核后 -> 允许正确发布
+
         c_data_sync = json.loads(orig_cands)
         c_data_sync[0]["name"] = "人工修订但未更新契约的名称"
         cand_file.write_text(json.dumps(c_data_sync, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -852,7 +852,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         }, headers=admin_auth)
         assert resp_manual_sync.status_code == 201
 
-        # 恢复节点名称为原始值并审核通过，供后续正例继续使用
+
         client.post(f"/api/admin/knowledge/nodes/{target_node['id']}/versions", json={
             "name": target_node["name"],
             "description": target_node.get("description"),
@@ -864,7 +864,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
             "review_opinion": "全量审核准予发布"
         }, headers=admin_auth)
 
-        # F03-T07: 契约修改了 description 但数据库仍为旧批准，拦截并验证无持久化
+
         c_data = json.loads(orig_cands)
         c_data[0]["description"] = "被篡改的描述文本"
         cand_file.write_text(json.dumps(c_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -875,7 +875,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "实质不一致" in resp7.json()["detail"] and "描述" in resp7.json()["detail"]
         assert_no_release("math-test-drift-desc")
 
-        # F03-T08: 契约修改了 source_clause_ids 但数据库仍为旧批准，拦截并验证无持久化
+
         c_data = json.loads(orig_cands)
         c_data[0]["source_clause_ids"] = ["cs:math:2022:s4:num_alg:content_req:real_num:c01"]
         cand_file.write_text(json.dumps(c_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -886,7 +886,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "实质不一致" in resp8.json()["detail"] and "来源条款" in resp8.json()["detail"]
         assert_no_release("math-test-drift-clauses")
 
-        # F03-T09: 契约修改了 parent_code 但数据库仍为旧批准，拦截并验证无持久化
+
         c_data = json.loads(orig_cands)
         c_data[-1]["parent_code"] = "math_cand.num_alg"
         cand_file.write_text(json.dumps(c_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -897,10 +897,10 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         assert "实质不一致" in resp9.json()["detail"] and "父节点" in resp9.json()["detail"]
         assert_no_release("math-test-drift-parent")
 
-        # 恢复 cand_file
+
         cand_file.write_text(orig_cands, encoding="utf-8")
 
-        # F03-T03 & F03-T05: 正例发布，契约与PDF完全匹配成功发布
+
         rel_ok = client.post("/api/admin/knowledge/releases", json={
             "subject": subj,
             "release_version": "math-v2022-f03-official-verified",
@@ -909,7 +909,7 @@ def test_f03_release_gate_and_contract_consistency(client, admin_auth, monkeypat
         }, headers=admin_auth)
         assert rel_ok.status_code == 201
 
-        # F03-T10: 发布快照不可变记录官方来源版本、哈希与获批候选全貌
+
         db = next(app.dependency_overrides[get_db]())
         db.expire_all()
         rel_record = db.get(m.KnowledgeTaxonomyRelease, rel_ok.json()["id"])
@@ -938,7 +938,7 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     3. 验证 idiom_vocabulary 与 base_accumulation 两个知识点节点双向引用闭环、无重复、无悬空；
     4. 验证存量 18 个旧映射、其他三科契约及审核状态不受任何干扰。
     """
-    # 1. 验证新增内容要求条款 c03a（含全文不变性强断言）
+
     schema_path = SCHEMAS_DIR / "curriculum-standard-clause.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
@@ -951,11 +951,11 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     assert c03a_id in c_map, f"未找到新增条款: {c03a_id}"
     c03a = c_map[c03a_id]
 
-    # Schema 合规强断言
+
     errors = list(validator.iter_errors(c03a))
     assert not errors, f"新增条款 c03a 未通过 Schema 校验: {errors[0].message if errors else ''}"
 
-    # 元数据与全文不变断言
+
     assert c03a["subject"] == "chinese"
     assert c03a["stage"] == "stage4"
     assert c03a["domain"] == "lang_usage"
@@ -968,7 +968,7 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     expected_c03a_raw = "继续丰富自己的积累。分类整理、欣赏、交流所积累的词语、名句、诗文等，并在日常读写活动中积极运用，提升自身的中华文化修养。"
     assert c03a["raw_text"] == expected_c03a_raw, "新增条款 c03a 全文必须保持严格不变！"
 
-    # 2. 验证保留教学提示条款 c03（含全文不变性与 R2 标点差异明确记载断言）
+
     c03_id = "cs:chinese:2022:s4:lang_usage:content_req:vocabulary:c03"
     assert c03_id in c_map, f"未找到教学提示条款: {c03_id}"
     c03 = c_map[c03_id]
@@ -981,7 +981,7 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     assert c03["pdf_page"] == 29
     assert c03["print_page"] == 22
 
-    # 全文不变断言：raw_text 必须逐字完全保持既有历史字面值不变
+
     expected_c03_raw = (
         "诵读、积累与梳理，重在培养兴趣、语感和习惯。引导学生增强语言积累和梳理的意识，"
         "教给学生语言积累和梳理的方法，注重积累、梳理与运用相结合。诵读材料要选择脍炙人口的千古名篇和名言名句，"
@@ -990,17 +990,17 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     )
     assert c03["raw_text"] == expected_c03_raw, "教学提示 c03.raw_text 全文必须严格保持不变！"
 
-    # R2 GPT Review 校准断言：明确记载既有逗号与官方分号的历史差异，不得有不准确的‘完全一致’声明
+
     assert "【ST-020-RM-02 校准说明】" in c03["collation_note"]
     assert "content_req 为历史命名遗留" in c03["collation_note"]
     assert "逗号" in c03["collation_note"] and "分号" in c03["collation_note"], "collation_note 必须明确记载逗号与官方分号的历史差异！"
     assert "完全一致" not in c03["collation_note"], "collation_note 不得含有不准确的‘完全一致’断言！"
 
-    # R2 standardized_text 优化断言：忠实概括兴趣、语感、习惯、积累方法及学以致用要求
+
     for required_keyword in ["兴趣", "语感", "习惯", "方法", "学以致用"]:
         assert required_keyword in c03["standardized_text"], f"standardized_text 必须忠实涵盖关键词 '{required_keyword}'"
 
-    # 3. 验证知识点节点双向引用闭环、无重复、无悬空
+
     chinese_cand_path = CONTRACTS_DIR / "chinese_knowledge_taxonomy_candidate.json"
     cands = json.loads(chinese_cand_path.read_text(encoding="utf-8"))
     cand_map = {cand["code"]: cand for cand in cands}
@@ -1011,7 +1011,7 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     idiom_sources = cand_map["chinese_cand.base.idiom_vocabulary"]["source_clause_ids"]
     base_sources = cand_map["chinese_cand.base_accumulation"]["source_clause_ids"]
 
-    # 包含 c03a 与 c03
+
     assert c03a_id in idiom_sources, "idiom_vocabulary 必须包含新增 c03a 条款引用"
     assert c03_id in idiom_sources, "idiom_vocabulary 必须保留原有 c03 教学提示引用"
     assert len(idiom_sources) == len(set(idiom_sources)), "idiom_vocabulary 的 source_clause_ids 存在重复引用"
@@ -1020,18 +1020,18 @@ def test_chinese_st020_rm02_clause_accuracy_and_schema():
     assert c03_id in base_sources, "base_accumulation 必须保留原有 c03 教学提示引用"
     assert len(base_sources) == len(set(base_sources)), "base_accumulation 的 source_clause_ids 存在重复引用"
 
-    # 全量悬空引用检查
+
     all_clause_ids = set(c_map.keys())
     for cand in cands:
         for cid in cand.get("source_clause_ids", []):
             assert cid in all_clause_ids, f"候选节点 {cand['code']} 存在悬空引用: {cid}"
 
-    # 4. 验证存量 18 个旧映射不受影响
+
     mapping_path = CONTRACTS_DIR / "chinese_legacy_taxonomy_mapping.json"
     mapping_data = json.loads(mapping_path.read_text(encoding="utf-8"))
     assert len(mapping_data["legacy_mappings"]) == 18
 
-    # 5. 验证其他学科契约完整性不受干扰
+
     for other_subj in ["math", "english", "physics"]:
         other_clauses = json.loads((CONTRACTS_DIR / f"curriculum_clauses_{other_subj}.json").read_text(encoding="utf-8"))
         assert len(other_clauses) >= 15
@@ -1059,11 +1059,11 @@ def test_chinese_st020_rm03_classical_vocab_accuracy_and_schema():
     assert c28_id in c_map, f"未找到条款: {c28_id}"
     c28 = c_map[c28_id]
 
-    # Schema 校验
+
     errors = list(validator.iter_errors(c28))
     assert not errors, f"条款 c28 未通过 Schema 校验: {errors[0].message if errors else ''}"
 
-    # 元数据断言
+
     assert c28["subject"] == "chinese"
     assert c28["stage"] == "stage4"
     assert c28["domain"] == "reading"
@@ -1074,19 +1074,19 @@ def test_chinese_st020_rm03_classical_vocab_accuracy_and_schema():
     assert c28["review_status"] == "pending"
     assert c28["is_elective"] is False
 
-    # 原文完整性强断言：必须完整包含官方原件第 15 页第 6 条全文（含末句“背诵优秀诗文80篇（段）。”）
+
     expected_c28_raw = "诵读古代诗词，阅读浅易文言文，能借助注释和工具书理解基本内容。注重积累、感悟和运用，提高自己的欣赏品位。背诵优秀诗文80篇（段）。"
     assert c28["raw_text"] == expected_c28_raw, "c28.raw_text 必须包含官方原件完整的三句话（含末句背诵要求）"
     assert "【ST-020-RM-03 补齐末句】" in c28["collation_note"]
 
-    # 知识点溯源检查
+
     chinese_cand_path = CONTRACTS_DIR / "chinese_knowledge_taxonomy_candidate.json"
     cands = json.loads(chinese_cand_path.read_text(encoding="utf-8"))
     cand_map = {cand["code"]: cand for cand in cands}
     assert "chinese_cand.prose.classical_vocab" in cand_map
     assert c28_id in cand_map["chinese_cand.prose.classical_vocab"]["source_clause_ids"]
 
-    # 阶段 B 保护验证：验证英语 phonetics:c03 包含第 6 项，证实 ISS-EN-01A 误报保护生效
+
     english_clauses_path = CONTRACTS_DIR / "curriculum_clauses_english.json"
     en_clauses = json.loads(english_clauses_path.read_text(encoding="utf-8"))
     en_map = {c["clause_id"]: c for c in en_clauses}
@@ -1104,7 +1104,7 @@ def test_st020_2b01_chinese_zero_ghost_codes():
     from shutong.corpus.taxonomy import TAXONOMY
     valid_codes = {n["code"] for n in TAXONOMY["chinese"]}
 
-    # 1. 验证候选知识点
+
     cand_path = CONTRACTS_DIR / "chinese_knowledge_taxonomy_candidate.json"
     cands = json.loads(cand_path.read_text(encoding="utf-8"))
     cand_ghosts = []
@@ -1114,7 +1114,7 @@ def test_st020_2b01_chinese_zero_ghost_codes():
                 cand_ghosts.append((c["code"], lm))
     assert cand_ghosts == [], f"语文候选知识点中仍存在幽灵旧码: {cand_ghosts}"
 
-    # 2. 验证课标条款
+
     clauses_path = CONTRACTS_DIR / "curriculum_clauses_chinese.json"
     clauses = json.loads(clauses_path.read_text(encoding="utf-8"))
     clause_ghosts = []
@@ -1124,7 +1124,7 @@ def test_st020_2b01_chinese_zero_ghost_codes():
                 clause_ghosts.append((cl["clause_id"], lm))
     assert clause_ghosts == [], f"语文课标条款中仍存在幽灵旧码: {clause_ghosts}"
 
-    # 3. 验证 ST-020-2B-02 方案 A 领域隔离实施结果
+
     c_map = {c["code"]: c for c in cands}
     assert c_map["chinese_cand.writing.critical_micro_writing"]["legacy_mappings"] == []
     comp_lms = c_map["chinese_cand.composition_expression"]["legacy_mappings"]
@@ -1159,7 +1159,7 @@ def test_st020_2b02_chinese_writing_domain_isolation():
     6. 契约断言：chinese_legacy_taxonomy_mapping.json 保持现状，chinese.reading.argumentative 的指向
        严格仅包含阅读候选，绝不包含任何写作候选节点。
     """
-    # 1 & 2. 候选节点断言
+
     cand_path = CONTRACTS_DIR / "chinese_knowledge_taxonomy_candidate.json"
     cands = json.loads(cand_path.read_text(encoding="utf-8"))
     c_map = {c["code"]: c for c in cands}
@@ -1174,7 +1174,7 @@ def test_st020_2b02_chinese_writing_domain_isolation():
     assert "chinese.reading.argumentative" not in comp["legacy_mappings"]
     assert "待审核" in comp["review_note"]
 
-    # 5. 条款断言
+
     clauses_path = CONTRACTS_DIR / "curriculum_clauses_chinese.json"
     clauses = json.loads(clauses_path.read_text(encoding="utf-8"))
     cl_map = {c["clause_id"]: c for c in clauses}
@@ -1182,7 +1182,7 @@ def test_st020_2b02_chinese_writing_domain_isolation():
     assert c20["legacy_mappings"] == ["chinese.reading.argumentative"]
     assert "不得作为写作题目、成绩或画像的自动映射" in c20["collation_note"]
 
-    # 6. 独立映射契约断言
+
     mapping_path = CONTRACTS_DIR / "chinese_legacy_taxonomy_mapping.json"
     mapping_data = json.loads(mapping_path.read_text(encoding="utf-8"))
     mappings = {m["legacy_code"]: m for m in mapping_data["legacy_mappings"]}

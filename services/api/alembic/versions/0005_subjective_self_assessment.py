@@ -38,7 +38,7 @@ def upgrade():
 
 
 def downgrade():
-    # 仅用于隔离开发库；不对真实库执行。
+
     op.drop_table("self_assessments")
     bind = op.get_bind()
     insp = sa.inspect(bind)

@@ -81,9 +81,9 @@ function edgeKey(source: string, target: string): string {
   return `${source}=>${target}`
 }
 
-/**
- * 筛选出真实叶子考点节点（排除仅用于层级聚合的一级领域与二级模块标题节点）。
- */
+
+
+
 export function resolveDisplayLeaves(nodes: KnowledgeMasteryItem[]): KnowledgeMasteryItem[] {
   if (nodes.length === 0) return []
   const parentsWithChildren = new Set<string>()
@@ -124,9 +124,9 @@ export function resolveDomainKeyAndLabel(
   return { key: fallbackKey, label: getDomainLabel(fallbackKey) }
 }
 
-/**
- * 沿先修边做双向 BFS，收集选中节点的完整前置链路（upstream）与后续进阶链路（downstream）。
- */
+
+
+
 export function collectLineage(
   edges: KnowledgeEdge[],
   selectedCode: string | null | undefined,
@@ -308,7 +308,7 @@ export function buildKnowledgeFlowGraph(
 
   const domainOf = (n: KnowledgeMasteryItem) => resolveDomainKeyAndLabel(n, byCode)
 
-  // 跨领域桥梁速览（供画布底部快捷跳转使用）
+
   const crossDomainBridges: CrossDomainBridgeItem[] = []
   const prereqEdges = allEdges.filter(e => e.edge_type === 'prerequisite')
   prereqEdges.forEach((e, idx) => {
@@ -331,7 +331,7 @@ export function buildKnowledgeFlowGraph(
     })
   })
 
-  // 筛选参与画布渲染的叶子节点
+
   let targetLeaves: KnowledgeMasteryItem[]
   if (focusOnly && selectedCode && byCode.has(selectedCode)) {
     const keepCodes = new Set<string>([
@@ -435,7 +435,7 @@ export function buildKnowledgeFlowGraph(
       nodes.push(makeLeafNode(leaf, groupId, innerOffsetX + p.x, padTop + p.y))
     }
   } else {
-    // 按领域分组 + 两列均衡瀑布流装箱
+
     const grouped = new Map<string, { label: string; leaves: KnowledgeMasteryItem[] }>()
     for (const leaf of targetLeaves) {
       const dom = domainOf(leaf)
@@ -500,7 +500,7 @@ export function buildKnowledgeFlowGraph(
         nodes.push(makeLeafNode(leaf, groupId, padX + p.x, padTop + p.y))
       }
     } else {
-      // 两列均衡装箱：将每个领域放入当前高度较小的一列，同时保持两列宽度各自对齐
+
       const colAssignments: { col: 0 | 1; entry: (typeof entries)[number] }[] = []
       let h0 = 16
       let h1 = 16
@@ -559,7 +559,7 @@ export function buildKnowledgeFlowGraph(
     }
   }
 
-  // 构建边
+
   const renderedLeafCodes = new Set(targetLeaves.map(l => l.code))
   const edges: Edge<KnowledgeFlowEdgeData>[] = []
 
@@ -637,7 +637,7 @@ export function buildKnowledgeFlowGraph(
     })
   })
 
-  // 激活/带标签的边排在数组末尾，确保 SVG 绘制顺序位于普通边与跨领域虚线之上，标签不被其他连线穿过
+
   edges.sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
 
   return {

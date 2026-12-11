@@ -11,7 +11,8 @@
     "test:e2e:ipad": "E2E_DEVICE=ipad playwright test",
     "test:acceptance": "node acceptance/run.mjs",
     "test:acceptance:ui": "node acceptance/run.mjs --ui",
-    "test:acceptance:report": "playwright show-report"
+    "test:acceptance:report": "playwright show-report",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.tools.json"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.3",

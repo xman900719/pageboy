@@ -10,9 +10,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services" / "api"))
 
-from shutong.school_report_parser import parse_report_pdf  # noqa: E402
+from shutong.school_report_parser import parse_report_pdf
 
-# Owner 已给验收值、但 OCR 封面没有年级文字的报告：以人工补录值参与校验（业务解析不猜）。
+
 MANUAL_IDENTITY_OVERRIDES = {"B": {"grade": "9"}}
 
 CHECKPOINTS = {

@@ -1,4 +1,4 @@
-// Isolated launcher; no production URL, credentials or data paths accepted.
+
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -38,13 +38,13 @@ async function main() {
   }
   if (candidate && (args.includes('--ui') || args.includes('--negative-probe'))) throw new Error('候选快照仅用于正式非 UI 模式（可使用 --headed）')
   if (!candidate && git('status', '--porcelain', '--untracked-files=all')) throw new Error('受测 checkout 必须干净')
-  // 普通模式仍拒绝 dotenv；候选模式只执行经过校验、未复制 dotenv 的快照。
+
   for (const name of candidate ? [] : ['.env', '.env.local', '.env.development', '.env.development.local']) {
     if (existsSync(path.join(web, name))) throw new Error('检测到 dotenv：请使用独立干净 worktree')
   }
   const sha = git('rev-parse', 'HEAD')
   const python = path.resolve(web, process.env.PY_CMD || '../../.venv/bin/python')
-  // 既有 E2E webServer 使用 shell 命令；不允许路径进入 shell 语法。
+
   if (!/^\/[A-Za-z0-9_./-]+$/.test(python) || !existsSync(python)) throw new Error('PY_CMD 必须为存在的安全绝对路径')
   const ports = { web: selectedPort('E2E_WEB_PORT', '5173'), api: selectedPort('E2E_API_PORT', '18765'), mock: selectedPort('E2E_MOCK_AI_PORT', '18766') }
   if (new Set(Object.values(ports)).size !== 3) throw new Error('测试端口必须互不相同')
@@ -55,7 +55,7 @@ async function main() {
   const snapshot = candidate ? createCandidateSnapshot(repo, root, included, sha) : null
   const testWeb = snapshot ? path.join(snapshot.source, 'apps/web') : web
   if (snapshot) {
-    // Reuse the already npm-ci-installed dependencies; no source symlink to the workspace.
+
     cpSync(path.join(web, 'node_modules'), path.join(testWeb, 'node_modules'),
       { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false,
         filter: src => !['.vite', '.vite-temp'].includes(path.basename(src)) })
@@ -63,7 +63,7 @@ async function main() {
   }
   const revision = snapshot?.sha256 ?? sha
   const env = {}
-  // 不继承 DATABASE_URL、PAGEBOY_HOME、SHUTONG_*、代理、外部凭据或 Node 注入参数。
+
   for (const key of ['PATH', 'HOME', 'LANG', 'LC_ALL', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'PLAYWRIGHT_BROWSERS_PATH']) {
     if (process.env[key]) env[key] = process.env[key]
   }

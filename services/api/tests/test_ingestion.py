@@ -38,7 +38,7 @@ def synthetic_pdf(pages=1, text='SYNTHETIC TEST DATA: 1 + 1 = ?'):
 
 
 def scanned_pdf(pages=1, text='SYNTHETIC TEST DATA'):
-    # 图像型 PDF（无文本层，模拟扫描件）：PIL 将位图保存为 PDF，运行时生成、绝不使用真实原卷。
+
     images = []
     for _ in range(pages):
         image = Image.new('RGB', (1000, 200), 'white')
@@ -142,7 +142,7 @@ def test_pdf_import_requires_source_and_question_human_review(client, auth, stud
 
 
 def test_source_hash_requires_real_upload(client, auth):
-    # 无原件的来源登记不能将任意 64 位字符串标记为已核验 SHA256。
+
     response = client.post('/api/admin/sources', headers=auth, json={
         'title': '虚构测试数据：无原件伪哈希', 'subject': 'math', 'sha256': 'a' * 64,
     })
@@ -185,7 +185,7 @@ def test_legacy_unbacked_source_hash_is_not_presented_as_verified(client, auth, 
     with database() as db:
         db.get(m.SourceDocument, source).sha256 = 'a' * 64
         db.commit()
-    # 旧库的人工输入哈希不在无附件时作为可信原件哈希回显。
+
     details = client.get(f'/api/admin/sources/{source}', headers=auth).json()
     assert details['source']['sha256'] is None
     assert upload(client, auth, source).status_code == 201
@@ -224,7 +224,7 @@ def test_pdf_needs_ocr_only_when_extraction_has_no_visible_characters():
 def test_scanned_pdf_without_text_layer_falls_back_to_ocr(client, auth, source, tmp_path):
     import subprocess
     data = scanned_pdf()
-    # 前置断言：该 PDF 确实没有文本层，否则本用例不能证明 OCR 兜底被触发。
+
     probe, extracted = tmp_path / 'probe.pdf', tmp_path / 'probe.txt'
     probe.write_bytes(data)
     subprocess.run(['pdftotext', '-layout', '-enc', 'UTF-8', str(probe), str(extracted)], check=True)
@@ -251,7 +251,7 @@ def test_scanned_pdf_ocr_marks_pages_in_order(client, auth, source):
 
 
 def test_text_layer_pdf_does_not_enter_ocr_fallback(client, auth, source):
-    # 反例：有文本层的 PDF 必须只走 pdftotext，不得降级 OCR、parser_version 不得出现 tesseract。
+
     attached = upload(client, auth, source)
     assert attached.status_code == 201
     parsed = client.post(f"/api/admin/attachments/{attached.json()['id']}/parse", headers=auth)
@@ -475,13 +475,13 @@ def test_storage_collision_does_not_delete_existing_file(client, auth, source, t
 
 
 def test_source_question_versions_list_lifecycle(client, auth, source):
-    # 审核台只读列表：未授权 401、未知来源 404、新来源为空。
+
     assert client.get(f'/api/admin/sources/{source}/questions').status_code == 401
     assert client.get('/api/admin/sources/none/questions', headers=auth).status_code == 404
     listing = client.get(f'/api/admin/sources/{source}/questions', headers=auth)
     assert listing.status_code == 200 and listing.json() == []
 
-    # 直接创建的草稿：审核所需字段逐项可回读，reviewed_by_human 如实为 False。
+
     created = client.post('/api/admin/questions', headers=auth,
                           json={**question_body(source), 'group_context': '虚构测试数据：共享阅读材料'})
     assert created.status_code == 201
@@ -497,7 +497,7 @@ def test_source_question_versions_list_lifecycle(client, auth, source):
     assert item['max_points'] == 2 and item['group_context'] == '虚构测试数据：共享阅读材料'
     assert item['media_attachment_id'] is None
 
-    # 附件导入路径产生的草稿同样可见（与直接创建的并列，序按 question_id+version）。
+
     attachment = upload(client, auth, source).json()['id']
     assert client.post(f'/api/admin/attachments/{attachment}/parse', headers=auth).status_code == 200
     confirmed = client.post(f'/api/admin/attachments/{attachment}/confirm', headers=auth,
@@ -507,7 +507,7 @@ def test_source_question_versions_list_lifecycle(client, auth, source):
     rows = client.get(f'/api/admin/sources/{source}/questions', headers=auth).json()
     assert {row['id'] for row in rows} == {direct, imported}
 
-    # 审核 → 发布后列表如实反映状态；未审核草稿保持 draft。
+
     assert client.post(f'/api/admin/questions/{imported}/review', headers=auth).status_code == 200
     assert review_source(client, auth, source).status_code == 201
     assert client.post(f'/api/admin/questions/{imported}/publish', headers=auth).status_code == 200
@@ -517,7 +517,7 @@ def test_source_question_versions_list_lifecycle(client, auth, source):
 
 
 def test_source_question_versions_list_isolation_and_revisions(client, auth, source):
-    # 隔离：另一题源的版本不泄入本源列表。
+
     other = client.post('/api/admin/sources', headers=auth,
                          json={'title': '虚构测试数据：隔离题源', 'subject': 'math'}).json()['id']
     assert client.post('/api/admin/questions', json=question_body(other), headers=auth).status_code == 201
@@ -525,7 +525,7 @@ def test_source_question_versions_list_isolation_and_revisions(client, auth, sou
     other_rows = client.get(f'/api/admin/sources/{other}/questions', headers=auth).json()
     assert len(other_rows) == 1
 
-    # 已发布题的修订生成 v2 草稿：与 v1 published 并列可见，状态分层如实。
+
     version = other_rows[0]['id']
     assert client.post(f'/api/admin/questions/{version}/review', headers=auth).status_code == 200
     assert review_source(client, auth, other).status_code == 201
@@ -560,7 +560,7 @@ def test_docx_upload_parse_and_invalid_rejection(client, auth, source):
     from shutong.private_files import DOCX_MEDIA_TYPE
     import zipfile
 
-    # 正例：合法 .docx 上传并解析成功
+
     data = synthetic_docx('虚构测试数据：2024年数学第1题 x^2 - 4x + c = 0')
     res = upload(client, auth, source, data=data, media_type=DOCX_MEDIA_TYPE, filename='synthetic-2024.docx')
     assert res.status_code == 201
@@ -571,12 +571,12 @@ def test_docx_upload_parse_and_invalid_rejection(client, auth, source):
     assert parsed.json()['parser_version'] == 'python-docx-xml'
     assert '虚构测试数据：2024年数学第1题' in parsed.json()['extracted_text']
 
-    # 反例 1：非 ZIP 伪装成 .docx -> 422 FILE_TYPE_MISMATCH
+
     bad_magic = upload(client, auth, source, data=b'not a zip file', media_type=DOCX_MEDIA_TYPE, filename='bad.docx')
     assert bad_magic.status_code == 422
     assert bad_magic.json()['detail'] == 'FILE_TYPE_MISMATCH'
 
-    # 反例 2：合法 ZIP 但缺少 word/document.xml -> 422 INVALID_DOCX
+
     buf = BytesIO()
     with zipfile.ZipFile(buf, 'w') as zf:
         zf.writestr('other.txt', b'hello')

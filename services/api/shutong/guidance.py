@@ -2,7 +2,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from collections import defaultdict
-from typing import Literal
 
 MODEL_VERSION = "guidance-heuristic-v0.1-unvalidated"
 MIN_DISTINCT_ITEMS = 3
@@ -69,7 +68,7 @@ def compare_validation(baseline: list[Evidence], retest: list[Evidence]) -> dict
                               "baseline_rate": round(b_rate, 4), "retest_rate": round(r_rate, 4),
                               "baseline_items": len(b_items), "retest_items": len(r_items)})
         else:
-            # 不足原因先查 baseline，再查 retest；两侧都不足时报 insufficient_baseline。
+
             reason = "insufficient_baseline" if len(b_items) < MIN_DISTINCT_ITEMS else "insufficient_retest"
             knowledge.append({"knowledge_id": kid, "verdict": "cannot_compare", "reason": reason,
                               "baseline_items": len(b_items), "retest_items": len(r_items)})
@@ -166,7 +165,7 @@ def compute_knowledge_mastery(
         out.append(item)
         by_code[code] = item
 
-    # 对非叶子大类节点，基于其下属非选学子孙叶子聚合统计，方便图谱节点上直观呈现领域掌握度。
+
     children_map: dict[str, list[str]] = defaultdict(list)
     for n in active_nodes:
         if n.get("parent_code"):
@@ -231,7 +230,7 @@ def summarize_growth(mastery_items: list[dict], threshold: float = 0.7) -> dict:
     )
     untested = [m for m in leaves if m["mastery_status"] == "untested"]
 
-    # 按一级领域（parent_code 为空）聚合雷达/条形维度统计
+
     top_domains = [m for m in mastery_items if m.get("parent_code") is None]
     domain_radar: list[dict] = []
     for dom in top_domains:
@@ -239,7 +238,7 @@ def summarize_growth(mastery_items: list[dict], threshold: float = 0.7) -> dict:
             lf for lf in leaves
             if lf.get("domain") == dom.get("domain") or lf.get("parent_code") == dom["code"] or dom["code"] == lf["code"]
         ]
-        # 若节点有 domain 字段，优先按 domain 精准归属，避免三级目录错算
+
         if dom.get("domain"):
             dom_leaves = [lf for lf in leaves if lf.get("domain") == dom["domain"]]
         tested = [lf for lf in dom_leaves if lf["observed_rate"] is not None]
@@ -380,13 +379,13 @@ def compose_practice_plan(
             taken += 1
 
     if purpose == "evaluation":
-        # 阶段诊断优先补充待测/证据不足知识点，其次薄弱点验证
+
         pick_from("explore", max(1, (target_count + 1) // 2))
         pick_from("weak", target_count)
         pick_from("prereq", target_count)
         pick_from("review", target_count)
     else:
-        # 综合练习按薄弱(约50%) + 盲区探索(约30%) + 前置/优势巩固(约20%)配比，不足时顺延补齐
+
         weak_quota = max(1, round(target_count * 0.5)) if (buckets["weak"] or focus_knowledge_code) else 0
         explore_quota = max(1, round(target_count * 0.3)) if buckets["explore"] else 0
         prereq_quota = 1 if buckets["prereq"] and target_count >= 3 else 0
@@ -394,7 +393,7 @@ def compose_practice_plan(
         pick_from("prereq", prereq_quota)
         pick_from("explore", explore_quota)
         pick_from("review", max(1, target_count - len(selected)))
-        # 兜底按优先级补齐剩余名额
+
         for fallback_key in ("weak", "prereq", "explore", "review"):
             pick_from(fallback_key, target_count)
 
@@ -620,7 +619,7 @@ def analyze_school_exam_errors(
         1 for it in exam_items if not it.get("confirmed_by_user") and not it.get("scope_excluded")
     )
 
-    # 合并本场与同科历史场次（按 exam_id 去重，确保无论调用方是否已含本场都能精确统计跨场次重复扣分）
+
     exams_by_id: dict[str, dict] = {}
     for hx in history_exams:
         hx_id = str(hx.get("exam_id") or hx.get("id"))
@@ -729,7 +728,7 @@ def analyze_school_exam_errors(
             "disclaimer": disclaimer,
         }
 
-    # 1. 按错因分类聚合
+
     cat_buckets: dict[str, dict] = {}
     categorized_count = 0
     uncategorized_count = 0
@@ -770,7 +769,7 @@ def analyze_school_exam_errors(
         )
     )
 
-    # 2. 按知识点聚合并与日常练习掌握度交叉诊断
+
     kid_totals: dict[str, dict] = {}
     for it in confirmed_items:
         kid = str(it["knowledge_id"])
@@ -842,7 +841,7 @@ def analyze_school_exam_errors(
         key=lambda k: (-k["lost_points"], k["exam_observed_rate"], k["knowledge_id"])
     )
 
-    # 3. 失分小题明细清单
+
     lost_items_out = [
         {
             "id": str(it["id"]),
@@ -859,7 +858,7 @@ def analyze_school_exam_errors(
     ]
     lost_items_out.sort(key=lambda x: (-x["lost_points"], question_label_sort_key(x["question_label"])))
 
-    # 4. 首要错因与综述文案
+
     tagged_cats = [c for c in by_category if c["category"] != "uncategorized"]
     primary_cat = tagged_cats[0]["category"] if tagged_cats else (by_category[0]["category"] if by_category else None)
     primary_kn = by_knowledge[0] if by_knowledge else None

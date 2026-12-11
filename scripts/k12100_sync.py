@@ -39,10 +39,8 @@ _API_DIR = str(REPO_ROOT / "services" / "api")
 if _API_DIR not in sys.path:
     sys.path.insert(0, _API_DIR)
 
-from shutong.home import get_env_home, normalize_environment  # noqa: E402
-from shutong.k12100_backfill import (  # noqa: E402
-    PII_AND_SECRET_KEYS,
-    SUBJECT_ALIAS_MAP,
+from shutong.home import normalize_environment
+from shutong.k12100_backfill import (
     clamp_max_exams,
     map_subject_code as _shared_map_subject_code,
     resolve_k12100_config_dir,
@@ -369,7 +367,7 @@ def sync_sanitized_exams_to_pageboy(
         subject = map_subject_code(str(clean_exam.get("subject_hint") or clean_exam.get("subject") or "math"))
         exam_date = str(clean_exam.get("exam_date") or "")[:10]
         if len(exam_date) != 10:
-            # R2：平台缺失可验证日期时阻断，绝不以固定日期/当前日期伪造。
+
             summary["skipped_missing_date"] += 1
             summary["exams"].append({"title": title, "subject": subject, "status": "skipped_missing_date"})
             continue
@@ -428,7 +426,7 @@ def sync_sanitized_exams_to_pageboy(
                     "exam_date": exam_date,
                     "earned_points": round(earned_pts, 2),
                     "max_points": round(max_pts, 2),
-                    # 外部平台总分默认待人工核对；不得因抓到分数就视为已确认。
+
                     "confirmed_by_user": False,
                 },
             )
