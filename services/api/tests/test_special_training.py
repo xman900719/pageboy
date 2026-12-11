@@ -349,3 +349,36 @@ def test_school_source_admission(client, student_auth, subject, stage, specialty
         with db_for() as db:
             assert not db.scalars(select(m.PracticeSession)).all()
             assert not db.scalars(select(m.Exposure)).all()
+
+ 
+@pytest.mark.parametrize('field,invalid,detail', [
+    ('part_id', [], 'P2_INVALID_RUBRIC_PART'),
+    ('part_id', {}, 'P2_INVALID_RUBRIC_PART'),
+    ('part_id', 1, 'P2_INVALID_RUBRIC_PART'),
+    ('part_id', ' ', 'P2_INVALID_RUBRIC_PART'),
+    ('step_id', [], 'P2_INVALID_RUBRIC_STEP'),
+    ('step_id', {}, 'P2_INVALID_RUBRIC_STEP'),
+    ('step_id', 1, 'P2_INVALID_RUBRIC_STEP'),
+    ('step_id', ' ', 'P2_INVALID_RUBRIC_STEP'),
+    ('step_part_id', [], 'P2_INVALID_RUBRIC_STEP'),
+    ('step_part_id', {}, 'P2_INVALID_RUBRIC_STEP'),
+    ('step_part_id', 1, 'P2_INVALID_RUBRIC_STEP'),
+])
+def test_rubric_identifier_types(client, auth, field, invalid, detail):
+    c = content()
+    if field == 'part_id':
+        c['rubric']['parts'][0]['id'] = invalid
+    elif field == 'step_id':
+        c['rubric']['steps'][0]['id'] = invalid
+    else:
+        c['rubric']['steps'][0]['part_id'] = invalid
+    source = client.post('/api/admin/p2/sources', headers=auth, json=dict(
+        title='虚构函数题源', subject='math', verified=True, rights_status='personal_use_reviewed'))
+    assert source.status_code == 201, source.text
+    response = client.post('/api/admin/p2/questions', headers=auth, json=dict(
+        source_document_id=source.json()['id'], stem='虚构函数题',
+        reference_answer='虚构答案', max_points=10, content=c))
+    assert response.status_code == 422, response.text
+    assert response.json()['detail'] == detail
+    with db_for() as db:
+        assert not db.scalars(select(m.Question)).all()
