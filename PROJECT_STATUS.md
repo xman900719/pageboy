@@ -1,13 +1,13 @@
 # 书童 Codex 交接时点的真实状态
 
-## 当前开发基线（2026-12-03）
+## 当前开发基线（2026-12-11）
 
 - 项目目标：以真实考试证据驱动学习决策，科学、高效提高考试成绩；工程验收不等于已证实提分效果。
-- 开发从最新 CI 全绿的 main 开始。功能基线为 [PR #57](https://github.com/xman900719/pageboy/pull/57) 合并提交 `65adda85eec7ae4cbc9ebd212d883815ecc4ed2c`，[main CI 五项通过](https://github.com/xman900719/pageboy/actions/runs/47131145261)；后续文档提交以实际 CI 和本地快进同步为准。
+- 开发从最新 CI 全绿的 main 开始。本轮审核基线为 [PR #69](https://github.com/xman900719/pageboy/pull/69) 合并提交 `08fd5ec3a2e9f55a96e85a44271c0d66498d3cb5`，[main CI 六项通过](https://github.com/xman900719/pageboy/actions/runs/48710377995)；后续以实际 CI 和本地快进同步为准。
 - PLAN-P0 的已验收起点和重建补丁已纳入 PLAN-P1 交付链；PLAN-P1 五科学习与成长决策中心已合并，真实 PostgreSQL、双引擎和 Owner M01–M16 验收通过，开发迁移 head 为 0024。详见 [P1 交付记录](docs/quality/plan-p1-learning-growth.md)。本次只核查 GitHub，不独立确认本地主仓库或生产状态。
 - ST-024 冻结交付已关闭：[最终验收](docs/quality/st-024-final-acceptance-2026-11-30.md)、[经验复盘](docs/quality/st-024-lessons-learned-2026-11-30.md)。V3 定时备份异地读回与手动快照同机隔离恢复分别通过；跨主机恢复、完整 RPO/RTO、失败/超时告警投递、保留期维护仍未验证。生产版本和目录以现场只读证据为准，不以历史记录或 main 推定。
 - 七项存量 Issue（P1 四项、P2 三项）保持开放；其阻断范围见 [后续技术债务登记表](docs/operations/st-024-follow-up-debt-register.md)。无证据证明阻断当前独立功能开发，不代表生产发布或灾备门禁放宽。
-- 当前基线：`PLAN-P2 专项训练`（迁移 head 为 `0025`）已完成本地工程、隔离 PostgreSQL、双引擎 E2E 及 2026-12-05 Owner 人工验收，见 [P2 专项训练](docs/quality/plan-p2-special-training.md)。下一项为 `PLAN-P3-OWNER-DECISION`（尚未授权实施）。P1/P2 未在本轮部署生产；不重复已验收功能，不自动进入 P3。
+- PLAN-P2 专项训练已通过 2026-12-05 Owner 人工验收并由 [PR #58](https://github.com/xman900719/pageboy/pull/58) 合并；详见 [P2 专项训练](docs/quality/plan-p2-special-training.md)。PLAN-P3 考试效果观察由 [PR #59](https://github.com/xman900719/pageboy/pull/59) 合并，随后完成双端布局、校考复盘、文件命名及 Linter 门禁相关迭代（PR #60–#69）。当前迁移 head 为 `0025`。本次 GitHub 核查不证明本地同步、生产部署或真实提分效果。
 
 以下为历史分阶段记录；其中的版本、目录、待办和验证状态均限定于原记录日期，不作为当前生产或开发状态。
 
