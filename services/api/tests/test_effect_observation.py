@@ -496,8 +496,8 @@ def test_d1_3_self_assessment_created_at_after_later_exam_not_in_window(client, 
 
 
 def test_d1_4_no_duplicate_build_student_validation():
-    """D1-4 复现：learning_api.py 中 build_student_validation() 不得存在重复定义。"""
-    from shutong import learning_api
-    tree = ast.parse(Path(learning_api.__file__).read_text(encoding="utf-8"))
+    """D1-4 复现：learning_evidence.py 中 build_student_validation() 不得存在重复定义。"""
+    from shutong import learning_evidence
+    tree = ast.parse(Path(learning_evidence.__file__).read_text(encoding="utf-8"))
     defs = [node.lineno for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "build_student_validation"]
     assert len(defs) == 1, f"build_student_validation 重复定义于行：{defs}"
