@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 from shutong import school_report_parser as parser
-from shutong import school_report_pipeline as report_pipeline
+from shutong import school_report_parser as report_parser, school_report_pipeline as report_pipeline
 
 ADMIN_AUTH = {"Authorization": "Bearer test-admin-secret"}
 
@@ -46,7 +46,7 @@ def test_report_scan_is_idempotent_and_owner_scoped(client, tmp_path, monkeypatc
     monkeypatch.setattr(report_pipeline.papers, "ensure_inbox", lambda environment=None: inbox)
     monkeypatch.setattr(report_pipeline.papers, "iter_source_files", lambda source: ([paper], []))
     monkeypatch.setattr(report_pipeline.papers, "_read_validated_file", lambda path: (b"%PDF-1.4 synthetic", "application/pdf"))
-    monkeypatch.setattr(report_pipeline, "parse_report_pdf", lambda data, filename="", digest="": doc)
+    monkeypatch.setattr(report_parser, "parse_report_pdf", lambda data, filename="", digest="": doc)
     monkeypatch.setattr(report_pipeline.files, "write_blob", lambda data: "b" * 32)
 
     first = client.post("/api/school-exams/reports/scan", headers=ADMIN_AUTH)
