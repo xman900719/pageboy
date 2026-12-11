@@ -653,9 +653,9 @@ def test_parse_drafts_skeleton_vision_guardrails_and_discard(client, auth, stude
         return real_post(self, url, *args, **kwargs)
 
     monkeypatch.setattr(_httpx.Client, "post", _selective_fake_post)
-    from shutong import school_paper_parser as parser
+    from shutong import school_paper_ocr as ocr
     monkeypatch.setattr(
-        parser,
+        ocr,
         "_ocr_tsv_for_image",
         lambda _im: (
             "第1题 解答过程",
@@ -1257,12 +1257,12 @@ def test_extract_lost_item_stems_filters_whitelist_and_answer_leaks(monkeypatch)
     """ST-022：白名单之外的题号与含参考答案字样的条目必须被丢弃。"""
     from PIL import Image
     from io import BytesIO
-    from shutong import school_paper_parser as parser
+    from shutong import school_paper_llm as llm, school_paper_parser as parser
 
     buf = BytesIO()
     Image.new("RGB", (80, 80), color=(255, 255, 255)).save(buf, format="PNG")
     monkeypatch.setattr(
-        parser,
+        llm,
         "_post_deepseek_json",
         lambda cfg, *, model, messages, max_tokens=8192, timeout_override=None: {
             "stems": [
@@ -1379,7 +1379,7 @@ def test_parse_model_json_content_handles_fences_and_latex_escapes():
 def test_post_deepseek_json_reports_truncated_when_finish_reason_length(monkeypatch):
     """finish_reason=length 且输出为空时，必须明确抛出 VISION_PARSER_TRUNCATED。"""
     import pytest
-    from shutong import school_paper_parser as parser
+    from shutong import school_paper_llm as llm, school_paper_parser as parser
 
     class FakeResp:
         def raise_for_status(self):
@@ -1405,7 +1405,7 @@ def test_post_deepseek_json_reports_truncated_when_finish_reason_length(monkeypa
         def post(self, *args, **kwargs):
             return FakeResp()
 
-    monkeypatch.setattr(parser, "_open_httpx_client", lambda *a, **kw: FakeClient())
+    monkeypatch.setattr(llm, "_open_httpx_client", lambda *a, **kw: FakeClient())
     cfg = parser.VisionParserConfig("https://api.deepseek.com", "sk-t", "deepseek-flash", "deepseek-chat", 30.0)
     with pytest.raises(parser.VisionParserUnavailableError, match="VISION_PARSER_TRUNCATED"):
         parser._post_deepseek_json(cfg, model=cfg.vision_model, messages=[{"role": "user", "content": "hi"}])

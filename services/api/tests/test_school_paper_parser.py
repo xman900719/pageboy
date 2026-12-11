@@ -7,7 +7,7 @@ from io import BytesIO
 from PIL import Image, ImageDraw
 import pytest
 
-from shutong import school_paper_parser as parser
+from shutong import school_paper_llm as llm, school_paper_ocr as ocr, school_paper_parser as parser
 
 
 _MATH_CATALOG = [
@@ -91,7 +91,7 @@ def test_mask_top_student_header_blanks_pii_and_preserves_body(monkeypatch):
         assert out.getpixel((100, 280)) == (20, 20, 20)
 
     monkeypatch.setattr(
-        parser,
+        ocr,
         "_ocr_tsv_for_image",
         lambda _im: (
             "解答过程 第1题" if _im.getpixel((30, 40)) == (255, 255, 255) else "姓名 123456 解答过程",
@@ -169,9 +169,9 @@ def test_parse_items_with_deepseek_vision_enforces_guardrails(monkeypatch):
             ]
         }
 
-    monkeypatch.setattr(parser, "_post_deepseek_json", fake_post)
+    monkeypatch.setattr(llm, "_post_deepseek_json", fake_post)
     monkeypatch.setattr(
-        parser,
+        ocr,
         "_ocr_tsv_for_image",
         lambda _im: (
             "第1题 解答过程",
@@ -242,7 +242,7 @@ def test_enrich_external_items_fallback_without_key_and_with_deepseek(monkeypatc
 
     monkeypatch.setenv("SHUTONG_AI_API_KEY", "sk-test")
     monkeypatch.setattr(
-        parser,
+        llm,
         "_post_deepseek_json",
         lambda cfg, **kw: {
             "items": [
@@ -293,9 +293,9 @@ def test_enrich_external_items_chunks_large_exam_batches(monkeypatch):
             ]
         }
 
-    monkeypatch.setattr(parser, "_post_deepseek_json", fake_post)
+    monkeypatch.setattr(llm, "_post_deepseek_json", fake_post)
     monkeypatch.setattr(
-        parser,
+        ocr,
         "_ocr_tsv_for_image",
         lambda _im: (
             "第1题 解答过程",
@@ -443,7 +443,7 @@ def test_auto_associate_tier2_ai_and_unavailable_fallback(monkeypatch):
             ]
         }
 
-    monkeypatch.setattr(parser, "_post_deepseek_json", fake_ok)
+    monkeypatch.setattr(llm, "_post_deepseek_json", fake_ok)
     rows = parser.auto_associate_school_items(
         subject="math",
         knowledge_catalog=_MATH_CATALOG,
@@ -457,7 +457,7 @@ def test_auto_associate_tier2_ai_and_unavailable_fallback(monkeypatch):
     def fake_fail(cfg, **kw):
         raise parser.VisionParserUnavailableError("VISION_PARSER_TIMEOUT")
 
-    monkeypatch.setattr(parser, "_post_deepseek_json", fake_fail)
+    monkeypatch.setattr(llm, "_post_deepseek_json", fake_fail)
     rows_fb = parser.auto_associate_school_items(
         subject="math",
         knowledge_catalog=_MATH_CATALOG,
@@ -500,7 +500,7 @@ def test_reflection_anti_perfunctory_local_and_ai_audit(monkeypatch):
 
     monkeypatch.setenv("SHUTONG_AI_API_KEY", "sk-test")
     monkeypatch.setattr(
-        parser,
+        llm,
         "_post_deepseek_json",
         lambda cfg, **kw: {"passed": False, "coach_feedback": "请写明具体哪一步公式代错？"},
     )
@@ -519,7 +519,7 @@ def test_reflection_anti_perfunctory_local_and_ai_audit(monkeypatch):
     def fake_timeout(cfg, **kw):
         raise parser.VisionParserUnavailableError("VISION_PARSER_TIMEOUT")
 
-    monkeypatch.setattr(parser, "_post_deepseek_json", fake_timeout)
+    monkeypatch.setattr(llm, "_post_deepseek_json", fake_timeout)
     passed_fb, _, mode_fb = parser.audit_reflection_with_deepseek(
         subject="math",
         topic="分式方程",
@@ -580,7 +580,7 @@ def test_orientation_scoring_ignores_outer_footer_and_masks_barcode_2d(monkeypat
             )
         return ("数学解答题", [{"text": "数学解答题", "left": 880, "top": 80, "width": 90, "height": 24}])
 
-    monkeypatch.setattr(parser, "_ocr_tsv_for_image", fake_ocr)
+    monkeypatch.setattr(ocr, "_ocr_tsv_for_image", fake_ocr)
     red_bytes, meta = parser.redact_sheet_image_offline(buf.getvalue())
     assert meta["safe"] is True
     with Image.open(BytesIO(red_bytes)) as out_im:
@@ -597,9 +597,9 @@ def test_local_answer_crop_blocks_pii_residual(monkeypatch):
     buf = BytesIO()
     im.save(buf, format="PNG")
 
-    monkeypatch.setattr(parser, "_detect_upright_rotation", lambda _im: (0, "数学答题卡", []))
+    monkeypatch.setattr(ocr, "_detect_upright_rotation", lambda _im: (0, "数学答题卡", []))
     monkeypatch.setattr(
-        parser,
+        ocr,
         "_ocr_tsv_for_image",
         lambda _im: ("姓名 测试学生", [{"text": "姓名", "left": 10, "top": 10, "width": 30, "height": 18}]),
     )
@@ -625,7 +625,7 @@ def test_whole_answer_sheet_external_gate(monkeypatch):
         {**common, "id": "report", "filename": "个人分析报告.pdf", "media_type": "application/pdf", "category": "exam_paper"},
         {**common, "id": "unknown", "filename": "neutral.png"},
     ]
-    monkeypatch.setattr(parser, "_looks_like_answer_sheet", lambda *args, **kwargs: False)
+    monkeypatch.setattr(ocr, "_looks_like_answer_sheet", lambda *args, **kwargs: False)
     for flag in (True, False):
         frames = parser.render_masked_pages_for_vision(blocked + [paper], mask_student_header=flag)
         assert [f["attachment_id"] for f in frames] == ["paper"]
@@ -634,7 +634,7 @@ def test_whole_answer_sheet_external_gate(monkeypatch):
         parser._encode_vision_frame(img, mask_header=True, compress_jpeg=False, max_edge=1600, jpeg_quality=85)
     def no_network(*args, **kwargs):
         pytest.fail("private attachment reached external request")
-    monkeypatch.setattr(parser, "_post_deepseek_json", no_network)
+    monkeypatch.setattr(llm, "_post_deepseek_json", no_network)
     cfg = parser.VisionParserConfig(base_url="https://example.invalid", api_key="test-only", vision_model="fake", text_model="fake", timeout_seconds=1.0)
     with pytest.raises(parser.VisionParserUnavailableError, match="NO_EXTERNAL_VISION_ELIGIBLE_PAPER"):
         parser.parse_items_with_deepseek_vision(subject="math", knowledge_catalog=[], attachments=blocked, mask_student_header=False, cfg=cfg)
@@ -650,6 +650,6 @@ def test_mixed_pdf_answer_page_external_gate(monkeypatch):
         for i in (1, 2):
             Image.new("RGB", (80, 80), "white").save(root / f"page-{i}.png")
     monkeypatch.setattr(parser.files, "run_tool", fake_render)
-    monkeypatch.setattr(parser, "_looks_like_answer_sheet", lambda name, data, first_page_path=None: bool(first_page_path and first_page_path.name == "page-2.png"))
+    monkeypatch.setattr(ocr, "_looks_like_answer_sheet", lambda name, data, first_page_path=None: bool(first_page_path and first_page_path.name == "page-2.png"))
     mixed = {"id": "mixed", "filename": "paper.pdf", "category": "exam_paper", "media_type": "application/pdf", "data": b"test"}
     assert parser.render_masked_pages_for_vision([mixed], mask_student_header=False) == []
