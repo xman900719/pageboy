@@ -1,0 +1,103 @@
+.admin-form { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 14px }
+.admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px }
+.admin-grid .wide { grid-column: 1 / -1 }
+.field-label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 4px }
+.mono-input { font-family: var(--font-mono); font-size: 0.8rem }
+
+.source-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px }
+.source-item {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 6px 10px; background: var(--card-warm);
+}
+.source-item.selected { border-color: var(--primary-line); background: var(--primary-soft) }
+.source-item .chip { margin-left: auto }
+.source-pick {
+  flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left;
+  background: none; border: 1px solid transparent; color: var(--ink); padding: 6px 8px; border-radius: var(--radius-s);
+}
+.source-pick:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); color: #fff }
+.source-pick:hover:not(:disabled) .source-title,
+.source-pick:hover:not(:disabled) small,
+.source-pick:hover:not(:disabled) .muted { color: #fff }
+.source-pick .source-title { font-weight: 600; overflow-wrap: anywhere }
+
+
+.confirm-box {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid var(--teal-line); background: var(--teal-soft); border-radius: var(--radius-s);
+  padding: 10px 12px; margin: 4px 0 12px;
+}
+.confirm-box input[type='checkbox'] { width: 1.05rem; height: 1.05rem; margin: 3px 0 0; flex: none; accent-color: var(--teal) }
+.confirm-box label { margin: 0; font-size: 0.84rem; font-weight: 600; color: #1e4c61; line-height: 1.55 }
+
+.option-rows { display: grid; gap: 8px; margin: 6px 0 8px }
+.option-row { display: flex; gap: 8px; align-items: center }
+.option-row .option-key { flex: none }
+.option-row input { flex: 1; margin: 0 }
+
+.attachment-upload { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 14px }
+.attachment-upload button { margin-top: 4px }
+.attachment-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px }
+.attachment-row {
+  border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 10px 12px;
+  background: var(--card-warm); display: grid; gap: 8px;
+}
+.attachment-row.admin-reflection-item-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: 11px;
+  padding: 16px 18px; background: #fffdf9; border-color: var(--line);
+  text-align: left;
+}
+.admin-reflection-block-row {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap;
+}
+.admin-reflection-block-row b {
+  font-size: 0.98rem; color: var(--ink); line-height: 1.4;
+}
+.admin-reflection-readonly {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 10px 0 2px; border-top: 1px dashed var(--line-soft);
+}
+.admin-reflection-field {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+}
+.admin-reflection-field + .admin-reflection-field {
+  padding-top: 8px; border-top: 1px dashed var(--line-soft);
+}
+.admin-reflection-field-label {
+  font-size: 0.76rem; font-weight: 700; color: var(--ink-2); line-height: 1.4;
+}
+.admin-reflection-readonly p { margin: 0; line-height: 1.68 }
+.attachment-main { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; font-size: 0.88rem }
+.attachment-main b { color: var(--ink); overflow-wrap: anywhere }
+.attachment-meta { font-family: var(--font-body); font-size: 0.74rem; color: var(--ink-3); overflow-wrap: anywhere }
+.attachment-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+
+details.parsed-text { border: 1px dashed var(--line); border-radius: var(--radius-s); padding: 8px 12px; background: var(--card-warm) }
+details.parsed-text summary { cursor: pointer; font-size: 0.78rem; font-weight: 600; color: var(--ink-2) }
+details.parsed-text blockquote {
+  margin: 8px 0 0; font-size: 0.82rem; line-height: 1.7; color: var(--ink-2);
+  white-space: pre-wrap; max-height: 240px; overflow: auto;
+}
+
+.confirm-import { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 10px }
+.confirm-import-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px }
+.entry-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 0.82rem }
+.entry-row {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--card-warm); border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 6px 10px;
+}
+.entry-stem { color: var(--ink-2); min-width: 0; flex: 1 1 160px; overflow-wrap: anywhere }
+
+.version-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px }
+.version-row { border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 10px 12px; background: var(--card-warm); display: grid; gap: 6px }
+.version-head { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; font-size: 0.78rem }
+.version-stem { margin: 0; font-size: 0.92rem; line-height: 1.65; color: var(--ink) }
+.version-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+.version-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.version-blocked { font-size: 0.76rem; color: var(--amber); line-height: 1.5 }
+.badge.qstatus-draft { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-line) }
+.badge.qstatus-reviewed { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-line) }
+.badge.qstatus-published { background: var(--green-soft); color: var(--green); border-color: var(--green-line) }
+
+
+

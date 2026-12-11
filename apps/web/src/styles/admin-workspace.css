@@ -1,0 +1,146 @@
+.admin-workspace { display: flex; flex-direction: column; gap: 12px }
+.admin-subtab-badge {
+  font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+  background: var(--line-soft); color: var(--ink-2); white-space: nowrap;
+}
+.admin-subtab-badge.wait { background: var(--amber-soft); color: var(--amber) }
+
+
+.matrix-context-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
+  padding: 9px 14px; border-radius: 12px; border: 1px solid var(--primary-line); background: var(--primary-soft);
+}
+.matrix-context-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.matrix-context-main b { font-size: 0.9rem; color: var(--primary-strong) }
+.matrix-context-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+
+.card-head-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.pool-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0 }
+.pool-filter-tabs { display: flex; gap: 6px; flex-wrap: wrap }
+.pool-node-foot { display: flex; justify-content: flex-end; margin-top: 4px }
+
+
+.exam-list,
+.error-cat-list {
+  max-height: clamp(220px, 40vh, 400px);
+  overflow-y: auto;
+  padding-right: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.attachment-list,
+.draft-card-list,
+.version-list,
+.pool-card-grid {
+  max-height: clamp(300px, 54vh, 540px);
+  overflow-y: auto;
+  padding-right: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.version-single-stack { display: flex; flex-direction: column; gap: 14px }
+.version-list--grid,
+.admin-page .source-list,
+.admin-page .exam-list,
+.admin-page .attachment-list,
+.admin-page .draft-card-list,
+.admin-page .error-cat-list,
+.admin-page .entry-list,
+.admin-page .exam-paper-list,
+.admin-page .exam-sync-error-list,
+.admin-page .exam-sync-candidates,
+.admin-page .exam-sync-report-actions,
+.admin-page .exam-sync-ranks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.admin-page .source-item,
+.admin-page .exam-list li {
+  align-items: flex-start;
+  align-content: space-between;
+  min-width: 0;
+}
+.admin-page .exam-paper-row {
+  height: 100%;
+  border: 1px solid var(--line-soft);
+  background: var(--card-warm);
+}
+.admin-page .exam-paper-row.selected {
+  border-color: var(--primary-line);
+}
+.k12-result-block .matrix-table-scroll {
+  max-height: clamp(240px, 44vh, 420px);
+  overflow-y: auto;
+}
+.k12-result-block .rel-matrix-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+@media (max-width: 900px) {
+  .stage-strip.cols-4, .stage-strip.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lobby-controls, .wrong-review-layout, .domain-visual-grid, .strength-weak-grid, .graph-workspace, .legend-grid, .pool-kpi-grid, .tab-card-grid-2, .k12-options-grid, .k12-checks-grid {
+    grid-template-columns: 1fr;
+  }
+  .lobby-metrics, .growth-kpis, .exam-analysis-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .attachment-list,
+  .draft-card-list,
+  .version-list,
+  .pool-card-grid {
+    max-height: clamp(260px, 46vh, 420px);
+  }
+  .version-list--grid,
+  .admin-page .source-list,
+  .admin-page .exam-list,
+  .admin-page .attachment-list,
+  .admin-page .draft-card-list,
+  .admin-page .error-cat-list,
+  .admin-page .entry-list,
+  .admin-page .exam-paper-list,
+  .admin-page .exam-sync-error-list,
+  .admin-page .exam-sync-candidates,
+  .admin-page .exam-sync-report-actions,
+  .admin-page .exam-sync-ranks,
+  .admin-page .pool-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .version-list--grid,
+  .admin-page .source-list,
+  .admin-page .exam-list,
+  .admin-page .attachment-list,
+  .admin-page .draft-card-list,
+  .admin-page .error-cat-list,
+  .admin-page .entry-list,
+  .admin-page .exam-paper-list,
+  .admin-page .exam-sync-error-list,
+  .admin-page .exam-sync-candidates,
+  .admin-page .exam-sync-report-actions,
+  .admin-page .exam-sync-ranks,
+  .pool-card-grid {
+    grid-template-columns: 1fr;
+  }
+  .stage-strip.cols-4, .stage-strip.cols-3 {
+    grid-template-columns: 1fr;
+  }
+  .exam-kpi-row, .exam-create-grid, .exam-analysis-kpis, .k12-action-split {
+    grid-template-columns: 1fr;
+  }
+  .help-popover {
+    left: 0; right: auto;
+  }
+  .help-popover::before {
+    left: 48px; right: auto;
+  }
+}
+
+
+
+

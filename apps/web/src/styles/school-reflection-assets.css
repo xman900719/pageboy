@@ -1,0 +1,93 @@
+.reflection-options-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.reflection-asset-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.reflection-asset-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border, #e2e5ef);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.reflection-asset-thumb img {
+  max-width: 180px;
+  max-height: 120px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.answer-draft-editor textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d8dce8);
+  font-size: 13px;
+}
+
+.reflection-rubric-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-soft, #f7f8fc);
+  display: grid;
+  gap: 6px;
+}
+
+.reflection-rubric-steps {
+  margin: 4px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.reflection-boundary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.reflection-zoom-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 20px;
+}
+
+.reflection-zoom-dialog {
+  background: #fff;
+  border-radius: 14px;
+  padding: 14px;
+  max-width: 92vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.reflection-zoom-dialog img {
+  max-width: 86vw;
+  max-height: 76vh;
+  object-fit: contain;
+}

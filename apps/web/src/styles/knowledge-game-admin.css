@@ -1,0 +1,113 @@
+.admin-game-control-card { display: flex; flex-direction: column; gap: 16px }
+.admin-control-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.admin-panel-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-warm);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.admin-panel-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.admin-panel-head h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+.control-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+.control-copy {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.control-copy b { display: block; font-size: 0.88rem; color: var(--ink) }
+.control-copy small { font-size: 0.76rem; color: var(--ink-2) }
+button.toggle-pill {
+  border: 1.5px solid var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+  padding: 6px 14px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+button.toggle-pill:hover:not(:disabled) {
+  background: var(--green);
+  color: #fff;
+}
+button.toggle-pill.off {
+  border-color: var(--line);
+  background: #f1ebe1;
+  color: var(--ink-2);
+}
+.admin-select {
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.preview-table th {
+  text-align: left;
+  padding: 9px 12px;
+  background: #f5efe6;
+  color: var(--ink-2);
+  font-weight: 800;
+}
+.preview-table td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 820px) {
+  .clean-hand-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .three-pedestals-row,
+  .spacious-islands-map,
+  .airy-options-grid,
+  .admin-control-grid {
+    grid-template-columns: 1fr;
+  }
+  .plus-sign {
+    text-align: center;
+  }
+}
+@media (max-width: 560px) {
+  .clean-hand-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
