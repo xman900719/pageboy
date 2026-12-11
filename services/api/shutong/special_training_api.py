@@ -321,7 +321,8 @@ def create_session(payload: SessionInput, student=Depends(require_student), db: 
     if payload.stage == 'correction':
         item = db.get(m.SchoolExamItem, source_id) if source_id else None
         exam = db.get(m.SchoolExam, item.school_exam_id) if item else None
-        if (not exam or exam.learner_id != student or not item.confirmed_by_user or not item_matches_subject(exam, item, subject)
+        if (not exam or exam.learner_id != student or not exam.confirmed_by_user or not item.confirmed_by_user
+                or item.scope_excluded or not item_matches_subject(exam, item, subject)
                 or not valid_score(item.earned_points, item.max_points) or item.earned_points >= item.max_points):
             raise HTTPException(422, detail='P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED')
         if item.stem_state != 'confirmed' or not (item.stem_text or '').strip():
@@ -330,7 +331,7 @@ def create_session(payload: SessionInput, student=Depends(require_student), db: 
         item = db.get(m.SchoolExamItem, source_id) if source_id else None
         exam = db.get(m.SchoolExam, item.school_exam_id) if item else None
         if (not exam or exam.learner_id != student or not exam.confirmed_by_user or not item.confirmed_by_user
-                or not item_matches_subject(exam, item, 'ethics')
+                or item.scope_excluded or not item_matches_subject(exam, item, 'ethics')
                 or not valid_score(item.earned_points, item.max_points) or item.earned_points >= item.max_points):
             raise HTTPException(422, detail='P2_CONFIRMED_LOST_SCHOOL_ITEM_REQUIRED')
     if payload.stage != 'correction' and not payload.question_version_ids:

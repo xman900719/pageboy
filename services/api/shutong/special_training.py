@@ -49,14 +49,15 @@ def validate_rubric(content, maximum):
         if not isinstance(part, dict):
             raise HTTPException(422, detail='P2_INVALID_RUBRIC_PART')
         key = part.get('id')
-        if not key or key in part_totals or decimal_points(part.get('max_points')) <= 0:
+        if not isinstance(key, str) or not key.strip() or key in part_totals or decimal_points(part.get('max_points')) <= 0:
             raise HTTPException(422, detail='P2_INVALID_RUBRIC_PART')
         part_totals[key] = Decimal(0)
     for step in steps:
         if not isinstance(step, dict):
             raise HTTPException(422, detail='P2_INVALID_RUBRIC_STEP')
         key, part = step.get('id'), step.get('part_id')
-        if not key or key in step_ids or part not in part_totals or not step.get('requirement'):
+        if (not isinstance(key, str) or not key.strip() or key in step_ids
+                or not isinstance(part, str) or part not in part_totals or not step.get('requirement')):
             raise HTTPException(422, detail='P2_INVALID_RUBRIC_STEP')
         points = decimal_points(step.get('max_points'))
         if points <= 0 or not step.get('equivalent') or not step.get('omission'):
